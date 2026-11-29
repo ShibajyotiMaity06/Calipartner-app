@@ -17,7 +17,10 @@ import type {
   GeneratedPlanExercise,
   AiWorkoutInputs,
   CatalogExercise,
+  WorkoutWithDetails,
 } from '@calipartner/core';
+import { ExerciseDetailModal, type PlannedExercise } from '../ExerciseDetailModal';
+import { WorkoutDetailModal } from '../WorkoutDetailModal';
 
 // Screens
 import { S01TodayScreen } from './S01TodayScreen';
@@ -101,6 +104,11 @@ export function WorkoutRedesignContainer({
   const [finalWarningVisible, setFinalWarningVisible] = useState(false);
   const [replacePlanVisible, setReplacePlanVisible] = useState(false);
   const [showPaywall, setShowPaywall] = useState(false);
+  const [inspectingExercise, setInspectingExercise] = useState<{
+    planned: PlannedExercise;
+    catalog?: CatalogExercise;
+  } | null>(null);
+  const [pastWorkoutDetail, setPastWorkoutDetail] = useState<WorkoutWithDetails | null>(null);
 
   // Dates & States
   const todayStr: string = useMemo(() => {
@@ -566,6 +574,52 @@ export function WorkoutRedesignContainer({
                   await workoutRedesignService.deleteActivity(id);
                   loadData();
                 }}
+                onInspectExercise={(ex) =>
+                  setInspectingExercise({
+                    planned: { id: ex.id, name: ex.name },
+                  })
+                }
+                onOpenWorkoutDetail={(sess) => {
+                  const mins =
+                    sess.started_at && sess.ended_at
+                      ? Math.max(
+                          1,
+                          Math.round(
+                            (new Date(sess.ended_at).getTime() -
+                              new Date(sess.started_at).getTime()) /
+                              60000,
+                          ),
+                        )
+                      : 45;
+                  setPastWorkoutDetail({
+                    id: sess.id,
+                    user_id: '',
+                    type: 'strength',
+                    name: sess.name,
+                    start_time: sess.started_at,
+                    duration_minutes: mins,
+                    local_date: sess.local_date,
+                    effort_rating: sess.effort ?? null,
+                    exercises: sess.exercises.map((ex) => ({
+                      id: ex.id,
+                      workout_id: sess.id,
+                      user_id: '',
+                      exercise_id: ex.exercise_id,
+                      exercise_name: ex.exercise_name,
+                      order_in_workout: ex.position,
+                      sets: ex.sets.map((s) => ({
+                        id: s.id,
+                        workout_exercise_id: ex.id,
+                        workout_id: sess.id,
+                        user_id: '',
+                        set_number: s.set_number,
+                        reps: s.reps,
+                        weight_kg: s.weight_kg,
+                        completed: s.completed,
+                      })),
+                    })),
+                  });
+                }}
               />
             )}
 
@@ -603,6 +657,11 @@ export function WorkoutRedesignContainer({
             onMinimize={popScreen}
             onFinish={handleFinishWorkoutPress}
             onSwapExercise={(ex) => setSwapExTarget(ex)}
+            onInspectExercise={(ex) =>
+              setInspectingExercise({
+                planned: { id: ex.id, name: ex.name },
+              })
+            }
             onAddExercise={() => {
               setPickerMode('session');
               pushScreen('s08_exercise_picker');
@@ -695,6 +754,17 @@ export function WorkoutRedesignContainer({
                 popScreen();
               }
             }}
+            onInspectExercise={(catEx) =>
+              setInspectingExercise({
+                planned: {
+                  id: catEx.id,
+                  name: catEx.name,
+                  muscleGroup: catEx.primary_muscle,
+                  equipment: catEx.equipment,
+                },
+                catalog: catEx,
+              })
+            }
             onBack={popScreen}
           />
         ) : null}
@@ -1021,6 +1091,67 @@ export function WorkoutRedesignContainer({
           onClose={() => setShowPaywall(false)}
           context="general"
         />
+
+        <ExerciseDetailModal
+          visible={Boolean(inspectingExercise)}
+          exercise={inspectingExercise?.planned ?? null}
+          initialTab="about"
+          onAddToWorkout={
+            inspectingExercise?.catalog
+              ? () => {
+                  const catEx = inspectingExercise.catalog!;
+                  setInspectingExercise(null);
+                  if (pickerMode === 'log') {
+                    popScreen();
+                    setLogStrengthTarget(catEx);
+                  } else if (pickerMode === 'plan') {
+                    const newEx: GeneratedPlanExercise = {
+                      id: 'draft_' + Math.random().toString(36).substring(2, 9),
+                      name: catEx.name,
+                      primary_muscle: catEx.primary_muscle,
+                      equipment: catEx.equipment,
+                      target_sets: 3,
+                      target_reps: 10,
+                      target_weight_kg: 0,
+                      rest_seconds: 60,
+                      is_compound: catEx.is_compound,
+                    };
+                    if (editingCustomPlan) {
+                      setCustomPlanDays((prev) =>
+                        prev.map((d) =>
+                          d.weekday === dayEditorInitialWeekday
+                            ? { ...d, exercises: [...d.exercises, newEx] }
+                            : d,
+                        ),
+                      );
+                    } else if (activePlan) {
+                      setActivePlan({
+                        ...activePlan,
+                        days: activePlan.days.map((d) =>
+                          d.weekday === dayEditorInitialWeekday
+                            ? { ...d, exercises: [...d.exercises, newEx] }
+                            : d,
+                        ),
+                      });
+                    }
+                    popScreen();
+                  } else {
+                    popScreen();
+                  }
+                }
+              : undefined
+          }
+          onClose={() => setInspectingExercise(null)}
+        />
+
+        {pastWorkoutDetail ? (
+          <WorkoutDetailModal
+            visible={Boolean(pastWorkoutDetail)}
+            workout={pastWorkoutDetail}
+            onClose={() => setPastWorkoutDetail(null)}
+            onRepeatedToday={() => void loadData()}
+          />
+        ) : null}
       </SafeAreaView>
     </Modal>
   );

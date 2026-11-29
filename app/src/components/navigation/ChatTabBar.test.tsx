@@ -6,6 +6,15 @@ vi.mock('@/hooks/useNetworkStatus', () => ({ useNetworkStatus: () => ({ isOnline
 vi.mock('@/hooks/useNavigationBadges', () => ({
   useNavigationBadges: () => ({ chat: 0, room: 0, feed: 0, today: 0, progress: 0 }),
 }));
+vi.mock('@/hooks/useCurrentLocalDate', () => ({
+  useCurrentLocalDate: () => ({ localDate: '2026-11-29' }),
+}));
+vi.mock('@/hooks/useWater', () => ({
+  useWater: () => ({ addWater: vi.fn().mockResolvedValue(undefined) }),
+}));
+vi.mock('@/services/diaryEvents', () => ({
+  diaryEvents: { emitChange: vi.fn() },
+}));
 
 const route = vi.hoisted(() => ({ pathname: '/room', chat: 'open' as string | undefined }));
 
@@ -24,6 +33,9 @@ vi.mock('@calipartner/ui/v1', async () => ({
 }));
 vi.mock('@/components/diary/LogSheetModalV1', () => ({
   LogSheetModalV1: 'LogSheetModalV1',
+}));
+vi.mock('@/components/diary/QuickAddOverlayV1', () => ({
+  QuickAddOverlayV1: 'QuickAddOverlayV1',
 }));
 vi.mock('expo-router', () => {
   const Tabs = ({ tabBar }: { tabBar: (props: unknown) => React.ReactNode }) =>

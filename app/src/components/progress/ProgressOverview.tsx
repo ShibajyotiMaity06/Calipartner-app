@@ -32,6 +32,7 @@ export interface ProgressOverviewProps {
   onLogWeight?: () => void;
   onOpenHistory?: () => void;
   onOpenWorkoutCalendar?: () => void;
+  onSelectSession?: (workoutId: string) => void;
 }
 
 export function ProgressOverview({
@@ -44,6 +45,7 @@ export function ProgressOverview({
   onLogWeight,
   onOpenHistory,
   onOpenWorkoutCalendar,
+  onSelectSession,
 }: ProgressOverviewProps) {
   if (!data) {
     return (
@@ -83,7 +85,11 @@ export function ProgressOverview({
       ) : null}
 
       {category === 'workouts' ? (
-        <ProgressWorkoutsTabV1 data={data} onOpenCalendar={onOpenWorkoutCalendar ?? noop} />
+        <ProgressWorkoutsTabV1
+          data={data}
+          onOpenCalendar={onOpenWorkoutCalendar ?? noop}
+          onSelectSession={onSelectSession}
+        />
       ) : null}
 
       {category === 'habits' ? (

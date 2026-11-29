@@ -37,6 +37,8 @@ import { MealDetailSheet } from '@/components/diary/MealDetailSheet';
 import { QuantityModal } from '@/components/diary/QuantityModal';
 import { RepeatYesterdayMeals } from '@/components/diary/RepeatYesterdayMeals';
 import { CoachLockedSheetV1 } from '@/components/coach/CoachLockedSheetV1';
+import { SearchEverythingModal } from '@/components/home/SearchEverythingModal';
+import { WorkoutHubModal } from '@/components/workouts/WorkoutHubModal';
 import { PaywallModal } from '@/components/rooms/PaywallModal';
 import {
   TodayCoachCardV1,
@@ -148,6 +150,8 @@ export default function TodayScreen() {
   const [scrolledPastHero, setScrolledPastHero] = useState(false);
   const [coachLockedOpen, setCoachLockedOpen] = useState(false);
   const [coachPaywallOpen, setCoachPaywallOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchWorkoutOpen, setSearchWorkoutOpen] = useState(false);
   const [copyModalState, setCopyModalState] = useState<{
     visible: boolean;
     mode: 'meal' | 'day';
@@ -273,6 +277,7 @@ export default function TodayScreen() {
           userName={userName}
           isPro={isPro}
           coinBalance={coinBalance}
+          onSearchPress={() => setSearchOpen(true)}
           onUpgradePress={() => router.push('/paywall' as Href)}
           onCoinPress={() => router.push('/wallet' as Href)}
           onProfilePress={() => router.push('/(tabs)/me' as Href)}
@@ -529,6 +534,11 @@ export default function TodayScreen() {
           food={foodFromEntrySnapshot(editingEntry)}
           initialEntry={editingEntry}
           defaultSection={editingEntry.meal_section}
+          macroTargets={{
+            protein: targetProtein,
+            carbs: currentGoalProfile?.carb_grams ?? null,
+            fat: currentGoalProfile?.fat_grams ?? null,
+          }}
           onClose={() => setEditingEntry(null)}
           onSave={async (data) => {
             const saved = await editEntry(
@@ -569,6 +579,39 @@ export default function TodayScreen() {
           router.push('/coach' as Href);
         }}
       />
+
+      <SearchEverythingModal
+        visible={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        isPro={isPro}
+        onLogWater={async () => {
+          await water.addWater(250);
+          await refreshWater();
+        }}
+        onOpenWorkouts={() => setSearchWorkoutOpen(true)}
+        onOpenCoach={() => {
+          if (isPro) {
+            router.push('/coach' as Href);
+          } else {
+            setCoachLockedOpen(true);
+          }
+        }}
+        onOpenFoodSearch={() => setActiveLogSection(currentSuggestedMeal)}
+      />
+
+      {searchWorkoutOpen ? (
+        <WorkoutHubModal
+          visible={searchWorkoutOpen}
+          defaultDate={selectedDate}
+          onClose={() => {
+            setSearchWorkoutOpen(false);
+            void refreshWorkouts();
+          }}
+          onSaved={() => {
+            void refreshWorkouts();
+          }}
+        />
+      ) : null}
 
       <PaywallModal
         visible={coachPaywallOpen}

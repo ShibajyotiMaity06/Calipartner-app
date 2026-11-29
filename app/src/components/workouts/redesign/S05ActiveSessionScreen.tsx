@@ -16,6 +16,7 @@ interface S05ActiveSessionScreenProps {
   onMinimize: () => void;
   onFinish: () => void;
   onSwapExercise: (exercise: SessionExercise) => void;
+  onInspectExercise?: (exercise: { id: string; name: string }) => void;
   onAddExercise: () => void;
   onTickSet: (setId: string, completed: boolean, reps?: number, weightKg?: number) => void;
 }
@@ -27,6 +28,7 @@ export function S05ActiveSessionScreen({
   onMinimize,
   onFinish,
   onSwapExercise,
+  onInspectExercise,
   onAddExercise,
   onTickSet,
 }: S05ActiveSessionScreenProps) {
@@ -107,12 +109,21 @@ export function S05ActiveSessionScreen({
         {session.exercises.map((ex, exIdx) => (
           <View key={ex.id || exIdx} style={styles.exerciseCard}>
             <View style={styles.exerciseHeader}>
-              <View style={styles.exerciseTitleCol}>
+              <Pressable
+                onPress={() =>
+                  onInspectExercise?.({
+                    id: ex.exercise_id || ex.exercise_name,
+                    name: ex.exercise_name,
+                  })
+                }
+                style={styles.exerciseTitleCol}
+                testID={`inspect-active-ex-${ex.id}`}
+              >
                 <Text style={styles.exerciseName}>{ex.exercise_name}</Text>
                 <Text style={styles.exerciseTarget}>
                   {ex.target_sets} sets · {ex.target_reps} reps · {ex.rest_seconds}s rest
                 </Text>
-              </View>
+              </Pressable>
               <Pressable
                 testID={`swap-exercise-${ex.id}`}
                 accessibilityRole="button"

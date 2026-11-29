@@ -216,6 +216,9 @@ vi.mock('@/components/profile/HelpCentreModal', () => ({ HelpCentreModal: 'HelpC
 vi.mock('@/components/profile/PerRoomVisibilityModal', () => ({
   PerRoomVisibilityModal: 'PerRoomVisibilityModal',
 }));
+vi.mock('@/components/profile/PlanBillingModal', () => ({
+  PlanBillingModal: 'PlanBillingModal',
+}));
 vi.mock('@/components/profile/ReportFeedbackModal', () => ({
   ReportFeedbackModal: 'ReportFeedbackModal',
 }));
@@ -272,6 +275,11 @@ describe('SettingsScreenV1', () => {
       tree!.root.findByProps({ testID: 'settings-row-custom-macros' }).props.onPress();
     });
     expect(state.push).toHaveBeenCalledWith('/paywall');
+
+    await act(async () => {
+      tree!.root.findByProps({ testID: 'settings-row-plan' }).props.onPress();
+    });
+    expect(tree!.root.findByType('PlanBillingModal' as React.ElementType).props.visible).toBe(true);
 
     await act(async () => {
       tree!.root.findByProps({ testID: 'settings-row-email' }).props.onPress();

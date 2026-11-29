@@ -1,117 +1,177 @@
-import { Button } from '@calipartner/ui';
-import { NutrientSummary } from '../diary/NutrientSummary';
-import React from 'react';
+import React, { useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { homeLayout, radius, space, Text } from '@calipartner/ui';
 import type { Recipe } from '@calipartner/core';
+import {
+  BookmarkIcon,
+  LockIcon,
+  Text,
+  UtensilsIcon,
+  borders,
+  colors,
+  fonts,
+  radius,
+  space,
+} from '@calipartner/ui/v1';
 import { t } from '@/i18n';
-import { useTheme } from '@/theme/useTheme';
 
 export interface RecipeCardProps {
   recipe: Recipe;
+  isLocked?: boolean;
   locked?: boolean;
   disabled?: boolean;
-  onPress: (recipe: Recipe) => void;
-  onToggleFavorite?: (recipe: Recipe) => void;
-  testID?: string;
+  onPress: () => void;
+  onToggleFavorite?: () => void;
 }
+
 export function RecipeCard({
   recipe,
+  isLocked = false,
   locked = false,
   disabled = false,
   onPress,
   onToggleFavorite,
-  testID,
-}: RecipeCardProps) {
-  const { colors } = useTheme();
-  const minutes = recipe.prep_minutes + recipe.cook_minutes;
-  const nutrition = recipe.nutrition_per_serving;
+}: RecipeCardProps): React.JSX.Element {
+  const [imageError, setImageError] = useState(false);
+
+  const effectiveLocked = Boolean(isLocked || locked);
+  const hasImage = !imageError && Array.isArray(recipe.image_urls) && recipe.image_urls.length > 0;
+  const totalTime = (recipe.prep_minutes ?? 0) + (recipe.cook_minutes ?? 0);
+  const kcal = Math.round(recipe.nutrition_per_serving?.calories ?? 0);
+  const protein = Math.round(recipe.nutrition_per_serving?.protein ?? 0);
+
   return (
-    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      {recipe.image_urls[0] && (
-        <Image
-          source={{ uri: recipe.image_urls[0] }}
-          style={styles.image}
-          accessibilityIgnoresInvertColors
-        />
-      )}
-      <View style={styles.row}>
-        <Pressable
-          onPress={() => onPress(recipe)}
-          testID={testID ?? `recipe-card-${recipe.id}`}
-          accessibilityRole="button"
-          disabled={disabled}
-          accessibilityState={{ disabled }}
-          accessibilityLabel={t('homeRefresh.recipeLabel', {
-            name: recipe.title,
-            region: recipe.cuisine,
-            minutes,
-            calories: nutrition.calories,
-            protein: nutrition.protein,
-          })}
-          style={styles.info}
-        >
-          <Text variant="micro" color={colors.textMuted}>
-            {recipe.cuisine} · {t('recipes.card.time', { mins: minutes })}
-          </Text>
-          <Text variant="heading" color={colors.text}>
-            {recipe.title}
-          </Text>
-          <NutrientSummary values={nutrition} />
-          {recipe.source_portion && (
-            <Text variant="micro" color={colors.textMuted}>
-              {t('homeRefresh.sourcePortion', { portion: recipe.source_portion })}
-            </Text>
-          )}
-          <Text variant="micro" color={colors.textMuted}>
-            {recipe.diet_tags
-              .map((tag) =>
-                t(`recipes.dietTags.${tag.replaceAll('-', '_')}` as Parameters<typeof t>[0]),
-              )
-              .join(' · ')}
-          </Text>
-          {locked && (
-            <Text variant="micro" color={colors.textMuted} testID={`recipe-lock-${recipe.id}`}>
-              {t('brandRepair.plusRequired')}
-            </Text>
-          )}
-        </Pressable>
-        {onToggleFavorite && (
-          <Button
-            variant="tertiary"
-            fullWidth={false}
-            label={t('recipes.card.favoriteLabel', { title: recipe.title })}
-            iconOnly
-            icon={
-              <Ionicons
-                name={recipe.is_favorite ? 'heart' : 'heart-outline'}
-                size={homeLayout.iconSize}
-                color={colors.text}
-              />
-            }
-            onPress={() => onToggleFavorite(recipe)}
-            accessibilityRole="button"
-            accessibilityLabel={t('recipes.card.favoriteLabel', { title: recipe.title })}
-            accessibilityState={{ selected: Boolean(recipe.is_favorite) }}
-            disabled={disabled}
-            testID={`btn-recipe-fav-${recipe.id}`}
-            style={styles.favorite}
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      testID={`recipe-card-${recipe.id}`}
+      accessibilityRole="button"
+      accessibilityLabel={`${recipe.title}, ${kcal} kilocalories, ${protein} grams protein`}
+      style={({ pressed }) => [styles.card, pressed ? styles.cardPressed : null]}
+    >
+      <View style={styles.imageContainer}>
+        {hasImage ? (
+          <Image
+            source={{ uri: recipe.image_urls![0] }}
+            style={styles.image}
+            resizeMode="cover"
+            onError={() => setImageError(true)}
+            accessibilityIgnoresInvertColors
           />
+        ) : (
+          <View style={styles.placeholderContainer}>
+            <UtensilsIcon size={24} color={colors.textLo} />
+          </View>
         )}
+
+        {effectiveLocked ? (
+          <View style={styles.lockPill}>
+            <LockIcon size={12} color={colors.textHi} />
+          </View>
+        ) : null}
+
+        {onToggleFavorite ? (
+          <Pressable
+            testID={`btn-recipe-fav-${recipe.id}`}
+            onPress={(e) => {
+              e.stopPropagation();
+              onToggleFavorite();
+            }}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel={
+              recipe.is_favorite ? t('recipesV1.unsaveLabel') : t('recipesV1.saveLabel')
+            }
+            accessibilityState={{ selected: !!recipe.is_favorite }}
+            style={({ pressed }) => [
+              styles.bookmarkButton,
+              pressed ? styles.bookmarkPressed : null,
+            ]}
+          >
+            <BookmarkIcon
+              size={15}
+              color={recipe.is_favorite ? colors.apricot : colors.textHi}
+              filled={Boolean(recipe.is_favorite)}
+            />
+          </Pressable>
+        ) : null}
       </View>
-    </View>
+
+      <View style={styles.content}>
+        <Text variant="label" color="textHi" style={styles.titleText}>
+          {recipe.title}
+        </Text>
+        <Text variant="micro" color="textMid" tabular>
+          {`${kcal} kcal · ${t('recipesV1.proteinChip', { grams: protein })}`}
+        </Text>
+        <Text variant="micro" color="textLo" tabular>
+          {totalTime > 0 ? t('recipesV1.minutesShort', { min: totalTime }) : ''}
+        </Text>
+      </View>
+    </Pressable>
   );
 }
+
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: radius.card, overflow: 'hidden', marginBottom: space[3] },
-  image: { width: '100%', height: homeLayout.ringSize },
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: space[2], padding: space[4] },
-  info: { flex: 1, gap: space[2], minHeight: homeLayout.touchSize },
-  favorite: {
-    width: homeLayout.touchSize,
-    height: homeLayout.touchSize,
+  card: {
+    flex: 1,
+    borderRadius: radius.card,
+    backgroundColor: colors.s1,
+    borderWidth: borders.width,
+    borderColor: colors.hairline,
+    overflow: 'hidden',
+  },
+  cardPressed: {
+    backgroundColor: colors.s2,
+  },
+  imageContainer: {
+    height: 112,
+    width: '100%',
+    backgroundColor: colors.s2,
+    position: 'relative',
+  },
+  image: {
+    width: '100%',
+    height: '100%',
+  },
+  placeholderContainer: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  lockPill: {
+    position: 'absolute',
+    top: 8,
+    left: 8,
+    width: 28,
+    height: 28,
+    borderRadius: radius.full,
+    backgroundColor: colors.scrim,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bookmarkButton: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    width: 34,
+    height: 34,
+    borderRadius: radius.full,
+    backgroundColor: colors.scrim,
+    borderWidth: borders.width,
+    borderColor: colors.hairline,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bookmarkPressed: {
+    backgroundColor: colors.s2,
+  },
+  content: {
+    padding: space.md,
+    gap: 3,
+  },
+  titleText: {
+    fontFamily: fonts.display,
+    fontSize: 15,
+    lineHeight: 20,
   },
 });

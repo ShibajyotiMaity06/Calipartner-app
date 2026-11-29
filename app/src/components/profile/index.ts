@@ -4,6 +4,7 @@ export * from './GuestDataMergeSheet';
 export * from './GoalsAndBodyModal';
 export * from './DailyGoalsModal';
 export * from './PerRoomVisibilityModal';
+export * from './PlanBillingModal';
 export * from './PreviewAsPartnerModal';
 export * from './DiscoverabilityModal';
 export * from './UnitsLanguageModal';

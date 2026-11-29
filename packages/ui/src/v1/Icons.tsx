@@ -1606,3 +1606,29 @@ export function QuestionCircleIcon({
     </Svg>
   );
 }
+
+export function CompanionIcon({
+  size = 20,
+  color = colors.apricot,
+  strokeWidth = DEFAULT_STROKE,
+}: DSIconProps): React.JSX.Element {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M5 9V5l4 2.5A7.5 7.5 0 0 1 15 7.5L19 5v4a7 7 0 0 1 1 3.7C20 17 16.4 20 12 20s-8-3-8-7.3A7 7 0 0 1 5 9z"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Circle cx={9.5} cy={12.5} r={1} fill={color} />
+      <Circle cx={14.5} cy={12.5} r={1} fill={color} />
+      <Path
+        d="M10.5 15.5c.8.6 2.2.6 3 0"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}

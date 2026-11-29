@@ -25,12 +25,14 @@ import { FeedProfileOptions, PostActions, type PostAction } from './FeedActions'
 
 export function FeedTab() {
   const router = useRouter();
-  const { user, isLoading } = useAuth();
+  const { user, profile, isLoading } = useAuth();
   const [shared, setShared] = useState(false);
+  const initial = (profile?.nickname || profile?.username || user?.email || 'Y').slice(0, 1);
   return (
     <FeedScreen
       title={t('feed.title')}
-      onSettings={() => router.push('/settings' as Href)}
+      onProfile={() => router.push('/(tabs)/me' as Href)}
+      profileInitial={initial}
       testID="screen-feed"
     >
       {isLoading ? (

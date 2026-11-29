@@ -1,366 +1,414 @@
-import { visualPrimitives } from '@calipartner/ui/tokens';
-import { Button } from '@calipartner/ui';
-import { useCurrentLocalDate } from '@/hooks/useCurrentLocalDate';
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Modal,
+  Pressable,
   ScrollView,
+  Share,
   StyleSheet,
-  TouchableOpacity,
   View,
 } from 'react-native';
-import { Text } from '@calipartner/ui';
-import { Ionicons } from '@expo/vector-icons';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import type { WorkoutWithDetails } from '@calipartner/core';
-import { useWorkouts } from '@/hooks/useWorkouts';
-import { t } from '@/i18n';
-import { fontSize, radius, spacing } from '@/theme/tokens';
-import { useTheme } from '@/theme/useTheme';
+import {
+  Badge,
+  Card,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  PrimaryButton,
+  ShareUploadIcon,
+  Text,
+  borders,
+  colors,
+  fonts,
+  layout,
+  radius,
+  space,
+} from '@calipartner/ui/v1';
+import { useAuth } from '@/contexts/AuthContext';
+import { getDb } from '@/db';
+import { useCurrentLocalDate } from '@/hooks/useCurrentLocalDate';
+import { useTargets } from '@/hooks/useTargets';
+import { getLocale, t } from '@/i18n';
+import {
+  copyPreviousWorkoutToToday,
+  getPreviousPerformanceForExercise,
+  getWorkoutSummary,
+} from '@/services/workoutService';
+import { ExerciseDetailModal, type PlannedExercise } from './ExerciseDetailModal';
 import { WorkoutLoggerModal } from './WorkoutLoggerModal';
 
-interface WorkoutDetailModalProps {
+export interface WorkoutDetailModalProps {
   visible: boolean;
   workout: WorkoutWithDetails | null;
   onClose: () => void;
-  onDeleted?: (workoutId: string) => void;
+  onDeleted?: () => void;
   onUpdated?: (workout: WorkoutWithDetails) => void;
+  onRepeatedToday?: (newWorkout: WorkoutWithDetails) => void;
   testID?: string;
+}
+
+function formatPastDate(isoDate: string): string {
+  const parsed = new Date(`${isoDate}T12:00:00`);
+  if (Number.isNaN(parsed.getTime())) return isoDate;
+  return parsed.toLocaleDateString(getLocale() === 'hi' ? 'en-IN' : 'en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  });
+}
+
+function formatDurationLabel(minutes: number): string {
+  if (!minutes || minutes <= 0) return '—';
+  const mins = Math.floor(minutes);
+  const secs = Math.round((minutes - mins) * 60);
+  return `${mins}:${String(secs).padStart(2, '0')}`;
 }
 
 export function WorkoutDetailModal({
   visible,
   workout,
   onClose,
-  onDeleted,
   onUpdated,
+  onRepeatedToday,
   testID = 'workout-detail-modal',
 }: WorkoutDetailModalProps) {
-  const { colors } = useTheme();
+  const { user } = useAuth();
+  const { currentGoalProfile } = useTargets();
   const { localDate: todayDate } = useCurrentLocalDate();
 
-  const { remove, copyToDate, getSummary } = useWorkouts(workout?.local_date ?? todayDate);
+  const userId = user?.id ?? 'guest-user';
+  const userWeightKg = currentGoalProfile?.current_weight_kg ?? 70;
 
   const [isEditing, setIsEditing] = useState(false);
   const [repeating, setRepeating] = useState(false);
-  const [deleting, setDeleting] = useState(false);
   const [repeatSuccessMessage, setRepeatSuccessMessage] = useState<string | null>(null);
+  const [repeatError, setRepeatError] = useState<string | null>(null);
+  const [prMap, setPrMap] = useState<Record<string, number>>({});
+  const [selectedExercise, setSelectedExercise] = useState<PlannedExercise | null>(null);
 
-  if (!workout) return null;
+  useEffect(() => {
+    if (!visible || !workout) return;
+    setRepeatSuccessMessage(null);
+    setRepeatError(null);
 
-  const summary = getSummary(workout);
+    let active = true;
+    const detectPrs = async () => {
+      try {
+        const db = await getDb();
+        const result: Record<string, number> = {};
+        for (const ex of workout.exercises) {
+          const prev = await getPreviousPerformanceForExercise(
+            db,
+            userId,
+            ex.exercise_id || ex.exercise_name,
+            workout.local_date,
+          );
+          const prevMax = prev ? Math.max(...prev.sets.map((s) => s.weight_kg ?? 0), 0) : 0;
+          const currMax = Math.max(...(ex.sets ?? []).map((s) => s.weight_kg ?? 0), 0);
+          if (currMax > 0 && currMax > prevMax) {
+            result[ex.id || ex.exercise_name] = currMax;
+          }
+        }
+        if (active) setPrMap(result);
+      } catch {
+        // non-fatal
+      }
+    };
+    void detectPrs();
+    return () => {
+      active = false;
+    };
+  }, [visible, workout, userId]);
+
+  const summary = useMemo(
+    () => (workout ? getWorkoutSummary(workout, userWeightKg) : null),
+    [workout, userWeightKg],
+  );
+
+  if (!workout || !summary) return null;
+
+  const totalSets = workout.exercises.reduce((acc, ex) => acc + (ex.sets?.length ?? 0), 0);
+  const prCount = Object.keys(prMap).length;
+  const workoutTitle = workout.name || t(`workouts.types.${workout.type}` as const);
+  const typeLabel = t(`workouts.types.${workout.type}` as const);
 
   const handleRepeatToday = async () => {
+    if (repeating) return;
+    setRepeating(true);
+    setRepeatError(null);
     try {
-      setRepeating(true);
-      await copyToDate(workout.id, todayDate);
+      const db = await getDb();
+      const copied = await copyPreviousWorkoutToToday(db, workout.id, todayDate, userId);
       setRepeatSuccessMessage(t('workouts.repeatSuccess'));
-      setTimeout(() => {
-        setRepeatSuccessMessage(null);
-        onClose();
-      }, 1200);
-    } catch (e) {
-      Alert.alert(t('common.errorTitle'), e instanceof Error ? e.message : String(e));
+      if (onRepeatedToday) onRepeatedToday(copied);
+    } catch {
+      setRepeatError(t('common.errorBody'));
     } finally {
       setRepeating(false);
     }
   };
 
-  const handleDelete = () => {
-    Alert.alert(t('workouts.details.confirmDeleteTitle'), t('workouts.details.confirmDeleteBody'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      {
-        text: t('common.delete'),
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            setDeleting(true);
-            await remove(workout.id);
-            if (onDeleted) onDeleted(workout.id);
-            onClose();
-          } catch (e) {
-            Alert.alert(t('common.errorTitle'), e instanceof Error ? e.message : String(e));
-          } finally {
-            setDeleting(false);
-          }
-        },
-      },
-    ]);
+  const handleShare = () => {
+    const line = `${workoutTitle} · ${summary.total_volume_kg.toLocaleString()} kg · ${totalSets} sets`;
+    void Share.share({ message: line }).catch(() => undefined);
   };
 
   return (
     <>
-      <Modal
-        testID={testID}
-        visible={visible && !isEditing}
-        animationType="slide"
-        transparent={false}
-        onRequestClose={onClose}
-      >
-        <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+        <SafeAreaView
+          style={styles.root}
+          edges={['top', 'left', 'right', 'bottom']}
+          testID={testID}
+        >
           {/* Header */}
-          <View
-            style={[
-              styles.header,
-              { backgroundColor: colors.surface, borderBottomColor: colors.border },
-            ]}
-          >
-            <Text style={[styles.headerTitle, { color: colors.text }]}>
-              {t('workouts.details.title')}
-            </Text>
-
-            <View style={styles.headerRightActions}>
-              <Button
-                variant="tertiary"
-                fullWidth={false}
-                label={t('workouts.editWorkout')}
-                iconOnly
-                icon={<Ionicons name="pencil" size={20} color={colors.accent} />}
-                testID={`${testID}-btn-edit`}
-                onPress={() => setIsEditing(true)}
-                style={styles.headerBtn}
-                accessibilityRole="button"
-                accessibilityLabel={t('workouts.editWorkout')}
-              />
-              <TouchableOpacity
-                testID={`${testID}-btn-delete`}
-                onPress={handleDelete}
-                disabled={deleting}
-                style={styles.headerBtn}
-                accessibilityRole="button"
-                accessibilityLabel={t('workouts.deleteWorkout')}
-              >
-                {deleting ? (
-                  <ActivityIndicator size="small" color={colors.danger} />
-                ) : (
-                  <Ionicons name="trash-outline" size={20} color={colors.danger} />
-                )}
-              </TouchableOpacity>
-            </View>
-            <Button
-              variant="tertiary"
-              fullWidth={false}
-              label={t('common.cancel')}
-              iconOnly
-              icon={<Ionicons name="close" size={24} color={colors.text} />}
+          <View style={styles.headerRow}>
+            <Pressable
               testID={`${testID}-btn-close`}
               onPress={onClose}
-              style={styles.headerBtn}
+              hitSlop={6}
               accessibilityRole="button"
-              accessibilityLabel={t('common.cancel')}
-            />
+              accessibilityLabel={t('squadDesign.back')}
+              style={({ pressed }) => [styles.circleBtn, pressed ? styles.pressedBg : null]}
+            >
+              <ChevronLeftIcon size={20} color={colors.textHi} />
+            </Pressable>
+
+            <View style={styles.headerCenterCol}>
+              <Text
+                variant="body"
+                color="textHi"
+                style={styles.headerTitle}
+                testID={`${testID}-workout-name`}
+              >
+                {workoutTitle}
+              </Text>
+              <Text variant="micro" color="textLo">
+                {`${formatPastDate(workout.local_date)} · ${typeLabel}`}
+              </Text>
+            </View>
+
+            <Pressable
+              testID={`${testID}-btn-edit`}
+              onPress={() => setIsEditing(true)}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel={t('workoutDetailV1.editAction')}
+              style={styles.editHeaderBtn}
+            >
+              <Text variant="label" color="apricot" style={styles.semiText}>
+                {t('workoutDetailV1.editAction')}
+              </Text>
+            </Pressable>
           </View>
 
-          <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-            {/* Success message banner if copied to today */}
-            {repeatSuccessMessage && (
-              <View
-                testID={`${testID}-banner-repeat-success`}
-                style={[
-                  styles.successBanner,
-                  { backgroundColor: colors.cardHighlight, borderColor: colors.mint },
-                ]}
-              >
-                <Ionicons name="checkmark-circle" size={18} color={colors.mint} />
-                <Text style={[styles.successBannerText, { color: colors.mint }]}>
-                  {repeatSuccessMessage}
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+          >
+            <View style={styles.innerWrap}>
+              {repeatSuccessMessage ? (
+                <Card style={styles.successBanner} testID={`${testID}-banner-repeat-success`}>
+                  <Text variant="label" color="apricot" style={styles.semiText}>
+                    {repeatSuccessMessage}
+                  </Text>
+                </Card>
+              ) : null}
+
+              {repeatError ? (
+                <Text variant="meta" color="danger" accessibilityRole="alert">
+                  {repeatError}
                 </Text>
-              </View>
-            )}
+              ) : null}
 
-            {/* Workout Overview Card */}
-            <View
-              style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
-            >
-              <View style={styles.titleRow}>
-                <View style={styles.titleInfo}>
-                  <Text
-                    testID={`${testID}-workout-name`}
-                    style={[styles.workoutName, { color: colors.text }]}
-                  >
-                    {workout.name || t(`workouts.types.${workout.type}` as const)}
+              {/* 4-Column Stats Summary Card */}
+              <Card style={styles.statsCard}>
+                <View style={styles.statCell}>
+                  <Text variant="titleM" color="textHi" tabular testID={`${testID}-stat-duration`}>
+                    {formatDurationLabel(workout.duration_minutes)}
                   </Text>
-                  <Text style={[styles.dateSub, { color: colors.textMuted }]}>
-                    {workout.local_date} • {t(`workouts.types.${workout.type}` as const)}
+                  <Text variant="micro" color="textLo">
+                    {t('workoutDetailV1.timeLabel')}
                   </Text>
                 </View>
 
-                {workout.effort_rating && (
-                  <View
-                    style={[
-                      styles.effortBadge,
-                      { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
-                    ]}
-                  >
-                    <Text style={[styles.effortText, { color: colors.text }]}>
-                      Effort {workout.effort_rating}/10
-                    </Text>
-                  </View>
-                )}
-              </View>
-
-              {/* Stat Chips */}
-              <View style={styles.statsRow}>
-                <View
-                  style={[
-                    styles.statPill,
-                    { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
-                  ]}
-                >
-                  <Ionicons name="time-outline" size={16} color={colors.accent} />
-                  <Text
-                    testID={`${testID}-stat-duration`}
-                    style={[styles.statPillText, { color: colors.text }]}
-                  >
-                    {workout.duration_minutes} min
-                  </Text>
-                </View>
-
-                <View
-                  style={[
-                    styles.statPill,
-                    { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
-                  ]}
-                >
-                  <Ionicons name="barbell-outline" size={16} color={colors.macroCalories} />
-                  <Text
-                    testID={`${testID}-stat-volume`}
-                    style={[styles.statPillText, { color: colors.text }]}
-                  >
+                <View style={styles.statCell}>
+                  <Text variant="titleM" color="textHi" tabular testID={`${testID}-stat-volume`}>
                     {summary.total_volume_kg > 0
                       ? `${summary.total_volume_kg.toLocaleString()} kg`
-                      : t('progressRefresh.missing')}
+                      : '—'}
+                  </Text>
+                  <Text variant="micro" color="textLo">
+                    {t('workoutDetailV1.volumeLabel')}
                   </Text>
                 </View>
 
-                <View
-                  style={[
-                    styles.statPill,
-                    { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
-                  ]}
-                >
-                  <Ionicons name="flame-outline" size={16} color={colors.macroCalories} />
+                <View style={styles.statCell}>
+                  <Text variant="titleM" color="textHi" tabular testID={`${testID}-stat-sets`}>
+                    {totalSets}
+                  </Text>
+                  <Text variant="micro" color="textLo">
+                    {t('workoutDetailV1.setsLabel')}
+                  </Text>
+                </View>
+
+                <View style={styles.statCell}>
                   <Text
-                    nutrient="calories"
-                    testID={`${testID}-stat-calories`}
-                    style={[styles.statPillText, { color: colors.text }]}
+                    variant="titleM"
+                    color={prCount > 0 ? 'apricot' : 'textHi'}
+                    tabular
+                    testID={`${testID}-stat-prs`}
                   >
-                    {summary.estimated_calories} kcal
+                    {prCount}
                   </Text>
-                  <View
-                    style={[
-                      styles.microBadge,
-                      { backgroundColor: colors.cardHighlight, borderColor: colors.accent },
-                    ]}
-                  >
-                    <Text
-                      nutrient="calories"
-                      style={[styles.microBadgeText, { color: colors.accent }]}
-                    >
-                      {t('workouts.calorieEstimateBadge')}
-                    </Text>
-                  </View>
+                  <Text variant="micro" color="textLo">
+                    {t('workoutDetailV1.prBadge')}
+                  </Text>
                 </View>
-              </View>
+              </Card>
 
-              {workout.notes && (
-                <View
-                  style={[
-                    styles.notesBox,
-                    { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
-                  ]}
-                >
-                  <Text style={[styles.notesText, { color: colors.text }]}>{workout.notes}</Text>
-                </View>
-              )}
-            </View>
+              {/* Exercises Breakdown */}
+              <View style={styles.exercisesList}>
+                {workout.exercises.map((ex, exIdx) => {
+                  const key = ex.id || ex.exercise_name;
+                  const exPrWeight = prMap[key];
+                  const isExpanded = exIdx === 0 || Boolean(exPrWeight);
+                  const setsList = ex.sets ?? [];
 
-            {/* Repeat Today CTA (WRK-6) */}
-            <TouchableOpacity
-              testID={`${testID}-btn-repeat-today`}
-              style={[
-                styles.repeatBtn,
-                { backgroundColor: colors.cardHighlight, borderColor: colors.accent },
-              ]}
-              onPress={handleRepeatToday}
-              disabled={repeating}
-              accessibilityRole="button"
-              accessibilityLabel={t('workouts.repeatToday')}
-            >
-              <Ionicons name="copy-outline" size={18} color={colors.accent} />
-              {repeating ? (
-                <ActivityIndicator size="small" color={colors.accent} />
-              ) : (
-                <Text style={[styles.repeatBtnText, { color: colors.accent }]}>
-                  {t('workouts.repeatToday')}
-                </Text>
-              )}
-            </TouchableOpacity>
+                  const collapsedSummary = setsList
+                    .map((s) =>
+                      s.weight_kg && s.weight_kg > 0
+                        ? `${s.weight_kg} × ${s.reps ?? 0}`
+                        : `${t('workoutDetailV1.bodyweight')} · ${s.reps ?? 0}`,
+                    )
+                    .join(' · ');
 
-            {/* Exercises & Sets Breakdown */}
-            <View style={styles.sectionWrap}>
-              <Text style={[styles.sectionHeading, { color: colors.textMuted }]}>
-                {t('workouts.exercises.title')} ({workout.exercises.length})
-              </Text>
+                  const openExercise = () =>
+                    setSelectedExercise({
+                      id: ex.exercise_id || ex.exercise_name,
+                      name: ex.exercise_name,
+                      sets: setsList.map((s) => ({
+                        setNumber: s.set_number,
+                        weightKg: s.weight_kg ?? 0,
+                        reps: s.reps ?? 0,
+                      })),
+                    });
 
-              {workout.exercises.map((ex, exIdx) => (
-                <View
-                  key={ex.id || exIdx}
-                  testID={`detail-exercise-card-${exIdx}`}
-                  style={[
-                    styles.card,
-                    { backgroundColor: colors.surface, borderColor: colors.border },
-                  ]}
-                >
-                  <Text style={[styles.exTitle, { color: colors.text }]}>{ex.exercise_name}</Text>
-
-                  {/* Sets List */}
-                  <View style={styles.setsList}>
-                    {(ex.sets || []).map((s, sIdx) => (
-                      <View
-                        key={s.id || sIdx}
-                        style={[
-                          styles.setDetailRow,
-                          {
-                            borderTopColor: colors.border,
-                            borderTopWidth: sIdx > 0 ? 0.5 : 0,
-                          },
+                  if (!isExpanded) {
+                    return (
+                      <Pressable
+                        key={ex.id || exIdx}
+                        onPress={openExercise}
+                        accessibilityRole="button"
+                        style={({ pressed }) => [
+                          styles.collapsedCard,
+                          pressed ? styles.pressedBg : null,
                         ]}
+                        testID={`detail-exercise-card-${exIdx}`}
                       >
-                        <View style={styles.setLeftInfo}>
-                          <Text style={[styles.setNumLabel, { color: colors.textMuted }]}>
-                            Set {s.set_number}
+                        <View style={styles.collapsedLeft}>
+                          <Text variant="label" color="textHi" style={styles.semiText}>
+                            {ex.exercise_name}
                           </Text>
-                          {s.is_warmup && (
-                            <View style={[styles.warmupTag, { backgroundColor: colors.accent }]}>
-                              <Text style={styles.warmupTagText}>Warmup</Text>
-                            </View>
-                          )}
+                          <Text variant="micro" color="textLo" tabular>
+                            {collapsedSummary || '—'}
+                          </Text>
                         </View>
+                        <ChevronRightIcon size={16} color={colors.textLo} />
+                      </Pressable>
+                    );
+                  }
 
-                        <Text style={[styles.setDetailValues, { color: colors.text }]}>
-                          {s.weight_kg && s.weight_kg > 0 ? `${s.weight_kg} kg \u00d7 ` : ''}
-                          {s.reps ? `${s.reps} reps` : '0 reps'}
+                  return (
+                    <Card
+                      key={ex.id || exIdx}
+                      style={styles.expandedCard}
+                      testID={`detail-exercise-card-${exIdx}`}
+                    >
+                      <Pressable
+                        onPress={openExercise}
+                        accessibilityRole="button"
+                        style={styles.expandedTitleRow}
+                        testID={`detail-exercise-header-${exIdx}`}
+                      >
+                        <Text variant="label" color="textHi" style={styles.expandedExTitle}>
+                          {ex.exercise_name}
                         </Text>
+                        <View style={styles.expandedRightMeta}>
+                          {exPrWeight ? (
+                            <Badge variant="pro" label={t('workoutDetailV1.prBadge')} />
+                          ) : null}
+                          <ChevronRightIcon size={16} color={colors.textLo} />
+                        </View>
+                      </Pressable>
 
-                        <Ionicons
-                          name={s.completed ? 'checkmark-circle' : 'checkmark-circle-outline'}
-                          size={18}
-                          color={s.completed ? colors.mint : colors.textMuted}
-                        />
+                      <View style={styles.setsRows}>
+                        {setsList.map((s, sIdx) => {
+                          const isBestSet = Boolean(
+                            exPrWeight && s.weight_kg && s.weight_kg >= exPrWeight,
+                          );
+                          return (
+                            <View key={s.id || sIdx} style={styles.setLineRow}>
+                              <Text variant="meta" color="textLo" tabular style={styles.setNumText}>
+                                {s.set_number}
+                              </Text>
+                              <Text
+                                variant="label"
+                                color="textHi"
+                                tabular
+                                style={styles.setValText}
+                              >
+                                {s.weight_kg && s.weight_kg > 0
+                                  ? `${s.weight_kg} kg × ${s.reps ?? 0}`
+                                  : `${s.reps ?? 0} reps`}
+                              </Text>
+                              {isBestSet ? (
+                                <Text variant="micro" color="apricot" style={styles.semiText}>
+                                  {t('workoutDetailV1.newBest')}
+                                </Text>
+                              ) : null}
+                            </View>
+                          );
+                        })}
                       </View>
-                    ))}
-                  </View>
-                </View>
-              ))}
+                    </Card>
+                  );
+                })}
+              </View>
             </View>
           </ScrollView>
-        </View>
+
+          {/* Bottom Bar: Repeat workout + Share */}
+          <View style={styles.bottomBar}>
+            <View style={styles.repeatWrap}>
+              <PrimaryButton
+                title={repeating ? t('common.saving') : t('workoutDetailV1.repeatWorkout')}
+                loading={repeating}
+                disabled={repeating}
+                onPress={() => void handleRepeatToday()}
+                testID={`${testID}-btn-repeat-today`}
+              />
+            </View>
+
+            <Pressable
+              onPress={handleShare}
+              accessibilityRole="button"
+              accessibilityLabel={t('progressV1.shareLabel')}
+              style={({ pressed }) => [styles.shareBtn, pressed ? styles.pressedBg : null]}
+              testID={`${testID}-btn-share`}
+            >
+              {repeating ? (
+                <ActivityIndicator color={colors.apricot} />
+              ) : (
+                <ShareUploadIcon size={18} color={colors.textHi} />
+              )}
+            </Pressable>
+          </View>
+        </SafeAreaView>
       </Modal>
 
-      {/* Edit Mode Modal */}
-      {isEditing && (
+      {isEditing ? (
         <WorkoutLoggerModal
           visible={isEditing}
           initialWorkout={workout}
@@ -371,184 +419,162 @@ export function WorkoutDetailModal({
             if (onUpdated) onUpdated(updated);
           }}
         />
-      )}
+      ) : null}
+
+      <ExerciseDetailModal
+        visible={Boolean(selectedExercise)}
+        exercise={selectedExercise}
+        initialTab="history"
+        onClose={() => setSelectedExercise(null)}
+      />
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
+  root: {
     flex: 1,
+    backgroundColor: colors.bg0,
   },
-  header: {
+  headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: spacing.md,
-    paddingTop: 54,
-    paddingBottom: spacing.sm,
-    borderBottomWidth: 1,
+    paddingHorizontal: layout.screenPaddingX,
+    paddingVertical: space.sm,
+    gap: space.sm,
   },
-  headerBtn: {
-    padding: 6,
-  },
-  headerTitle: {
-    fontSize: fontSize.md,
-    fontWeight: '700',
-  },
-  headerRightActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  content: {
-    padding: spacing.md,
-    gap: spacing.md,
-    paddingBottom: 60,
-  },
-  successBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-  },
-  successBannerText: {
-    fontSize: fontSize.sm,
-    fontWeight: '700',
-  },
-  card: {
-    padding: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    gap: spacing.md,
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-  },
-  titleInfo: {
-    flex: 1,
-    gap: 2,
-  },
-  workoutName: {
-    fontSize: fontSize.lg,
-    fontWeight: '800',
-  },
-  dateSub: {
-    fontSize: fontSize.xs,
-    fontWeight: '500',
-  },
-  effortBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-  },
-  effortText: {
-    fontSize: 10,
-    fontWeight: '700',
-  },
-  statsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
-  },
-  statPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 6,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-  },
-  statPillText: {
-    fontSize: fontSize.xs,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-  },
-  microBadge: {
-    paddingHorizontal: 4,
-    paddingVertical: 1,
-    borderRadius: visualPrimitives.radii[4],
-    borderWidth: 0.5,
-  },
-  microBadgeText: {
-    fontSize: 8,
-    fontWeight: '800',
-  },
-  notesBox: {
-    padding: spacing.sm,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-  },
-  notesText: {
-    fontSize: fontSize.xs,
-    lineHeight: 18,
-  },
-  repeatBtn: {
-    flexDirection: 'row',
+  circleBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.full,
+    backgroundColor: colors.s1,
+    borderWidth: borders.width,
+    borderColor: colors.hairline,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.xs,
-    paddingVertical: 12,
-    borderRadius: radius.md,
-    borderWidth: 1.5,
   },
-  repeatBtnText: {
-    fontSize: fontSize.sm,
-    fontWeight: '700',
+  pressedBg: {
+    backgroundColor: colors.s2,
   },
-  sectionWrap: {
-    gap: spacing.xs,
-  },
-  sectionHeading: {
-    fontSize: fontSize.xs,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  exTitle: {
-    fontSize: fontSize.md,
-    fontWeight: '700',
-  },
-  setsList: {
+  headerCenterCol: {
+    flex: 1,
+    alignItems: 'center',
     gap: 2,
   },
-  setDetailRow: {
+  headerTitle: {
+    fontFamily: fonts.semibold,
+    fontSize: 17,
+  },
+  editHeaderBtn: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+  },
+  semiText: {
+    fontFamily: fonts.semibold,
+  },
+  scrollContent: {
+    paddingHorizontal: layout.screenPaddingX,
+    paddingTop: space.xs,
+    paddingBottom: space.xxl,
+  },
+  innerWrap: {
+    width: '100%',
+    maxWidth: 440,
+    alignSelf: 'center',
+    gap: space.md,
+  },
+  successBanner: {
+    borderColor: colors.hairlineLit,
+  },
+  statsCard: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 8,
+    gap: space.sm,
   },
-  setLeftInfo: {
+  statCell: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 2,
+  },
+  exercisesList: {
+    gap: space.sm + 2,
+  },
+  expandedCard: {
+    gap: space.sm + 2,
+  },
+  expandedTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    minWidth: 80,
+    justifyContent: 'space-between',
+    gap: space.sm,
   },
-  setNumLabel: {
-    fontSize: fontSize.xs,
-    fontWeight: '600',
+  expandedExTitle: {
+    fontFamily: fonts.semibold,
+    fontSize: 16,
+    flex: 1,
   },
-  warmupTag: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: visualPrimitives.radii[4],
+  expandedRightMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs + 2,
   },
-  warmupTagText: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: visualPrimitives.colors.white,
+  setsRows: {
+    gap: space.xs + 2,
   },
-  setDetailValues: {
-    fontSize: fontSize.sm,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
+  setLineRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingVertical: 4,
+  },
+  setNumText: {
+    width: 18,
+  },
+  setValText: {
+    flex: 1,
+    fontFamily: fonts.semibold,
+  },
+  collapsedCard: {
+    borderRadius: radius.card,
+    backgroundColor: colors.s1,
+    borderWidth: borders.width,
+    borderColor: colors.hairline,
+    paddingHorizontal: space.md + 2,
+    paddingVertical: space.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.md,
+  },
+  collapsedLeft: {
+    flex: 1,
+    gap: 3,
+  },
+  bottomBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm + 2,
+    paddingHorizontal: layout.screenPaddingX,
+    paddingVertical: space.md,
+    borderTopWidth: borders.width,
+    borderTopColor: colors.hairline,
+    backgroundColor: colors.bg0,
+  },
+  repeatWrap: {
+    flex: 1,
+  },
+  shareBtn: {
+    width: 50,
+    height: 50,
+    borderRadius: radius.full,
+    backgroundColor: colors.s1,
+    borderWidth: borders.width,
+    borderColor: colors.hairline,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

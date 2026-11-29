@@ -8,10 +8,16 @@ import { EXERCISE_CATALOG, type CatalogExercise } from '@calipartner/core';
 interface S08ExercisePickerScreenProps {
   mode: 'plan' | 'session' | 'log';
   onSelect: (exercise: CatalogExercise) => void;
+  onInspectExercise?: (exercise: CatalogExercise) => void;
   onBack: () => void;
 }
 
-export function S08ExercisePickerScreen({ mode, onSelect, onBack }: S08ExercisePickerScreenProps) {
+export function S08ExercisePickerScreen({
+  mode,
+  onSelect,
+  onInspectExercise,
+  onBack,
+}: S08ExercisePickerScreenProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedMuscle, setSelectedMuscle] = useState<string>('all');
 
@@ -114,6 +120,21 @@ export function S08ExercisePickerScreen({ mode, onSelect, onBack }: S08ExerciseP
                 {ex.primary_muscle} · {ex.equipment.replace('_', ' ')}
               </Text>
             </View>
+            {onInspectExercise ? (
+              <Pressable
+                onPress={(e) => {
+                  e.stopPropagation();
+                  onInspectExercise(ex);
+                }}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={`About ${ex.name}`}
+                testID={`exercise-info-${ex.id}`}
+                style={{ padding: 6 }}
+              >
+                <Ionicons name="information-circle-outline" size={20} color={workoutTokens.dim} />
+              </Pressable>
+            ) : null}
             <Ionicons name="add-circle-outline" size={24} color={workoutTokens.accent} />
           </Pressable>
         ))}

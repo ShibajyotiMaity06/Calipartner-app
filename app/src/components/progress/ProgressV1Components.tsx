@@ -681,11 +681,13 @@ interface RecentSessionSummary {
 export interface ProgressWorkoutsTabV1Props {
   data: IndividualProgressData;
   onOpenCalendar: () => void;
+  onSelectSession?: (workoutId: string) => void;
 }
 
 export function ProgressWorkoutsTabV1({
   data,
   onOpenCalendar,
+  onSelectSession,
 }: ProgressWorkoutsTabV1Props): React.JSX.Element {
   const { user } = useAuth();
   const { localDate: today } = useCurrentLocalDate();
@@ -924,30 +926,34 @@ export function ProgressWorkoutsTabV1({
         ) : (
           <View style={styles.recentList}>
             {recentSessions.map((session) => (
-              <Card
+              <Pressable
                 key={session.id}
-                style={styles.sessionRowCard}
+                onPress={onSelectSession ? () => onSelectSession(session.id) : undefined}
+                disabled={!onSelectSession}
+                accessibilityRole={onSelectSession ? 'button' : undefined}
                 testID={`recent-session-${session.id}`}
               >
-                <View style={styles.sessionIconTile}>
-                  <DumbbellIcon size={18} color={colors.textMid} />
-                </View>
-                <View style={styles.flexOne}>
-                  <Text variant="rowTitle" color="textHi">
-                    {session.name}
-                  </Text>
-                  <Text variant="meta" color="textLo" tabular>
-                    {t('progressV1.sessionMeta', {
-                      day: formatSessionDateLabel(session.localDate, today),
-                      minutes: session.durationMinutes,
-                      exercises: session.exerciseCount,
-                    })}
-                  </Text>
-                </View>
-                {session.hasPR ? (
-                  <Badge variant="outlinePro" mini label={t('progressV1.prBadge')} />
-                ) : null}
-              </Card>
+                <Card style={styles.sessionRowCard}>
+                  <View style={styles.sessionIconTile}>
+                    <DumbbellIcon size={18} color={colors.textMid} />
+                  </View>
+                  <View style={styles.flexOne}>
+                    <Text variant="rowTitle" color="textHi">
+                      {session.name}
+                    </Text>
+                    <Text variant="meta" color="textLo" tabular>
+                      {t('progressV1.sessionMeta', {
+                        day: formatSessionDateLabel(session.localDate, today),
+                        minutes: session.durationMinutes,
+                        exercises: session.exerciseCount,
+                      })}
+                    </Text>
+                  </View>
+                  {session.hasPR ? (
+                    <Badge variant="outlinePro" mini label={t('progressV1.prBadge')} />
+                  ) : null}
+                </Card>
+              </Pressable>
             ))}
           </View>
         )}

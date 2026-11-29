@@ -64,12 +64,16 @@ export function FeedScreen({
   title,
   back,
   onSettings,
+  onProfile,
+  profileInitial,
   children,
   testID,
 }: {
   title: string;
   back?: () => void;
   onSettings?: () => void;
+  onProfile?: () => void;
+  profileInitial?: string;
   children: ReactNode;
   testID: string;
 }) {
@@ -92,7 +96,20 @@ export function FeedScreen({
         <Text variant="title1" accessibilityRole="header" style={styles.grow}>
           {title}
         </Text>
-        {onSettings ? (
+        {onProfile ? (
+          <Pressable
+            onPress={onProfile}
+            hitSlop={4}
+            accessibilityRole="button"
+            accessibilityLabel={t('tabs.me')}
+            style={[styles.profileAvatarBtn, { backgroundColor: colors.apricot }]}
+            testID="btn-feed-profile-avatar"
+          >
+            <Text variant="button" color={colors.onBrand}>
+              {(profileInitial?.trim().slice(0, 1) || 'Y').toUpperCase()}
+            </Text>
+          </Pressable>
+        ) : onSettings ? (
           <FeedAction
             icon="settings-outline"
             label={t('settingsV1.openSettings')}
@@ -467,6 +484,13 @@ export const styles = StyleSheet.create({
   },
   mediaNotice: { padding: space[3], alignItems: 'center', gap: space[2] },
   row: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  profileAvatarBtn: {
+    width: controls.touch,
+    height: controls.touch,
+    borderRadius: radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] },
   stack: { gap: space[3] },
   divider: { borderBottomWidth: StyleSheet.hairlineWidth },

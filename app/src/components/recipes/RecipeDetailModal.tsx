@@ -1,524 +1,537 @@
-import { visualPrimitives } from '@calipartner/ui/tokens';
-import { Button } from '@calipartner/ui';
-import { Text } from '@calipartner/ui';
-import React, { useState } from 'react';
-import { Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { scaleRecipeServings, type MealSection, type Recipe } from '@calipartner/core';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Image,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  getLocalDateString,
+  getMealSectionForTime,
+  scaleLoggedRecipeNutrients,
+  scaleRecipeServings,
+  type MealSection,
+  type Recipe,
+} from '@calipartner/core';
+import {
+  BookmarkIcon,
+  Card,
+  ChevronDownIcon,
+  ChevronLeftIcon,
+  FlagIcon,
+  MinusIcon,
+  PlusIcon,
+  PrimaryButton,
+  Text,
+  UtensilsIcon,
+  borders,
+  colors,
+  fonts,
+  layout,
+  radius,
+  space,
+} from '@calipartner/ui/v1';
+import { useAuth } from '@/contexts/AuthContext';
+import { getDb } from '@/db';
 import { t } from '@/i18n';
 import { useBrowserModalBack } from '@/hooks/useBrowserModalBack';
-import { fontSize, radius, spacing } from '@/theme/tokens';
-import { useTheme } from '@/theme/useTheme';
-import { LogRecipeModal } from './LogRecipeModal';
+import { logRecipe } from '@/services/recipeService';
 import { RecipeReportModal } from './RecipeReportModal';
-import { RecipeServingsScaler } from './RecipeServingsScaler';
 
 export interface RecipeDetailModalProps {
   visible: boolean;
   recipe: Recipe | null;
-  onClose: () => void;
-  onToggleFavorite?: (recipe: Recipe) => void;
+  loadingDetail?: boolean;
+  detailError?: boolean;
+  isLocked?: boolean;
+  initialMealSection?: MealSection;
   defaultMealSection?: MealSection;
   localDate?: string;
+  onClose: () => void;
+  onToggleFavorite?: () => void;
+  onUpgradeRequired?: () => void;
+  onLogged?: () => void;
   onRecipeLogged?: () => void;
+}
+
+const MEAL_SECTIONS: MealSection[] = ['breakfast', 'lunch', 'dinner', 'snacks'];
+
+function formatQuantity(qty: number): string {
+  const rounded = Math.round(qty * 100) / 100;
+  return Number.isInteger(rounded) ? `${rounded}` : `${rounded}`;
+}
+
+function formatIngredientAmount(
+  sourceQty: string | null | undefined,
+  scaledQty: number,
+  unit: string,
+  matchesDefaultServings: boolean,
+): string {
+  if (matchesDefaultServings && sourceQty) return sourceQty;
+  return `${formatQuantity(scaledQty)} ${unit}`;
 }
 
 export function RecipeDetailModal({
   visible,
   recipe,
-  onClose,
-  onToggleFavorite,
+  loadingDetail = false,
+  detailError = false,
+  initialMealSection,
   defaultMealSection,
   localDate,
+  onClose,
+  onToggleFavorite,
+  onLogged,
   onRecipeLogged,
 }: RecipeDetailModalProps) {
-  const { colors } = useTheme();
-
-  const [currentServings, setCurrentServings] = useState<number>(recipe?.servings ?? 1);
-  const [showLogModal, setShowLogModal] = useState(false);
+  const { user, profile } = useAuth();
+  const effectiveInitialMeal = initialMealSection ?? defaultMealSection;
+  const [targetServings, setTargetServings] = useState<number>(recipe?.servings ?? 1);
+  const [mealSection, setMealSection] = useState<MealSection>(
+    () =>
+      effectiveInitialMeal ??
+      (recipe?.meal_type === 'snack'
+        ? 'snacks'
+        : recipe?.meal_type && MEAL_SECTIONS.includes(recipe.meal_type as MealSection)
+          ? (recipe.meal_type as MealSection)
+          : getMealSectionForTime(new Date(), profile?.timezone)),
+  );
+  const [mealPickerOpen, setMealPickerOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [logError, setLogError] = useState<string | null>(null);
   const [showReportModal, setShowReportModal] = useState(false);
+  const [heroImgFailed, setHeroImgFailed] = useState(false);
+  const inFlight = useRef(false);
 
-  // Sync state if recipe changes
-  React.useEffect(() => {
-    if (recipe) {
-      setCurrentServings(recipe.servings || 1);
-    }
-  }, [recipe]);
+  useEffect(() => {
+    if (!recipe) return;
+    setTargetServings(1);
+    setHeroImgFailed(false);
+    setLogError(null);
+    setMealPickerOpen(false);
+    setMealSection(
+      effectiveInitialMeal ??
+        (recipe.meal_type === 'snack'
+          ? 'snacks'
+          : MEAL_SECTIONS.includes(recipe.meal_type as MealSection)
+            ? (recipe.meal_type as MealSection)
+            : getMealSectionForTime(new Date(), profile?.timezone)),
+    );
+  }, [recipe, effectiveInitialMeal, profile?.timezone]);
 
   useBrowserModalBack(visible && Boolean(recipe), onClose);
-  if (!recipe) return null;
 
-  const totalMinutes = (recipe.prep_minutes || 0) + (recipe.cook_minutes || 0);
-  const heroImage = recipe.image_urls?.[0];
-  const nutrition = recipe.nutrition_per_serving;
+  const scaled = useMemo(() => {
+    if (!recipe) return null;
+    return scaleRecipeServings(recipe, targetServings);
+  }, [recipe, targetServings]);
 
-  // Compute scaled ingredients (RCP-5)
-  const { scaledIngredients } = scaleRecipeServings(recipe, currentServings);
+  const scaledNutrients = useMemo(() => {
+    if (!recipe) return null;
+    return scaleLoggedRecipeNutrients(recipe.nutrition_per_serving, targetServings);
+  }, [recipe, targetServings]);
 
-  const formatQuantity = (val: number): string => {
-    if (Number.isInteger(val)) return String(val);
-    const rounded = Math.round(val * 10) / 10;
-    return String(rounded);
+  if (!recipe || !scaled || !scaledNutrients) return null;
+
+  const hasImage =
+    !heroImgFailed && Array.isArray(recipe.image_urls) && recipe.image_urls.length > 0;
+  const totalTime = (recipe.prep_minutes ?? 0) + (recipe.cook_minutes ?? 0);
+  const servingsBadge =
+    recipe.servings === 1
+      ? t('recipesV1.servingCountOne')
+      : t('recipesV1.servingsCount', { count: recipe.servings });
+  const primaryTag =
+    recipe.diet_tags?.find((d) => d.includes('protein')) ?? recipe.diet_tags?.[0] ?? null;
+
+  const servingsText =
+    targetServings === 1 ? t('recipesV1.servingCountOne') : `${targetServings} servings`;
+  const mealLabel = t(`diary.sections.${mealSection}` as Parameters<typeof t>[0]);
+
+  const handleLog = async () => {
+    if (inFlight.current) return;
+    if (!user?.id) {
+      setLogError(t('common.errorBody'));
+      return;
+    }
+    inFlight.current = true;
+    setSubmitting(true);
+    setLogError(null);
+    try {
+      const db = await getDb();
+      const occurred = new Date();
+      await logRecipe(db, {
+        userId: user.id,
+        recipeId: recipe.id,
+        servings: targetServings,
+        mealSection,
+        localDate:
+          localDate ??
+          getLocalDateString(
+            occurred,
+            profile?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+          ),
+        loggedAt: occurred.toISOString(),
+      });
+      onLogged?.();
+      onRecipeLogged?.();
+      onClose();
+    } catch {
+      setLogError(t('common.errorBody'));
+    } finally {
+      inFlight.current = false;
+      setSubmitting(false);
+    }
   };
 
   return (
-    <>
-      <Modal
+    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+      <SafeAreaView
+        style={styles.root}
+        edges={['top', 'left', 'right', 'bottom']}
         testID="modal-recipe-detail"
-        visible={visible}
-        animationType="slide"
-        presentationStyle="pageSheet"
-        onRequestClose={onClose}
       >
-        <View style={[styles.container, { backgroundColor: colors.background }]}>
-          {/* Top Bar with Close & Favorite Toggle */}
-          <View
-            style={[
-              styles.topBar,
-              {
-                backgroundColor: colors.surface,
-                borderBottomColor: colors.border,
-              },
-            ]}
-          >
-            <Button
-              variant="tertiary"
-              fullWidth={false}
-              label={t('recipes.detail.close')}
-              iconOnly
-              icon={<Ionicons name="close" size={24} color={colors.text} />}
-              testID="btn-recipe-detail-close"
-              onPress={onClose}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              accessibilityRole="button"
-              accessibilityLabel={t('recipes.detail.close')}
-              style={styles.circleBtn}
-            />
-
-            <Text style={[styles.topBarTitle, { color: colors.text }]}>{recipe.title}</Text>
-
-            {onToggleFavorite && (
-              <Button
-                variant="tertiary"
-                fullWidth={false}
-                label={
-                  recipe.is_favorite
-                    ? t('recipes.detail.favoriteOn')
-                    : t('recipes.detail.favoriteOff')
-                }
-                iconOnly
-                icon={
-                  <Ionicons
-                    name={recipe.is_favorite ? 'heart' : 'heart-outline'}
-                    size={24}
-                    color={colors.text}
-                  />
-                }
-                testID="btn-recipe-fav-detail"
-                onPress={() => onToggleFavorite(recipe)}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                accessibilityRole="button"
-                accessibilityLabel={
-                  recipe.is_favorite
-                    ? t('recipes.detail.favoriteOn')
-                    : t('recipes.detail.favoriteOff')
-                }
-                style={styles.circleBtn}
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Full-bleed Hero Photography + Floating Buttons */}
+          <View style={styles.heroWrap}>
+            {hasImage ? (
+              <Image
+                source={{ uri: recipe.image_urls![0] }}
+                style={styles.heroImage}
+                resizeMode="cover"
+                onError={() => setHeroImgFailed(true)}
+                accessibilityIgnoresInvertColors
               />
+            ) : (
+              <View style={styles.heroPlaceholder}>
+                <UtensilsIcon size={40} color={colors.textLo} />
+              </View>
             )}
+
+            <View style={styles.floatingBar}>
+              <Pressable
+                onPress={onClose}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel={t('squadDesign.back')}
+                style={({ pressed }) => [styles.glassBtn, pressed ? styles.pressedBg : null]}
+                testID="btn-close-recipe-detail"
+              >
+                <ChevronLeftIcon size={20} color={colors.textHi} />
+              </Pressable>
+
+              {onToggleFavorite ? (
+                <Pressable
+                  onPress={onToggleFavorite}
+                  hitSlop={6}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    recipe.is_favorite ? t('recipesV1.unsaveLabel') : t('recipesV1.saveLabel')
+                  }
+                  style={({ pressed }) => [styles.glassBtn, pressed ? styles.pressedBg : null]}
+                  testID="btn-detail-favorite"
+                >
+                  <BookmarkIcon
+                    size={18}
+                    color={recipe.is_favorite ? colors.apricot : colors.textHi}
+                    filled={Boolean(recipe.is_favorite)}
+                  />
+                </Pressable>
+              ) : null}
+            </View>
           </View>
 
-          <ScrollView
-            testID="scroll-recipe-detail"
-            contentContainerStyle={styles.scrollContent}
-            showsVerticalScrollIndicator={false}
-          >
-            {heroImage && (
-              <View style={[styles.heroWrap, { backgroundColor: colors.surfaceAlt }]}>
-                <Image
-                  source={{ uri: heroImage }}
-                  style={styles.heroImage}
-                  resizeMode="cover"
-                  accessibilityIgnoresInvertColors
-                />
-              </View>
-            )}
-            {/* Meta Title & Tags */}
-            <View
-              style={[
-                styles.cardSection,
-                { backgroundColor: colors.surface, borderColor: colors.border },
-              ]}
-            >
-              <View style={styles.tagsRow}>
-                <View style={[styles.tagBadge, { backgroundColor: colors.surfaceAlt }]}>
-                  <Text style={[styles.tagBadgeText, { color: colors.accent }]}>
-                    {recipe.cuisine.toUpperCase()}
+          <View style={styles.bodyWrap}>
+            {/* Title & Meta Chips */}
+            <Text variant="title" color="textHi" accessibilityRole="header">
+              {recipe.title}
+            </Text>
+
+            <View style={styles.metaChipsRow}>
+              {totalTime > 0 ? (
+                <View style={styles.metaPill}>
+                  <Text variant="micro" color="textMid" tabular>
+                    {t('recipesV1.minutesShort', { min: totalTime })}
                   </Text>
                 </View>
-
-                {recipe.diet_tags?.map((tag) => (
-                  <View
-                    key={tag}
-                    style={[styles.tagBadge, { backgroundColor: colors.cardHighlight }]}
-                  >
-                    <Text style={[styles.tagBadgeText, { color: colors.accent }]}>
-                      {t(`recipes.dietTags.${tag.replaceAll('-', '_')}` as Parameters<typeof t>[0])}
-                    </Text>
-                  </View>
-                ))}
-
-                {recipe.difficulty !== 'unspecified' && (
-                  <View style={[styles.tagBadge, { backgroundColor: colors.surfaceAlt }]}>
-                    <Text style={[styles.tagBadgeText, { color: colors.textMuted }]}>
-                      {t(`recipes.difficulties.${recipe.difficulty}` as Parameters<typeof t>[0])}
-                    </Text>
-                  </View>
-                )}
-              </View>
-
-              <Text style={[styles.recipeTitle, { color: colors.text }]}>{recipe.title}</Text>
-
-              {recipe.description && (
-                <Text style={[styles.description, { color: colors.textMuted }]}>
-                  {recipe.description}
+              ) : null}
+              <View style={styles.metaPill}>
+                <Text variant="micro" color="textMid" tabular>
+                  {servingsBadge}
                 </Text>
-              )}
-
-              {/* Time Details Row */}
-              <View style={styles.timeDetailsRow}>
-                <View style={styles.timeItem}>
-                  <Ionicons name="time-outline" size={16} color={colors.textMuted} />
-                  <Text style={[styles.timeItemText, { color: colors.textMuted }]}>
-                    {t('recipes.detail.totalTime', { mins: totalMinutes })}
+              </View>
+              {primaryTag ? (
+                <View style={styles.metaPill}>
+                  <Text variant="micro" color="textMid">
+                    {primaryTag.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}
                   </Text>
                 </View>
+              ) : null}
+            </View>
 
-                {!recipe.source_portion && recipe.prep_minutes > 0 && (
-                  <View style={styles.timeItem}>
-                    <Ionicons name="cut-outline" size={16} color={colors.textMuted} />
-                    <Text style={[styles.timeItemText, { color: colors.textMuted }]}>
-                      {t('recipes.detail.prepTime', { mins: recipe.prep_minutes })}
-                    </Text>
-                  </View>
-                )}
+            {/* Macro Card */}
+            <Card style={styles.macroCard}>
+              <View style={styles.kcalCol}>
+                <Text variant="title" color="textHi" tabular style={styles.kcalVal}>
+                  {Math.round(scaledNutrients.calories)}
+                </Text>
+                <Text variant="micro" color="textLo">
+                  {t('recipesV1.kcalPerServingUnit')}
+                </Text>
+              </View>
 
-                {!recipe.source_portion && recipe.cook_minutes > 0 && (
-                  <View style={styles.timeItem}>
-                    <Ionicons name="flame-outline" size={16} color={colors.textMuted} />
-                    <Text style={[styles.timeItemText, { color: colors.textMuted }]}>
-                      {t('recipes.detail.cookTime', { mins: recipe.cook_minutes })}
-                    </Text>
-                  </View>
-                )}
+              <View style={styles.pcfBoxes}>
+                <View style={styles.pcfBox}>
+                  <Text variant="micro" color="textLo">
+                    P
+                  </Text>
+                  <Text variant="label" color="textHi" tabular style={styles.semiText}>
+                    {Math.round(scaledNutrients.protein)}
+                  </Text>
+                </View>
+                <View style={styles.pcfBox}>
+                  <Text variant="micro" color="textLo">
+                    C
+                  </Text>
+                  <Text variant="label" color="textHi" tabular style={styles.semiText}>
+                    {Math.round(scaledNutrients.carbs)}
+                  </Text>
+                </View>
+                <View style={styles.pcfBox}>
+                  <Text variant="micro" color="textLo">
+                    F
+                  </Text>
+                  <Text variant="label" color="textHi" tabular style={styles.semiText}>
+                    {Math.round(scaledNutrients.fat)}
+                  </Text>
+                </View>
+              </View>
+            </Card>
+
+            {/* Servings Stepper Row */}
+            <View style={styles.servingsRow}>
+              <Text variant="body" color="textHi" style={styles.semiText}>
+                {t('recipesV1.servingsLabel')}
+              </Text>
+              <View style={styles.stepperGroup}>
+                <Pressable
+                  onPress={() => setTargetServings((s) => Math.max(0.5, s - 0.5))}
+                  hitSlop={6}
+                  disabled={targetServings <= 0.5}
+                  accessibilityRole="button"
+                  accessibilityLabel="Decrease servings"
+                  style={({ pressed }) => [
+                    styles.stepperCircle,
+                    targetServings <= 0.5 ? styles.stepperDisabled : null,
+                    pressed ? styles.pressedBg : null,
+                  ]}
+                  testID="btn-servings-dec"
+                >
+                  <MinusIcon size={16} color={colors.textHi} />
+                </Pressable>
+
+                <Text variant="titleM" color="textHi" tabular style={styles.servingsNumber}>
+                  {formatQuantity(targetServings)}
+                </Text>
+
+                <Pressable
+                  onPress={() => setTargetServings((s) => Math.min(20, s + 0.5))}
+                  hitSlop={6}
+                  accessibilityRole="button"
+                  accessibilityLabel="Increase servings"
+                  style={({ pressed }) => [styles.stepperCircle, pressed ? styles.pressedBg : null]}
+                  testID="btn-servings-inc"
+                >
+                  <PlusIcon size={16} color={colors.textHi} />
+                </Pressable>
               </View>
             </View>
 
-            {/* Nutrition Per Serving Section */}
-            <View
-              style={[
-                styles.cardSection,
-                { backgroundColor: colors.surface, borderColor: colors.border },
-              ]}
-            >
-              <View style={styles.sectionHeader}>
-                <Ionicons name="nutrition-outline" size={20} color={colors.accent} />
-                <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                  {t('recipes.detail.nutritionTitle')}
+            {/* Ingredients List */}
+            <View style={styles.sectionBlock}>
+              <Text variant="eyebrow" color="textLo">
+                {t('recipesV1.ingredientsEyebrow')}
+              </Text>
+              {loadingDetail ? (
+                <ActivityIndicator color={colors.apricot} style={styles.loader} />
+              ) : detailError ? (
+                <Text variant="meta" color="textLo">
+                  {t('common.errorBody')}
                 </Text>
-              </View>
-
-              {recipe.source_portion && (
-                <Text style={{ color: colors.textMuted }}>
-                  {t('homeRefresh.nutritionSource')} ·{' '}
-                  {t('homeRefresh.sourcePortion', { portion: recipe.source_portion })}
-                </Text>
-              )}
-              <View style={styles.nutritionGrid}>
-                <View style={[styles.macroCard, { backgroundColor: colors.surfaceAlt }]}>
-                  <Text
-                    nutrient="calories"
-                    style={[styles.macroValue, { color: colors.macroCalories }]}
-                  >
-                    {Math.round(nutrition.calories)}
-                  </Text>
-                  <Text nutrient="calories" style={[styles.macroUnit, { color: colors.textMuted }]}>
-                    kcal
-                  </Text>
-                  <Text nutrient="calories" style={[styles.macroName, { color: colors.text }]}>
-                    {t('recipes.detail.caloriesLabel')}
-                  </Text>
-                </View>
-
-                <View style={[styles.macroCard, { backgroundColor: colors.cardHighlight }]}>
-                  <Text
-                    nutrient="protein"
-                    style={[styles.macroValue, { color: colors.macroProtein }]}
-                  >
-                    {Math.round(nutrition.protein)}
-                  </Text>
-                  <Text style={[styles.macroUnit, { color: colors.textMuted }]}>g</Text>
-                  <Text nutrient="protein" style={[styles.macroName, { color: colors.text }]}>
-                    {t('recipes.detail.proteinLabel')}
-                  </Text>
-                </View>
-
-                <View style={[styles.macroCard, { backgroundColor: colors.surfaceAlt }]}>
-                  <Text nutrient="carbs" style={[styles.macroValue, { color: colors.macroCarbs }]}>
-                    {Math.round(nutrition.carbs)}
-                  </Text>
-                  <Text style={[styles.macroUnit, { color: colors.textMuted }]}>g</Text>
-                  <Text nutrient="carbs" style={[styles.macroName, { color: colors.text }]}>
-                    {t('recipes.detail.carbsLabel')}
-                  </Text>
-                </View>
-
-                <View style={[styles.macroCard, { backgroundColor: colors.surfaceAlt }]}>
-                  <Text nutrient="fat" style={[styles.macroValue, { color: colors.macroFat }]}>
-                    {Math.round(nutrition.fat)}
-                  </Text>
-                  <Text style={[styles.macroUnit, { color: colors.textMuted }]}>g</Text>
-                  <Text nutrient="fat" style={[styles.macroName, { color: colors.text }]}>
-                    {t('recipes.detail.fatLabel')}
-                  </Text>
-                </View>
-
-                <View style={[styles.macroCard, { backgroundColor: colors.surfaceAlt }]}>
-                  <Text style={[styles.macroValue, { color: colors.macroFiber }]}>
-                    {Math.round(nutrition.fiber)}
-                  </Text>
-                  <Text style={[styles.macroUnit, { color: colors.textMuted }]}>g</Text>
-                  <Text style={[styles.macroName, { color: colors.text }]}>
-                    {t('recipes.detail.fiberLabel')}
-                  </Text>
-                </View>
-              </View>
-            </View>
-
-            {/* Servings Scaler & Scaled Ingredients List */}
-            <View
-              style={[
-                styles.cardSection,
-                { backgroundColor: colors.surface, borderColor: colors.border },
-              ]}
-            >
-              <View style={styles.sectionHeader}>
-                <Ionicons name="basket-outline" size={20} color={colors.accent} />
-                <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                  {t('recipes.detail.ingredientsTitle')}
-                </Text>
-              </View>
-
-              <RecipeServingsScaler
-                servings={currentServings}
-                onServingsChange={setCurrentServings}
-              />
-
-              {/* Ingredients list */}
-              <View style={styles.ingredientsList}>
-                {scaledIngredients.length === 0 ? (
-                  <Text style={[styles.emptyText, { color: colors.textMuted }]}>
-                    No ingredients listed.
-                  </Text>
-                ) : (
-                  scaledIngredients.map((item, index) => (
+              ) : (
+                <View style={styles.ingredientsList}>
+                  {scaled.scaledIngredients.map((ing, idx) => (
                     <View
-                      key={item.id || `ing-${index}`}
-                      testID={`ingredient-row-${index}`}
+                      key={ing.id ?? `ing-${idx}`}
                       style={[
                         styles.ingredientRow,
-                        {
-                          borderBottomColor: colors.border,
-                          borderBottomWidth:
-                            index < scaledIngredients.length - 1 ? StyleSheet.hairlineWidth : 0,
-                        },
+                        idx < scaled.scaledIngredients.length - 1 ? styles.rowDivider : null,
                       ]}
                     >
-                      <View style={styles.ingredientDot} />
-                      <View style={{ flex: 1 }}>
-                        <Text style={[styles.ingredientName, { color: colors.text }]}>
-                          {item.food_name || 'Ingredient'}
-                          {item.note ? (
-                            <Text style={[styles.ingredientNote, { color: colors.textMuted }]}>
-                              {' '}
-                              ({item.note})
-                            </Text>
-                          ) : null}
-                        </Text>
-                      </View>
-                      <Text style={[styles.ingredientQuantity, { color: colors.accent }]}>
-                        {item.quantity === 0
-                          ? item.source_quantity
-                          : currentServings === recipe.servings && item.source_quantity
-                            ? item.source_quantity
-                            : `${formatQuantity(item.scaled_quantity)} ${item.unit}`}
+                      <Text variant="body" color="textHi" style={styles.ingredientName}>
+                        {ing.food_name}
+                        {ing.note ? ` · ${ing.note}` : ''}
                       </Text>
-                    </View>
-                  ))
-                )}
-              </View>
-            </View>
-
-            {/* Instructions Steps */}
-            <View
-              style={[
-                styles.cardSection,
-                { backgroundColor: colors.surface, borderColor: colors.border },
-              ]}
-            >
-              <View style={styles.sectionHeader}>
-                <Ionicons name="list-outline" size={20} color={colors.accent} />
-                <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                  {t('recipes.detail.stepsTitle')}
-                </Text>
-              </View>
-
-              <View style={styles.stepsList}>
-                {recipe.steps.map((step, idx) => (
-                  <View key={`step-${idx}`} style={styles.stepRow}>
-                    <View style={[styles.stepBadge, { backgroundColor: colors.accent }]}>
-                      <Text style={[styles.stepBadgeText, { color: colors.onAccent }]}>
-                        {idx + 1}
+                      <Text variant="label" color="textMid" tabular style={styles.semiText}>
+                        {formatIngredientAmount(
+                          ing.source_quantity,
+                          ing.scaled_quantity,
+                          ing.unit,
+                          targetServings === recipe.servings,
+                        )}
                       </Text>
-                    </View>
-                    <Text style={[styles.stepText, { color: colors.text }]}>{step}</Text>
-                  </View>
-                ))}
-              </View>
-            </View>
-
-            {/* Chef Tips */}
-            {recipe.tips && recipe.tips.length > 0 && (
-              <View
-                style={[
-                  styles.cardSection,
-                  { backgroundColor: colors.cardHighlight, borderColor: colors.border },
-                ]}
-              >
-                <View style={styles.sectionHeader}>
-                  <Ionicons name="bulb-outline" size={20} color={colors.accent} />
-                  <Text style={[styles.sectionTitle, { color: colors.accent }]}>
-                    {t('recipes.detail.tipsTitle')}
-                  </Text>
-                </View>
-                <View style={styles.tipsList}>
-                  {recipe.tips.map((tip, idx) => (
-                    <View key={`tip-${idx}`} style={styles.tipRow}>
-                      <Ionicons
-                        name="information-circle-outline"
-                        size={14}
-                        color={colors.accent}
-                        style={{ marginTop: 3 }}
-                      />
-                      <Text style={[styles.tipText, { color: colors.text }]}>{tip}</Text>
                     </View>
                   ))}
                 </View>
-              </View>
-            )}
+              )}
+            </View>
 
-            {/* Report an error action link */}
-            <Button
-              variant="secondary"
-              fullWidth={false}
-              label={t('recipes.detail.reportErrorCta')}
-              icon={<Ionicons name="flag-outline" size={15} color={colors.textMuted} />}
-              testID="btn-recipe-report-issue"
+            {/* Preparation Steps */}
+            {recipe.steps && recipe.steps.length > 0 ? (
+              <View style={styles.sectionBlock}>
+                <Text variant="eyebrow" color="textLo">
+                  {t('recipesV1.stepsEyebrow')}
+                </Text>
+                <Card style={styles.zeroPadCard}>
+                  {recipe.steps.map((step, idx) => (
+                    <View
+                      key={`step-${idx}`}
+                      style={[
+                        styles.stepRow,
+                        idx < recipe.steps.length - 1 ? styles.rowDivider : null,
+                      ]}
+                    >
+                      <View style={styles.stepNumBadge}>
+                        <Text variant="micro" color="apricot" tabular style={styles.semiText}>
+                          {idx + 1}
+                        </Text>
+                      </View>
+                      <Text variant="body" color="textMid" style={styles.stepText}>
+                        {step}
+                      </Text>
+                    </View>
+                  ))}
+                </Card>
+              </View>
+            ) : null}
+
+            {/* Tips */}
+            {recipe.tips && recipe.tips.length > 0 ? (
+              <View style={styles.sectionBlock}>
+                <Text variant="eyebrow" color="textLo">
+                  {t('recipesV1.tipsEyebrow')}
+                </Text>
+                <Card style={styles.tipsCard}>
+                  {recipe.tips.map((tip, idx) => (
+                    <Text key={`tip-${idx}`} variant="body" color="textMid">
+                      {tip}
+                    </Text>
+                  ))}
+                </Card>
+              </View>
+            ) : null}
+
+            <Pressable
               onPress={() => setShowReportModal(true)}
               accessibilityRole="button"
-              accessibilityLabel={t('recipes.detail.reportErrorCta')}
-              style={styles.reportBtn}
-            />
-          </ScrollView>
-
-          {/* Sticky Bottom Action CTA */}
-          <View
-            style={[
-              styles.bottomBar,
-              {
-                backgroundColor: colors.surface,
-                borderTopColor: colors.border,
-              },
-            ]}
-          >
-            <Pressable
-              testID="btn-open-log-recipe"
-              onPress={() => setShowLogModal(true)}
-              accessibilityRole="button"
-              accessibilityLabel={t('recipes.detail.logRecipeCta')}
-              style={({ pressed }) => [
-                styles.logCtaBtn,
-                {
-                  backgroundColor: colors.accent,
-                  opacity: pressed ? 0.9 : 1,
-                },
-              ]}
+              style={styles.reportLink}
+              testID="btn-recipe-report-issue"
             >
-              <Ionicons name="add-circle-outline" size={22} color={colors.onAccent} />
-              <Text style={[styles.logCtaText, { color: colors.onAccent }]}>
-                {t('recipes.detail.logRecipeCta')}
+              <FlagIcon size={14} color={colors.textLo} />
+              <Text variant="meta" color="textLo">
+                {t('recipes.detail.reportErrorCta')}
               </Text>
             </Pressable>
           </View>
+        </ScrollView>
+
+        {/* Bottom Meal Selector + Log Button */}
+        <View style={styles.bottomBar}>
+          {mealPickerOpen ? (
+            <View style={styles.mealDropdownRow}>
+              {MEAL_SECTIONS.map((sec) => {
+                const selected = sec === mealSection;
+                return (
+                  <Pressable
+                    key={sec}
+                    onPress={() => {
+                      setMealSection(sec);
+                      setMealPickerOpen(false);
+                    }}
+                    accessibilityRole="button"
+                    style={[styles.mealOptionChip, selected ? styles.mealOptionActive : null]}
+                    testID={`section-picker-${sec}`}
+                  >
+                    <Text variant="meta" color={selected ? 'onBrand' : 'textHi'}>
+                      {t(`diary.sections.${sec}` as Parameters<typeof t>[0])}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
+
+          {logError ? (
+            <Text variant="meta" color="danger" accessibilityRole="alert" style={styles.errorText}>
+              {logError}
+            </Text>
+          ) : null}
+
+          <View style={styles.bottomActionsRow}>
+            <Pressable
+              onPress={() => setMealPickerOpen((prev) => !prev)}
+              accessibilityRole="button"
+              accessibilityLabel={mealLabel}
+              style={({ pressed }) => [styles.mealPill, pressed ? styles.pressedBg : null]}
+              testID="btn-recipe-meal-picker"
+            >
+              <Text variant="label" color="textHi" style={styles.semiText}>
+                {mealLabel}
+              </Text>
+              <ChevronDownIcon size={14} color={colors.textMid} />
+            </Pressable>
+
+            <View style={styles.ctaWrap}>
+              <PrimaryButton
+                title={t('recipesV1.logToMeal', { servings: servingsText, meal: mealLabel })}
+                showArrow
+                loading={submitting}
+                disabled={submitting}
+                onPress={() => void handleLog()}
+                testID="btn-open-log-recipe"
+              />
+            </View>
+          </View>
         </View>
-      </Modal>
 
-      {/* Log Recipe Sheet */}
-      <LogRecipeModal
-        visible={showLogModal}
-        recipe={recipe}
-        defaultMealSection={defaultMealSection}
-        localDate={localDate}
-        onClose={() => setShowLogModal(false)}
-        onLogged={() => {
-          setShowLogModal(false);
-          onRecipeLogged?.();
-          onClose();
-        }}
-      />
-
-      {/* Report Error Modal */}
-      <RecipeReportModal
-        visible={showReportModal}
-        recipe={recipe}
-        onClose={() => setShowReportModal(false)}
-      />
-    </>
+        <RecipeReportModal
+          visible={showReportModal}
+          recipe={recipe}
+          onClose={() => setShowReportModal(false)}
+        />
+      </SafeAreaView>
+    </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  root: {
     flex: 1,
-  },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.md,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-  },
-  topBarTitle: {
-    fontSize: fontSize.md,
-    fontWeight: '700',
-    flex: 1,
-    textAlign: 'center',
-    marginHorizontal: 8,
-  },
-  circleBtn: {
-    width: 36,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: colors.bg0,
   },
   scrollContent: {
-    paddingBottom: 110,
-    gap: spacing.md,
+    paddingBottom: space.xl,
   },
   heroWrap: {
+    height: 248,
     width: '100%',
-    height: 220,
+    backgroundColor: colors.s2,
     position: 'relative',
   },
   heroImage: {
@@ -530,186 +543,210 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cardSection: {
-    marginHorizontal: spacing.md,
-    padding: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    gap: spacing.sm,
-  },
-  tagsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  tagBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: radius.pill,
-  },
-  tagBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-  },
-  recipeTitle: {
-    fontSize: fontSize.lg,
-    fontWeight: '800',
-    lineHeight: 26,
-  },
-  description: {
-    fontSize: fontSize.xs,
-    lineHeight: 18,
-  },
-  timeDetailsRow: {
-    flexDirection: 'row',
-    gap: 16,
-    paddingTop: 4,
-  },
-  timeItem: {
+  floatingBar: {
+    position: 'absolute',
+    top: space.md,
+    left: layout.screenPaddingX,
+    right: layout.screenPaddingX,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-  },
-  timeItemText: {
-    fontSize: fontSize.xs,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  sectionTitle: {
-    fontSize: fontSize.sm,
-    fontWeight: '700',
-  },
-  nutritionGrid: {
-    flexDirection: 'row',
     justifyContent: 'space-between',
-    gap: 6,
   },
-  macroCard: {
-    flex: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 4,
-    borderRadius: radius.sm,
+  glassBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.full,
+    backgroundColor: colors.scrim,
+    borderWidth: borders.width,
+    borderColor: colors.hairline,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  macroValue: {
-    fontSize: fontSize.md,
-    fontWeight: '800',
+  pressedBg: {
+    backgroundColor: colors.s2,
   },
-  macroUnit: {
-    fontSize: 9,
-    fontWeight: '600',
+  bodyWrap: {
+    paddingHorizontal: layout.screenPaddingX,
+    paddingTop: space.lg,
+    gap: space.md + 2,
   },
-  macroName: {
-    fontSize: 10,
-    fontWeight: '700',
-    marginTop: 2,
+  metaChipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: space.xs + 2,
+  },
+  metaPill: {
+    minHeight: 32,
+    paddingHorizontal: space.md,
+    borderRadius: radius.full,
+    backgroundColor: colors.s1,
+    borderWidth: borders.width,
+    borderColor: colors.hairline,
+    justifyContent: 'center',
+  },
+  macroCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.md,
+  },
+  kcalCol: {
+    flexShrink: 1,
+    gap: 2,
+  },
+  kcalVal: {
+    fontSize: 32,
+    lineHeight: 34,
+  },
+  pcfBoxes: {
+    flexDirection: 'row',
+    gap: space.xs + 2,
+  },
+  pcfBox: {
+    minWidth: 50,
+    paddingVertical: space.sm,
+    paddingHorizontal: space.sm + 2,
+    borderRadius: radius.chip,
+    backgroundColor: colors.s2,
+    borderWidth: borders.width,
+    borderColor: colors.hairline,
+    alignItems: 'center',
+    gap: 2,
+  },
+  semiText: {
+    fontFamily: fonts.semibold,
+  },
+  servingsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: space.xs,
+  },
+  stepperGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+  },
+  stepperCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.full,
+    backgroundColor: colors.s1,
+    borderWidth: borders.width,
+    borderColor: colors.hairline,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepperDisabled: {
+    opacity: 0.4,
+  },
+  servingsNumber: {
+    minWidth: 26,
+    textAlign: 'center',
+  },
+  sectionBlock: {
+    gap: space.sm,
+  },
+  loader: {
+    paddingVertical: space.md,
   },
   ingredientsList: {
-    gap: 4,
-    marginTop: 4,
+    gap: 0,
   },
   ingredientRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 8,
-    gap: 10,
-  },
-  ingredientDot: {
-    width: 6,
-    height: 6,
-    borderRadius: visualPrimitives.radii[3],
-    backgroundColor: visualPrimitives.colors.slate,
+    justifyContent: 'space-between',
+    paddingVertical: space.sm + 4,
+    gap: space.md,
   },
   ingredientName: {
-    fontSize: fontSize.xs,
-    fontWeight: '600',
+    flex: 1,
   },
-  ingredientNote: {
-    fontSize: fontSize.xs,
-    fontStyle: 'italic',
-  },
-  ingredientQuantity: {
-    fontSize: fontSize.xs,
-    fontWeight: '700',
-  },
-  emptyText: {
-    fontSize: fontSize.xs,
-    fontStyle: 'italic',
-    paddingVertical: 8,
-  },
-  stepsList: {
-    gap: 12,
-    marginTop: 4,
+  rowDivider: {
+    borderBottomWidth: borders.width,
+    borderBottomColor: colors.hairline,
   },
   stepRow: {
     flexDirection: 'row',
-    gap: 12,
     alignItems: 'flex-start',
+    padding: space.md,
+    gap: space.md,
   },
-  stepBadge: {
+  stepNumBadge: {
     width: 24,
     height: 24,
-    borderRadius: visualPrimitives.radii[12],
+    borderRadius: radius.full,
+    backgroundColor: colors.s2,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 1,
   },
-  stepBadgeText: {
-    fontSize: 11,
-    fontWeight: '800',
-  },
   stepText: {
     flex: 1,
-    fontSize: fontSize.xs,
-    lineHeight: 18,
   },
-  tipsList: {
-    gap: 8,
-    marginTop: 4,
+  tipsCard: {
+    gap: space.xs,
   },
-  tipRow: {
-    flexDirection: 'row',
-    gap: 8,
-    alignItems: 'flex-start',
-  },
-  tipText: {
-    flex: 1,
-    fontSize: fontSize.xs,
-    lineHeight: 18,
-  },
-  reportBtn: {
+  reportLink: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 12,
-  },
-  reportBtnText: {
-    fontSize: fontSize.xs,
-    textDecorationLine: 'underline',
+    gap: space.xs + 2,
+    minHeight: 44,
+    alignSelf: 'flex-start',
   },
   bottomBar: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    padding: spacing.md,
-    borderTopWidth: 1,
+    paddingHorizontal: layout.screenPaddingX,
+    paddingTop: space.sm,
+    paddingBottom: space.md,
+    backgroundColor: colors.bg0,
+    borderTopWidth: borders.width,
+    borderTopColor: colors.hairline,
+    gap: space.sm,
   },
-  logCtaBtn: {
+  mealDropdownRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: space.xs + 2,
+  },
+  mealOptionChip: {
+    minHeight: 36,
+    paddingHorizontal: space.md,
+    borderRadius: radius.full,
+    backgroundColor: colors.s1,
+    borderWidth: borders.width,
+    borderColor: colors.hairline,
+    justifyContent: 'center',
+  },
+  mealOptionActive: {
+    backgroundColor: colors.apricot,
+    borderColor: colors.apricot,
+  },
+  bottomActionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 14,
-    borderRadius: radius.md,
+    gap: space.sm,
   },
-  logCtaText: {
-    fontSize: fontSize.sm,
-    fontWeight: '700',
+  mealPill: {
+    minHeight: 50,
+    paddingHorizontal: space.md,
+    borderRadius: radius.full,
+    backgroundColor: colors.s1,
+    borderWidth: borders.width,
+    borderColor: colors.hairline,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs + 2,
+  },
+  ctaWrap: {
+    flex: 1,
+  },
+  errorText: {
+    textAlign: 'center',
+  },
+  zeroPadCard: {
+    paddingVertical: 0,
+    paddingHorizontal: 0,
+    overflow: 'hidden',
   },
 });

@@ -15,6 +15,8 @@ interface S04HistoryScreenProps {
   onClearDateFilter: () => void;
   onEditActivity: (item: ActivityLogItem) => void;
   onDeleteActivity: (id: string) => void;
+  onInspectExercise?: (exercise: { id: string; name: string }) => void;
+  onOpenWorkoutDetail?: (session: ActiveWorkoutSession) => void;
 }
 
 export function S04HistoryScreen({
@@ -27,6 +29,8 @@ export function S04HistoryScreen({
   onClearDateFilter,
   onEditActivity,
   onDeleteActivity,
+  onInspectExercise,
+  onOpenWorkoutDetail,
 }: S04HistoryScreenProps) {
   const [activeFilter, setActiveFilter] = useState<'all' | 'workouts' | 'activities'>('all');
   const [expandedWorkoutId, setExpandedWorkoutId] = useState<string | null>(null);
@@ -194,13 +198,40 @@ export function S04HistoryScreen({
                     {isExpanded && w.exercises && w.exercises.length > 0 ? (
                       <View style={styles.expandedSection}>
                         {w.exercises.map((ex, exIdx) => (
-                          <View key={ex.id || exIdx} style={styles.exerciseDetailRow}>
+                          <Pressable
+                            key={ex.id || exIdx}
+                            onPress={() =>
+                              onInspectExercise?.({
+                                id: ex.exercise_id || ex.exercise_name,
+                                name: ex.exercise_name,
+                              })
+                            }
+                            style={styles.exerciseDetailRow}
+                          >
                             <Text style={styles.exerciseDetailName}>{ex.exercise_name}</Text>
                             <Text style={styles.exerciseDetailSets}>
                               {ex.sets.filter((s) => s.completed).length} of {ex.sets.length} sets
                             </Text>
-                          </View>
+                          </Pressable>
                         ))}
+                        {onOpenWorkoutDetail ? (
+                          <Pressable
+                            onPress={() => onOpenWorkoutDetail(w)}
+                            style={styles.exerciseDetailRow}
+                            testID={`history-view-workout-${w.id}`}
+                          >
+                            <Text
+                              style={[styles.exerciseDetailName, { color: workoutTokens.accent }]}
+                            >
+                              View full workout
+                            </Text>
+                            <Ionicons
+                              name="chevron-forward"
+                              size={16}
+                              color={workoutTokens.accent}
+                            />
+                          </Pressable>
+                        ) : null}
                       </View>
                     ) : null}
                   </View>

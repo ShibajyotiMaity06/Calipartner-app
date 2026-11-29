@@ -55,7 +55,7 @@ const MUSCLE_OPTIONS: MuscleOption[] = [
   {
     key: 'full_body',
     label: 'Full Body & Explosive',
-    icon: 'flash-outline',
+    icon: 'fitness-outline',
     filterValue: 'full_body',
   },
   { key: 'cardio', label: 'Cardio & Conditioning', icon: 'heart-outline', filterValue: 'cardio' },

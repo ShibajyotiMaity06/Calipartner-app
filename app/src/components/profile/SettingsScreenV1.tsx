@@ -52,6 +52,7 @@ import { GoalsAndBodyModal } from '@/components/profile/GoalsAndBodyModal';
 import { HealthSyncModal } from '@/components/profile/HealthSyncModal';
 import { HelpCentreModal } from '@/components/profile/HelpCentreModal';
 import { PerRoomVisibilityModal } from '@/components/profile/PerRoomVisibilityModal';
+import { PlanBillingModal } from '@/components/profile/PlanBillingModal';
 import { ReportFeedbackModal } from '@/components/profile/ReportFeedbackModal';
 import {
   EmailSettingsSheet,
@@ -217,6 +218,7 @@ export function SettingsScreenV1({ inTabs = false }: { inTabs?: boolean }) {
   const [showHealthSync, setShowHealthSync] = useState(false);
   const [showPerSquadVisibility, setShowPerSquadVisibility] = useState(false);
   const [showDiscoverability, setShowDiscoverability] = useState(false);
+  const [showPlanBilling, setShowPlanBilling] = useState(false);
   const [showEmailSheet, setShowEmailSheet] = useState(false);
   const [showPasswordSheet, setShowPasswordSheet] = useState(false);
   const [showMethodsSheet, setShowMethodsSheet] = useState(false);
@@ -444,7 +446,7 @@ export function SettingsScreenV1({ inTabs = false }: { inTabs?: boolean }) {
       label: t('settingsV1.planAndBilling'),
       value: planLabel,
       icon: <CreditCardIcon size={18} color={colors.textMid} />,
-      onPress: () => router.push('/paywall' as Href),
+      onPress: () => setShowPlanBilling(true),
       testID: 'settings-row-plan',
     },
     {
@@ -714,12 +716,26 @@ export function SettingsScreenV1({ inTabs = false }: { inTabs?: boolean }) {
           visible={showDiscoverability}
           onClose={() => setShowDiscoverability(false)}
           discoverable={profile?.discoverable ?? true}
+          visibility={profile?.partner_finder_visibility ?? undefined}
           onUpdateDiscoverable={async (value) => {
             const res = await updateProfile({ discoverable: value });
             if (res.error) throw res.error;
           }}
+          onUpdateVisibility={async (nextVisibility) => {
+            const res = await updateProfile({ partner_finder_visibility: nextVisibility });
+            if (res.error) throw res.error;
+          }}
         />
       ) : null}
+
+      <PlanBillingModal
+        visible={showPlanBilling}
+        onClose={() => setShowPlanBilling(false)}
+        onUpgrade={() => {
+          setShowPlanBilling(false);
+          router.push('/paywall' as Href);
+        }}
+      />
 
       <EmailSettingsSheet
         visible={showEmailSheet}

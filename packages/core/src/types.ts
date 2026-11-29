@@ -3,6 +3,13 @@ export type Units = 'metric' | 'imperial';
 export type Goal = 'cut' | 'maintain' | 'bulk';
 export type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'very_active' | 'extra_active';
 
+export interface PartnerFinderVisibility {
+  age_range: boolean;
+  training_style: boolean;
+  city: boolean;
+  preferred_time: boolean;
+}
+
 export interface Profile {
   place?: string | null;
   id: string;
@@ -16,6 +23,8 @@ export interface Profile {
   timezone: string;
   country: string | null;
   discoverable: boolean;
+  partner_finder_visibility?: PartnerFinderVisibility | null;
+  date_of_birth_updated_at?: string | null;
   username_changed_at: string;
   created_at: string;
   updated_at: string;
@@ -46,11 +55,13 @@ export interface UpdateProfileInput {
   place?: string | null;
   nickname?: string;
   avatar_url?: string | null;
+  date_of_birth?: string;
   height_cm?: number;
   units?: Units;
   timezone?: string;
   country?: string | null;
   discoverable?: boolean;
+  partner_finder_visibility?: PartnerFinderVisibility | null;
 }
 
 // -----------------------------------------------------------------------------

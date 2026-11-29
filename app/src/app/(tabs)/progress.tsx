@@ -13,7 +13,6 @@ import { Button, getTabBarHeight, homeLayout } from '@calipartner/ui';
 import {
   Chip,
   Segmented,
-  SettingsIcon,
   ShareUploadIcon,
   Text as V1Text,
   borders as v1Borders,
@@ -27,6 +26,7 @@ import {
   isFeatureAllowed,
   type ProgressDateRange,
   type WeightLog,
+  type WorkoutWithDetails,
 } from '@calipartner/core';
 import { LoadingState } from '@/components/LoadingState';
 import { DayDetailModal, type DayDetailData } from '@/components/progress/DayDetailModal';
@@ -35,8 +35,11 @@ import { ProgressPhotosView } from '@/components/progress/ProgressPhotosView';
 import { WeeklySummaryModal } from '@/components/progress/WeeklySummaryModal';
 import { WeightEntryModal } from '@/components/trackers/WeightEntryModal';
 import { WeightHistoryModal } from '@/components/trackers/WeightHistoryModal';
+import { WorkoutDetailModal } from '@/components/workouts/WorkoutDetailModal';
 import { WorkoutHistoryCalendarModal } from '@/components/workouts/WorkoutHistoryCalendarModal';
 import { useAuth } from '@/contexts/AuthContext';
+import { getDb } from '@/db';
+import { getWorkoutById } from '@/services/workoutService';
 import { useCurrentLocalDate } from '@/hooks/useCurrentLocalDate';
 import { useIndividualProgress } from '@/hooks/useIndividualProgress';
 import { useSubscription } from '@/hooks/useSubscription';
@@ -62,7 +65,24 @@ export default function ProgressScreen() {
   const [showWeight, setShowWeight] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [showWorkouts, setShowWorkouts] = useState(false);
+  const [selectedSessionWorkout, setSelectedSessionWorkout] = useState<WorkoutWithDetails | null>(
+    null,
+  );
   const [showSummary, setShowSummary] = useState(false);
+
+  const handleSelectSession = useCallback(async (workoutId: string) => {
+    try {
+      const db = await getDb();
+      const full = await getWorkoutById(db, workoutId);
+      if (full) {
+        setSelectedSessionWorkout(full);
+      } else {
+        setShowWorkouts(true);
+      }
+    } catch {
+      setShowWorkouts(true);
+    }
+  }, []);
   const [editing, setEditing] = useState<WeightLog | null>(null);
 
   const photosUnlocked = isFeatureAllowed(
@@ -145,17 +165,6 @@ export default function ProgressScreen() {
 
             <View style={styles.headerActionGroup}>
               <Pressable
-                onPress={() => router.push('/settings' as Href)}
-                hitSlop={4}
-                accessibilityRole="button"
-                accessibilityLabel={t('settingsV1.openSettings')}
-                style={({ pressed }) => [styles.shareBtn, pressed ? styles.pressedBg : null]}
-                testID="btn-progress-settings"
-              >
-                <SettingsIcon size={18} color={v1Colors.textHi} />
-              </Pressable>
-
-              <Pressable
                 onPress={() => setShowSummary(true)}
                 accessibilityRole="button"
                 accessibilityLabel={t('progressV1.shareLabel')}
@@ -163,6 +172,21 @@ export default function ProgressScreen() {
                 testID="btn-progress-share"
               >
                 <ShareUploadIcon size={18} color={v1Colors.textHi} />
+              </Pressable>
+
+              <Pressable
+                onPress={() => router.push('/(tabs)/me' as Href)}
+                hitSlop={4}
+                accessibilityRole="button"
+                accessibilityLabel={t('tabs.me')}
+                style={({ pressed }) => [styles.avatarBtn, pressed ? styles.pressedAvatar : null]}
+                testID="btn-progress-profile-avatar"
+              >
+                <V1Text variant="buttonS" color="onBrand">
+                  {(profile?.nickname?.trim() || profile?.username?.trim() || 'Y')
+                    .charAt(0)
+                    .toUpperCase()}
+                </V1Text>
               </Pressable>
             </View>
           </View>
@@ -231,6 +255,7 @@ export default function ProgressScreen() {
               }}
               onOpenHistory={() => setShowHistory(true)}
               onOpenWorkoutCalendar={() => setShowWorkouts(true)}
+              onSelectSession={(id) => void handleSelectSession(id)}
             />
           )}
         </View>
@@ -291,6 +316,23 @@ export default function ProgressScreen() {
         <WorkoutHistoryCalendarModal visible onClose={() => setShowWorkouts(false)} />
       ) : null}
 
+      {selectedSessionWorkout ? (
+        <WorkoutDetailModal
+          visible={Boolean(selectedSessionWorkout)}
+          workout={selectedSessionWorkout}
+          onClose={() => setSelectedSessionWorkout(null)}
+          onDeleted={() => {
+            setSelectedSessionWorkout(null);
+            void refresh();
+          }}
+          onUpdated={(updated) => {
+            setSelectedSessionWorkout(updated);
+            void refresh();
+          }}
+          onRepeatedToday={() => void refresh()}
+        />
+      ) : null}
+
       <DayDetailModal
         visible={!!selectedDay}
         data={selectedDay}
@@ -339,14 +381,25 @@ const styles = StyleSheet.create({
     gap: v1Space.sm,
   },
   shareBtn: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     borderRadius: v1Radius.full,
     backgroundColor: v1Colors.s1,
     borderWidth: v1Borders.width,
     borderColor: v1Colors.hairline,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  avatarBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: v1Radius.full,
+    backgroundColor: v1Colors.apricot,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pressedAvatar: {
+    backgroundColor: v1Colors.apricotPressed,
   },
   pressedBg: {
     backgroundColor: v1Colors.s2,

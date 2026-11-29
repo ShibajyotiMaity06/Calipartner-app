@@ -854,6 +854,73 @@ export async function getPreviousPerformanceForExercise(
   };
 }
 
+export interface ExerciseHistorySession {
+  workoutId: string;
+  localDate: string;
+  sets: Array<{
+    setNumber: number;
+    reps: number | null;
+    weightKg: number | null;
+    isWarmup: boolean;
+  }>;
+}
+
+export async function getExerciseHistorySessions(
+  db: LocalDb,
+  userId: string,
+  exerciseIdOrName: string,
+  limit = 20,
+): Promise<ExerciseHistorySession[]> {
+  const matches = await db.getAllAsync<{
+    exercise_row_id: string;
+    workout_id: string;
+    local_date: string;
+  }>(
+    `SELECT we.id as exercise_row_id, w.id as workout_id, w.local_date
+     FROM local_workout_exercises we
+     JOIN local_workouts w ON w.id = we.workout_id
+     WHERE we.user_id = ?
+       AND (we.exercise_id = ? OR LOWER(we.exercise_name) = LOWER(?))
+       AND we.deleted_at IS NULL
+       AND w.deleted_at IS NULL
+     ORDER BY w.local_date DESC, w.created_at DESC
+     LIMIT ?`,
+    [userId, exerciseIdOrName, exerciseIdOrName, limit],
+  );
+
+  const results: ExerciseHistorySession[] = [];
+  for (const m of matches) {
+    const rawSets = await db.getAllAsync<{
+      set_number: number;
+      reps: number | null;
+      weight_kg: number | null;
+      is_warmup: number;
+      completed: number;
+    }>(
+      `SELECT set_number, reps, weight_kg, is_warmup, completed
+       FROM local_workout_sets
+       WHERE workout_exercise_id = ? AND deleted_at IS NULL
+       ORDER BY set_number ASC`,
+      [m.exercise_row_id],
+    );
+    const completedSets = rawSets.filter((s) => s.completed === 1);
+    const chosen = completedSets.length > 0 ? completedSets : rawSets;
+    if (chosen.length === 0) continue;
+    results.push({
+      workoutId: m.workout_id,
+      localDate: m.local_date,
+      sets: chosen.map((s) => ({
+        setNumber: s.set_number,
+        reps: s.reps,
+        weightKg: s.weight_kg,
+        isWarmup: s.is_warmup === 1,
+      })),
+    });
+  }
+
+  return results;
+}
+
 // -----------------------------------------------------------------------------
 // 6. RUNNING SESSION TIMER (survives app kill, UTC timestamps, PRD 6.6 WRK-10)
 // -----------------------------------------------------------------------------

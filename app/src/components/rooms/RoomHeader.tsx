@@ -45,6 +45,8 @@ export interface RoomHeaderProps {
   onOpenInbox: () => void;
   onOpenSettings: () => void;
   onOpenPrivacy: () => void;
+  onOpenProfile?: () => void;
+  profileInitial?: string;
   onOpenSwitcher?: () => void;
   onBack?: () => void;
   onSwitchRoom?: (room: RoomSummary) => void;
@@ -64,6 +66,8 @@ export function RoomHeader({
   onOpenInbox,
   onOpenSettings,
   onOpenPrivacy,
+  onOpenProfile,
+  profileInitial,
   onOpenSwitcher,
   onBack,
   onSwitchRoom,
@@ -251,6 +255,24 @@ export function RoomHeader({
                 onPress={() => setPanel('actions')}
                 testID="btn-room-options"
               />
+
+              {onOpenProfile ? (
+                <Pressable
+                  onPress={onOpenProfile}
+                  hitSlop={4}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('tabs.me')}
+                  style={({ pressed }) => [
+                    localStyles.profileAvatarBtn,
+                    pressed ? localStyles.pressedOpacity : null,
+                  ]}
+                  testID="btn-room-profile-avatar"
+                >
+                  <V1Text variant="buttonS" color="onBrand">
+                    {(profileInitial?.trim().slice(0, 1) || 'Y').toUpperCase()}
+                  </V1Text>
+                </Pressable>
+              ) : null}
             </View>
           </View>
 
@@ -408,6 +430,14 @@ const localStyles = StyleSheet.create({
   },
   badgeAnchor: {
     position: 'relative',
+  },
+  profileAvatarBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.full,
+    backgroundColor: colors.apricot,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   dotBadge: {
     position: 'absolute',

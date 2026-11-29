@@ -640,6 +640,8 @@ export function PauseButton({
 
 export interface LogFabButtonProps {
   onPress?: (event: GestureResponderEvent) => void;
+  onLongPress?: (event: GestureResponderEvent) => void;
+  delayLongPress?: number;
   accessibilityLabel?: string;
   testID?: string;
   style?: StyleProp<ViewStyle>;
@@ -647,6 +649,8 @@ export interface LogFabButtonProps {
 
 export function LogFabButton({
   onPress,
+  onLongPress,
+  delayLongPress = 320,
   accessibilityLabel = 'Log activity',
   testID,
   style,
@@ -660,6 +664,8 @@ export function LogFabButton({
     >
       <Pressable
         onPress={onPress}
+        onLongPress={onLongPress}
+        delayLongPress={delayLongPress}
         onPressIn={onPressIn}
         onPressOut={onPressOut}
         accessibilityRole="button"

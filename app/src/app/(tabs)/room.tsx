@@ -307,6 +307,8 @@ export default function RoomScreen() {
         onOpenInbox={() => setModal('inbox')}
         onOpenSettings={() => setModal('settings')}
         onOpenPrivacy={() => setModal('privacy')}
+        onOpenProfile={() => router.push('/(tabs)/me' as Href)}
+        profileInitial={profile?.nickname || profile?.username || user?.email?.slice(0, 1) || 'Y'}
         onOpenSwitcher={() => setModal('switcher')}
         onSwitchRoom={(item) => {
           router.setParams({ room: item.id, mention: undefined });

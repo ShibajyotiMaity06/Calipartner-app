@@ -500,7 +500,6 @@ export function WorkoutDayModal({
               <View style={styles.dividerRow}>
                 <View style={styles.dividerLine} />
                 <View style={styles.dividerBadge}>
-                  <Ionicons name="flash" size={14} color={dark.copper} />
                   <Text variant="micro" color={dark.textMid}>
                     {t('workoutFlow.badgeTagline')}
                   </Text>

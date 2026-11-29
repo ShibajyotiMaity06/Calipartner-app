@@ -1,261 +1,623 @@
-import { useTheme as useAppearance } from '@calipartner/ui/theme';
-import { NavigationIcon } from '@calipartner/ui';
-import React, { useEffect, useState } from 'react';
-import { FlatList, Modal, SafeAreaView, StyleSheet, View } from 'react-native';
-import { Button, Card, SegmentedControl, space, Text } from '@calipartner/ui';
-import { getSupabase } from '@/lib/supabase';
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import * as SecureStore from 'expo-secure-store';
+import type { PartnerFinderVisibility } from '@calipartner/core';
+import {
+  Card,
+  ChevronLeftIcon,
+  Text,
+  borders,
+  colors,
+  fonts,
+  layout,
+  radius,
+  space,
+} from '@calipartner/ui/v1';
+import { useAuth } from '@/contexts/AuthContext';
+import { getDb } from '@/db';
+import { useTargets } from '@/hooks/useTargets';
 import { t } from '@/i18n';
-import { playClickSound } from '@/lib/sound';
-
-export interface BlockedUser {
-  id: string;
-  username: string;
-  nickname: string;
-}
+import { getSupabase } from '@/lib/supabase';
+import { loadSocialProfile } from '@/services/friendsService';
 
 export interface DiscoverabilityModalProps {
   visible: boolean;
   onClose: () => void;
-  discoverable?: boolean;
-  onUpdateDiscoverable?: (value: boolean) => Promise<void> | void;
-  blockedUsers?: BlockedUser[];
-  onUnblockUser?: (userId: string) => Promise<void> | void;
-  testID?: string;
+  discoverable: boolean;
+  onUpdateDiscoverable: (value: boolean) => Promise<void>;
+  visibility?: Partial<PartnerFinderVisibility> | null;
+  onUpdateVisibility?: (value: PartnerFinderVisibility) => Promise<void>;
+}
+
+const DEFAULT_VISIBILITY: PartnerFinderVisibility = {
+  age_range: true,
+  training_style: true,
+  city: true,
+  preferred_time: true,
+};
+
+interface BlockedUserItem {
+  blocked_id: string;
+  nickname: string;
+  username: string;
+}
+
+function formatAgeBand(dateOfBirth?: string | null): string {
+  if (!dateOfBirth) return t('visibilityV1.notSet');
+  const dob = new Date(dateOfBirth);
+  if (Number.isNaN(dob.getTime())) return t('visibilityV1.notSet');
+  const now = new Date();
+  let age = now.getUTCFullYear() - dob.getUTCFullYear();
+  const monthDiff = now.getUTCMonth() - dob.getUTCMonth();
+  if (monthDiff < 0 || (monthDiff === 0 && now.getUTCDate() < dob.getUTCDate())) {
+    age -= 1;
+  }
+  if (age < 18) return '18–24';
+  if (age <= 24) return '18–24';
+  if (age <= 30) return '25–30';
+  if (age <= 39) return '31–39';
+  if (age <= 49) return '40–49';
+  return '50+';
+}
+
+function cityFromTimezone(timezone?: string | null): string {
+  if (!timezone || !timezone.includes('/')) return t('visibilityV1.notSet');
+  const rawCity = timezone.split('/').pop() ?? '';
+  const cleaned = rawCity.replace(/_/g, ' ').trim();
+  if (!cleaned) return t('visibilityV1.notSet');
+  if (cleaned === 'Calcutta') return 'Kolkata';
+  return cleaned;
+}
+
+function formatTrainingStyle(raw?: string | null, goal?: string | null): string {
+  const cleaned = raw?.trim() ?? '';
+  if (cleaned && cleaned !== 'cut' && cleaned !== 'bulk' && cleaned !== 'maintain') {
+    return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+  }
+  if (goal === 'bulk') return 'Strength';
+  if (goal === 'cut') return 'Gym';
+  if (goal === 'maintain') return 'Mixed';
+  return t('visibilityV1.notSet');
 }
 
 export function DiscoverabilityModal({
   visible,
   onClose,
-  discoverable = true,
+  discoverable,
   onUpdateDiscoverable,
-  blockedUsers,
-  onUnblockUser,
-  testID = 'modal-discoverability',
-}: DiscoverabilityModalProps) {
-  const { colors: dark } = useAppearance();
-  const styles = createStyles(dark);
+  visibility: visibilityProp,
+  onUpdateVisibility,
+}: DiscoverabilityModalProps): React.JSX.Element {
+  const { user, profile, updateProfile } = useAuth();
+  const { currentGoalProfile } = useTargets();
 
-  const [isDiscoverable, setIsDiscoverable] = useState<boolean>(discoverable);
-  const [users, setUsers] = useState<BlockedUser[]>(blockedUsers ?? []);
-  const [error, setError] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const sourceVis = visibilityProp ?? profile?.partner_finder_visibility;
+  const initAgeRange = sourceVis?.age_range ?? DEFAULT_VISIBILITY.age_range;
+  const initTrainingStyle = sourceVis?.training_style ?? DEFAULT_VISIBILITY.training_style;
+  const initCity = sourceVis?.city ?? DEFAULT_VISIBILITY.city;
+  const initPreferredTime = sourceVis?.preferred_time ?? DEFAULT_VISIBILITY.preferred_time;
+
+  const [isDiscoverable, setIsDiscoverable] = useState(discoverable);
+  const [vis, setVis] = useState<PartnerFinderVisibility>({
+    age_range: initAgeRange,
+    training_style: initTrainingStyle,
+    city: initCity,
+    preferred_time: initPreferredTime,
+  });
+  const [socialTrainingStyle, setSocialTrainingStyle] = useState<string>('');
+  const [updatingMaster, setUpdatingMaster] = useState(false);
+  const [updatingKey, setUpdatingKey] = useState<keyof PartnerFinderVisibility | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [blockedUsers, setBlockedUsers] = useState<BlockedUserItem[]>([]);
+  const [loadingBlocked, setLoadingBlocked] = useState(false);
+  const [unblockingId, setUnblockingId] = useState<string | null>(null);
+
+  const storageKey = `calipartner_pf_vis_${user?.id ?? 'guest'}`;
+
   useEffect(() => {
-    let current = true;
-    if (!visible) return;
     setIsDiscoverable(discoverable);
-    setError(false);
-    if (blockedUsers) {
-      setUsers(blockedUsers);
-      return;
-    }
-    setLoading(true);
-    void getSupabase()
-      .rpc('get_blocked_room_profiles')
-      .then(({ data, error }) => {
-        if (!current) return;
-        if (error) setError(true);
-        else setUsers(data ?? []);
-        setLoading(false);
-      });
-    return () => {
-      current = false;
-    };
-  }, [visible, discoverable, blockedUsers]);
+  }, [discoverable]);
 
-  const handleToggle = async (id: string) => {
-    if (!onUpdateDiscoverable || busy) return;
-    const nextVal = id === 'everyone';
-    setBusy(true);
-    setError(false);
-    playClickSound();
+  useEffect(() => {
+    setVis({
+      age_range: initAgeRange,
+      training_style: initTrainingStyle,
+      city: initCity,
+      preferred_time: initPreferredTime,
+    });
+  }, [initAgeRange, initTrainingStyle, initCity, initPreferredTime]);
+
+  const fetchModalData = useCallback(async () => {
+    setErrorMessage(null);
     try {
-      await onUpdateDiscoverable(nextVal);
-      setIsDiscoverable(nextVal);
-    } catch {
-      setError(true);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const handleUnblock = async (userId: string) => {
-    if (busy) return;
-    setBusy(true);
-    setError(false);
-    playClickSound();
-    try {
-      if (onUnblockUser) await onUnblockUser(userId);
-      else {
-        const result = await getSupabase().rpc('unblock_user', { p_target_user_id: userId });
-        if (result.error) throw result.error;
+      const storedRaw = await SecureStore.getItemAsync(storageKey).catch(() => null);
+      if (storedRaw) {
+        const parsed = JSON.parse(storedRaw) as Partial<PartnerFinderVisibility>;
+        setVis((prev) => ({
+          age_range: typeof parsed.age_range === 'boolean' ? parsed.age_range : prev.age_range,
+          training_style:
+            typeof parsed.training_style === 'boolean'
+              ? parsed.training_style
+              : prev.training_style,
+          city: typeof parsed.city === 'boolean' ? parsed.city : prev.city,
+          preferred_time:
+            typeof parsed.preferred_time === 'boolean'
+              ? parsed.preferred_time
+              : prev.preferred_time,
+        }));
       }
-      setUsers((previous) => previous.filter((user) => user.id !== userId));
     } catch {
-      setError(true);
+      // ignore local storage parse issue
+    }
+
+    if (!user?.id) return;
+
+    setLoadingBlocked(true);
+    try {
+      const client = getSupabase();
+      const [blockedRes, db] = await Promise.all([
+        client.rpc('get_blocked_room_profiles'),
+        getDb().catch(() => null),
+      ]);
+      if (!blockedRes.error && Array.isArray(blockedRes.data)) {
+        setBlockedUsers(blockedRes.data as BlockedUserItem[]);
+      }
+      if (db) {
+        const sp = await loadSocialProfile(db, client, user.id, user.id, true).catch(() => null);
+        if (sp?.data?.training_style) {
+          setSocialTrainingStyle(sp.data.training_style);
+        }
+      }
+    } catch {
+      // non-fatal
     } finally {
-      setBusy(false);
+      setLoadingBlocked(false);
+    }
+  }, [storageKey, user?.id]);
+
+  useEffect(() => {
+    if (visible) {
+      void fetchModalData();
+    }
+  }, [visible, fetchModalData]);
+
+  const handleToggleMaster = async (val: boolean) => {
+    if (updatingMaster) return;
+    setErrorMessage(null);
+    setUpdatingMaster(true);
+    setIsDiscoverable(val);
+    try {
+      await onUpdateDiscoverable(val);
+    } catch {
+      setIsDiscoverable(!val);
+      setErrorMessage(t('visibilityV1.saveError'));
+    } finally {
+      setUpdatingMaster(false);
     }
   };
+
+  const handleToggleField = async (key: keyof PartnerFinderVisibility, val: boolean) => {
+    if (updatingKey) return;
+    setErrorMessage(null);
+    const prev = vis;
+    const next: PartnerFinderVisibility = { ...vis, [key]: val };
+    setVis(next);
+    setUpdatingKey(key);
+    try {
+      await SecureStore.setItemAsync(storageKey, JSON.stringify(next)).catch(() => undefined);
+      if (onUpdateVisibility) {
+        await onUpdateVisibility(next);
+      } else if (user?.id) {
+        const res = await updateProfile({ partner_finder_visibility: next });
+        if (res.error) throw res.error;
+      }
+    } catch {
+      setVis(prev);
+      setErrorMessage(t('visibilityV1.saveError'));
+    } finally {
+      setUpdatingKey(null);
+    }
+  };
+
+  const handleUnblock = async (blockedId: string) => {
+    if (unblockingId) return;
+    setUnblockingId(blockedId);
+    try {
+      const { error } = await getSupabase().rpc('unblock_user', { p_blocked_id: blockedId });
+      if (!error) {
+        setBlockedUsers((curr) => curr.filter((u) => u.blocked_id !== blockedId));
+      }
+    } finally {
+      setUnblockingId(null);
+    }
+  };
+
+  const ageBand = formatAgeBand(profile?.date_of_birth);
+  const goalCode = currentGoalProfile?.goal ?? 'cut';
+  const trainingLabel = formatTrainingStyle(socialTrainingStyle, goalCode);
+  const cityLabel = cityFromTimezone(profile?.timezone);
+  const preferredTimeLabel = t('visibilityV1.notSet');
+
+  const goalSummaryLabel =
+    goalCode === 'cut'
+      ? t('settingsV1.goalsLoseFat')
+      : goalCode === 'bulk'
+        ? t('settingsV1.goalsBuildMuscle')
+        : t('settingsV1.goalsMaintain');
+
+  const displayName = profile?.nickname?.trim() || profile?.username?.trim() || t('youV1.title');
+  const displayInitial = displayName.charAt(0).toUpperCase();
+
+  const previewChips: Array<{ key: string; text: string; hidden: boolean }> = [
+    {
+      key: 'age',
+      text: vis.age_range ? ageBand : t('visibilityV1.ageHidden'),
+      hidden: !vis.age_range,
+    },
+    {
+      key: 'training',
+      text: vis.training_style ? trainingLabel : t('visibilityV1.styleHidden'),
+      hidden: !vis.training_style,
+    },
+    {
+      key: 'time',
+      text: vis.preferred_time ? preferredTimeLabel : t('visibilityV1.timeHidden'),
+      hidden: !vis.preferred_time,
+    },
+    {
+      key: 'city',
+      text: vis.city ? cityLabel : t('visibilityV1.cityHidden'),
+      hidden: !vis.city,
+    },
+  ];
+
+  const visibilityRows: Array<{
+    key: keyof PartnerFinderVisibility;
+    title: string;
+    subtitle: string;
+    testID: string;
+  }> = [
+    {
+      key: 'age_range',
+      title: t('visibilityV1.ageRange'),
+      subtitle: ageBand,
+      testID: 'switch-vis-age',
+    },
+    {
+      key: 'training_style',
+      title: t('visibilityV1.trainingStyle'),
+      subtitle: trainingLabel,
+      testID: 'switch-vis-training',
+    },
+    {
+      key: 'city',
+      title: t('visibilityV1.cityOrRegion'),
+      subtitle: cityLabel,
+      testID: 'switch-vis-city',
+    },
+    {
+      key: 'preferred_time',
+      title: t('visibilityV1.preferredTime'),
+      subtitle: preferredTimeLabel,
+      testID: 'switch-vis-time',
+    },
+  ];
 
   return (
-    <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={onClose}>
-      <SafeAreaView style={styles.safeArea}>
-        <View style={styles.container} testID={testID}>
-          {/* Top Bar */}
-          <View style={styles.topBar}>
-            <Button
-              variant="tertiary"
-              fullWidth={false}
-              label="Back"
-              iconOnly
-              icon={<NavigationIcon action="back" />}
-              onPress={onClose}
-              accessibilityRole="button"
-              accessibilityLabel="Back"
-              style={styles.backButton}
-              testID="btn-close-discoverability"
-            />
-            <Text variant="heading" color={dark.textHi}>
-              {t('me.discoverability.title')}
-            </Text>
-            <View style={styles.backButtonPlaceholder} />
-          </View>
+    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+      <SafeAreaView
+        style={styles.root}
+        edges={['top', 'left', 'right', 'bottom']}
+        testID="modal-discoverability"
+      >
+        <View style={styles.headerRow}>
+          <Pressable
+            onPress={onClose}
+            accessibilityRole="button"
+            accessibilityLabel={t('squadDesign.back')}
+            hitSlop={6}
+            style={({ pressed }) => [styles.backBtn, pressed ? styles.pressedBg : null]}
+            testID="discoverability-close"
+          >
+            <ChevronLeftIcon size={20} color={colors.textHi} />
+          </Pressable>
+          <Text variant="body" color="textHi" style={styles.headerTitle} accessibilityRole="header">
+            {t('visibilityV1.title')}
+          </Text>
+          <View style={styles.headerSpacer} />
+        </View>
 
-          <View style={styles.content}>
-            {error ? (
-              <Text accessibilityRole="alert" color={dark.danger}>
-                {t('roomAudit.privacyError')}
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.innerWrap}>
+            {errorMessage ? (
+              <Text variant="meta" color="danger" accessibilityRole="alert">
+                {errorMessage}
               </Text>
             ) : null}
-            {loading ? <Text>{t('common.loading')}</Text> : null}
-            <Text variant="bodyS" color={dark.textMid} style={styles.introSubtitle}>
-              {t('me.discoverability.subtitle')}
-            </Text>
 
-            {/* Discoverability option */}
-            <Card elevation="s1" style={styles.sectionCard}>
-              <Text variant="label" color={dark.textHi} style={styles.sectionLabel}>
-                {t('me.discoverability.findLabel')}
-              </Text>
-              <SegmentedControl
-                options={[
-                  { value: 'everyone', label: t('me.discoverability.everyone') },
-                  { value: 'nobody', label: t('me.discoverability.nobody') },
-                ]}
-                value={isDiscoverable ? 'everyone' : 'nobody'}
-                onChange={handleToggle}
-                testID="segment-discoverable-setting"
+            {/* Master toggle */}
+            <Card style={styles.masterCard}>
+              <View style={styles.rowTextCol}>
+                <Text variant="label" color="textHi" style={styles.semiText}>
+                  {t('visibilityV1.appearTitle')}
+                </Text>
+                <Text variant="micro" color="textLo">
+                  {t('visibilityV1.appearSub')}
+                </Text>
+              </View>
+              <Switch
+                testID="switch-discoverable"
+                value={isDiscoverable}
+                onValueChange={(v) => void handleToggleMaster(v)}
+                disabled={updatingMaster}
+                trackColor={{ false: colors.s3, true: colors.apricot }}
+                thumbColor={isDiscoverable ? colors.onBrand : colors.textHi}
+                accessibilityLabel={t('visibilityV1.appearTitle')}
               />
-              <Text variant="micro" color={dark.textLo} style={styles.helperText}>
-                {isDiscoverable
-                  ? 'People can search your @username to send room invitations or partner requests.'
-                  : 'Your account is hidden from search. People can only invite you via invite link or room code.'}
-              </Text>
             </Card>
 
-            {/* Blocked Users Section */}
-            <View style={styles.blockedSection}>
-              <Text variant="label" color={dark.textHi} style={styles.sectionLabel}>
-                {t('me.discoverability.blockedHeader')}
+            {/* What they can see */}
+            <View style={styles.sectionBlock}>
+              <Text variant="eyebrow" color="textLo" style={styles.sectionEyebrow}>
+                {t('visibilityV1.whatTheySeeEyebrow')}
               </Text>
+              <Card style={styles.zeroPadCard}>
+                {visibilityRows.map((row, idx) => (
+                  <View
+                    key={row.key}
+                    style={[
+                      styles.fieldRow,
+                      idx < visibilityRows.length - 1 ? styles.rowDivider : null,
+                      !isDiscoverable ? styles.dimmedRow : null,
+                    ]}
+                  >
+                    <View style={styles.rowTextCol}>
+                      <Text variant="label" color="textHi" style={styles.semiText}>
+                        {row.title}
+                      </Text>
+                      <Text variant="micro" color="textLo">
+                        {row.subtitle}
+                      </Text>
+                    </View>
+                    <Switch
+                      testID={row.testID}
+                      value={vis[row.key]}
+                      onValueChange={(v) => void handleToggleField(row.key, v)}
+                      disabled={Boolean(updatingKey)}
+                      trackColor={{ false: colors.s3, true: colors.apricot }}
+                      thumbColor={vis[row.key] ? colors.onBrand : colors.textHi}
+                      accessibilityLabel={row.title}
+                    />
+                  </View>
+                ))}
+              </Card>
+            </View>
 
-              {users.length === 0 ? (
-                <Card elevation="s2" style={styles.emptyCard}>
-                  <Text variant="bodyS" color={dark.textMid}>
-                    {t('me.discoverability.noBlocked')}
-                  </Text>
-                </Card>
-              ) : (
-                <FlatList
-                  data={users}
-                  keyExtractor={(item) => item.id}
-                  renderItem={({ item }) => (
-                    <Card elevation="s1" style={styles.blockedRow}>
-                      <View>
-                        <Text variant="heading" color={dark.textHi}>
-                          {item.nickname}
+            {/* How you appear */}
+            <View style={styles.sectionBlock}>
+              <Text variant="eyebrow" color="textLo" style={styles.sectionEyebrow}>
+                {t('visibilityV1.howYouAppearEyebrow')}
+              </Text>
+              <Card style={styles.previewCard} testID="visibility-preview-card">
+                <View style={styles.previewIdentityRow}>
+                  <View style={styles.previewAvatar}>
+                    <Text variant="titleS" color="onBrand" style={styles.semiText}>
+                      {displayInitial}
+                    </Text>
+                  </View>
+                  <View style={styles.rowTextCol}>
+                    <Text variant="label" color="textHi" style={styles.semiText}>
+                      {displayName}
+                    </Text>
+                    <Text variant="micro" color="textLo">
+                      {isDiscoverable
+                        ? t('visibilityV1.goalFormat', { goal: goalSummaryLabel })
+                        : t('visibilityV1.hiddenFromFinder')}
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={styles.chipsRow}>
+                  {previewChips.map((chip) => (
+                    <View
+                      key={chip.key}
+                      style={[styles.previewChip, chip.hidden ? styles.previewChipHidden : null]}
+                    >
+                      <Text variant="micro" color={chip.hidden ? 'textLo' : 'textHi'}>
+                        {chip.text}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              </Card>
+            </View>
+
+            {/* Blocked users (when present) */}
+            {loadingBlocked ? (
+              <ActivityIndicator color={colors.apricot} />
+            ) : blockedUsers.length > 0 ? (
+              <View style={styles.sectionBlock}>
+                <Text variant="eyebrow" color="textLo" style={styles.sectionEyebrow}>
+                  {t('visibilityV1.blockedEyebrow')}
+                </Text>
+                <Card style={styles.zeroPadCard}>
+                  {blockedUsers.map((bu, idx) => (
+                    <View
+                      key={bu.blocked_id}
+                      style={[
+                        styles.fieldRow,
+                        idx < blockedUsers.length - 1 ? styles.rowDivider : null,
+                      ]}
+                    >
+                      <View style={styles.rowTextCol}>
+                        <Text variant="label" color="textHi" style={styles.semiText}>
+                          {bu.nickname || bu.username}
                         </Text>
-                        <Text variant="micro" color={dark.textLo}>
-                          @{item.username}
+                        <Text variant="micro" color="textLo">
+                          {bu.username}
                         </Text>
                       </View>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        label={t('me.discoverability.unblockBtn')}
-                        disabled={busy}
-                        onPress={() => void handleUnblock(item.id)}
-                        testID={`btn-unblock-${item.id}`}
-                      />
-                    </Card>
-                  )}
-                />
-              )}
-            </View>
+                      <Pressable
+                        onPress={() => void handleUnblock(bu.blocked_id)}
+                        disabled={unblockingId === bu.blocked_id}
+                        accessibilityRole="button"
+                        style={({ pressed }) => [
+                          styles.unblockBtn,
+                          pressed ? styles.pressedBg : null,
+                        ]}
+                      >
+                        <Text variant="micro" color="apricot">
+                          {t('visibilityV1.unblock')}
+                        </Text>
+                      </Pressable>
+                    </View>
+                  ))}
+                </Card>
+              </View>
+            ) : null}
           </View>
-        </View>
+        </ScrollView>
       </SafeAreaView>
     </Modal>
   );
 }
 
-const createStyles = (dark: ReturnType<typeof useAppearance>['colors']) =>
-  StyleSheet.create({
-    safeArea: {
-      flex: 1,
-      backgroundColor: dark.bg0,
-    },
-    container: {
-      flex: 1,
-      backgroundColor: dark.bg0,
-    },
-    topBar: {
-      height: 56,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: space[4],
-      borderBottomWidth: 1,
-      borderBottomColor: dark.hairline,
-    },
-    backButton: {
-      width: 44,
-      height: 44,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    backButtonPlaceholder: {
-      width: 44,
-    },
-    content: {
-      flex: 1,
-      padding: space[4],
-    },
-    introSubtitle: {
-      marginBottom: space[4],
-    },
-    sectionCard: {
-      padding: space[4],
-      marginBottom: space[6],
-    },
-    sectionLabel: {
-      marginBottom: space[2],
-    },
-    helperText: {
-      marginTop: space[2],
-      lineHeight: 18,
-    },
-    blockedSection: {
-      flex: 1,
-    },
-    emptyCard: {
-      padding: space[4],
-    },
-    blockedRow: {
-      padding: space[3],
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      marginBottom: space[2],
-    },
-  });
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: colors.bg0,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: layout.screenPaddingX,
+    paddingVertical: space.sm,
+  },
+  backBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.full,
+    backgroundColor: colors.s1,
+    borderWidth: borders.width,
+    borderColor: colors.hairline,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTitle: {
+    fontFamily: fonts.semibold,
+    fontSize: 17,
+  },
+  headerSpacer: {
+    width: 44,
+    height: 44,
+  },
+  pressedBg: {
+    backgroundColor: colors.s2,
+  },
+  scrollContent: {
+    paddingHorizontal: layout.screenPaddingX,
+    paddingTop: space.xs,
+    paddingBottom: space.xxl,
+  },
+  innerWrap: {
+    width: '100%',
+    maxWidth: 440,
+    alignSelf: 'center',
+    gap: space.lg,
+  },
+  masterCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.md,
+  },
+  sectionBlock: {
+    gap: space.xs + 2,
+  },
+  sectionEyebrow: {
+    paddingHorizontal: 2,
+  },
+  fieldRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: space.md,
+    paddingVertical: space.md,
+    minHeight: 56,
+    gap: space.md,
+  },
+  dimmedRow: {
+    opacity: 0.6,
+  },
+  rowDivider: {
+    borderBottomWidth: borders.width,
+    borderBottomColor: colors.s2,
+  },
+  rowTextCol: {
+    flex: 1,
+    gap: 2,
+  },
+  semiText: {
+    fontFamily: fonts.semibold,
+  },
+  previewCard: {
+    gap: space.md,
+  },
+  previewIdentityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+  },
+  previewAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.full,
+    backgroundColor: colors.apricot,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: space.xs + 2,
+  },
+  previewChip: {
+    paddingHorizontal: space.sm + 2,
+    paddingVertical: 5,
+    borderRadius: radius.full,
+    backgroundColor: colors.s2,
+    borderWidth: borders.width,
+    borderColor: colors.hairlineLit,
+  },
+  previewChipHidden: {
+    backgroundColor: colors.bg0,
+    borderColor: colors.hairline,
+  },
+  unblockBtn: {
+    minHeight: 36,
+    paddingHorizontal: space.sm + 2,
+    borderRadius: radius.full,
+    borderWidth: borders.width,
+    borderColor: colors.hairline,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  zeroPadCard: {
+    paddingVertical: 0,
+    paddingHorizontal: 0,
+    overflow: 'hidden',
+  },
+});

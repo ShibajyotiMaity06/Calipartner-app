@@ -1,140 +1,242 @@
-import { NavigationIcon } from '@calipartner/ui';
-import { useSubscription } from '@/hooks/useSubscription';
-import { Text, Button } from '@calipartner/ui';
-import { PaywallModal } from '@/components/rooms/PaywallModal';
-import { loadAccountTable } from '@/services/accountDataService';
-import { STARTER_RECIPE_IDS } from '@/services/recipeService';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   filterRecipes,
   type MealSection,
   type Recipe,
   type RecipeFilterCriteria,
 } from '@calipartner/core';
+import {
+  ChevronLeftIcon,
+  Chip,
+  PrimaryButton,
+  SearchIcon,
+  Text,
+  UtensilsIcon,
+  borders,
+  colors,
+  layout,
+  radius,
+  space,
+} from '@calipartner/ui/v1';
+import { PaywallModal } from '@/components/rooms/PaywallModal';
 import { useAuth } from '@/contexts/AuthContext';
 import { getDb } from '@/db';
+import { useSubscription } from '@/hooks/useSubscription';
+import { useTargets } from '@/hooks/useTargets';
 import { t } from '@/i18n';
 import { getSupabase } from '@/lib/supabase';
 import {
   getFavoriteRecipes,
   getRecipeDetail,
   getRecipes,
+  STARTER_RECIPE_IDS,
   toggleRecipeFavorite,
 } from '@/services/recipeService';
-import { fontSize, radius, spacing } from '@/theme/tokens';
-import { useTheme } from '@/theme/useTheme';
 import { RecipeCard } from './RecipeCard';
 import { RecipeDetailModal } from './RecipeDetailModal';
 import { RecipeFilterBar } from './RecipeFilterBar';
 
 export interface RecipeBrowseViewProps {
-  initialMealSection?: MealSection;
-  localDate?: string;
-  onRecipeLogged?: () => void;
   headerTitle?: string;
   showBackOrClose?: boolean;
   onBackOrClose?: () => void;
   hideFavoritesShortcut?: boolean;
+  initialMealSection?: MealSection;
+  localDate?: string;
+  remainingProteinGrams?: number | null;
+  onRecipeLogged?: () => void;
 }
 
-type BrowseTab = 'all' | 'favorites';
+type QuickCategory = 'all' | 'breakfast' | 'lunch' | 'dinner' | 'high_protein' | 'saved';
 
 export function RecipeBrowseView({
-  initialMealSection,
-  localDate,
-  onRecipeLogged,
   headerTitle,
-  showBackOrClose,
+  showBackOrClose = false,
   onBackOrClose,
   hideFavoritesShortcut = false,
+  initialMealSection,
+  localDate,
+  remainingProteinGrams,
+  onRecipeLogged,
 }: RecipeBrowseViewProps) {
-  const { colors } = useTheme();
   const { user } = useAuth();
-  const { hasActiveAccess, loading: planLoading } = useSubscription();
-  const [showPlans, setShowPlans] = useState(false);
+  const { currentGoalProfile } = useTargets();
+  const { hasActiveAccess } = useSubscription();
 
-  const [activeTab, setActiveTab] = useState<BrowseTab>('all');
-  const [query, setQuery] = useState('');
-  const [criteria, setCriteria] = useState<RecipeFilterCriteria>({});
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
-  const favoriteRequest = useRef(false);
+  const [loadError, setLoadError] = useState(false);
   const [favoriteError, setFavoriteError] = useState(false);
   const [favoriteBusy, setFavoriteBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
-  // Selected recipe detail
+  const [activeCategory, setActiveCategory] = useState<QuickCategory>('all');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [criteria, setCriteria] = useState<RecipeFilterCriteria>({});
+
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
-  const [detailModalVisible, setDetailModalVisible] = useState(false);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+  const [detailError, setDetailError] = useState(false);
+  const [showPlans, setShowPlans] = useState(false);
+  const [heroImgFailed, setHeroImgFailed] = useState(false);
+  const loadRequest = useRef(0);
+  const detailRequest = useRef(0);
+  const favoriteRequest = useRef(false);
 
-  // Fetch recipes
-  const loadRecipes = useCallback(async () => {
-    setErrorMsg(null);
-    try {
-      const db = await getDb();
-      const supabase = getSupabase();
-      if (user?.id) await loadAccountTable(db, 'recipe_favorites', user.id);
-
-      if (activeTab === 'favorites') {
-        if (!user?.id) {
-          setRecipes([]);
-          return;
-        }
-        const favs = await getFavoriteRecipes(db, user.id);
-        const fullCriteria: RecipeFilterCriteria = {
-          ...criteria,
-          query: query.trim() || undefined,
-        };
-        const filtered = filterRecipes(
-          favs.map((r) => ({ ...r, is_favorite: true })),
-          fullCriteria,
-        );
-        setRecipes(filtered);
-      } else {
-        const fullCriteria: RecipeFilterCriteria = {
-          ...criteria,
-          query: query.trim() || undefined,
-        };
-        const list = await getRecipes(db, fullCriteria, user?.id, supabase);
-        setRecipes(list);
-      }
-    } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to load recipes.');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [activeTab, criteria, query, user?.id]);
+  const isSavedTab = activeCategory === 'saved';
 
   useEffect(() => {
-    setLoading(true);
-    loadRecipes();
+    if (selectedRecipe && !hasActiveAccess && !STARTER_RECIPE_IDS.has(selectedRecipe.id)) {
+      setSelectedRecipe(null);
+    }
+  }, [hasActiveAccess, selectedRecipe]);
+
+  const loadRecipes = useCallback(
+    async (isRefresh = false) => {
+      const request = ++loadRequest.current;
+      if (!isRefresh) setLoading(true);
+      else setRefreshing(true);
+      setLoadError(false);
+
+      try {
+        const db = await getDb();
+        const client = getSupabase();
+        const list =
+          isSavedTab && user?.id
+            ? await getFavoriteRecipes(db, user.id)
+            : await getRecipes(db, {}, user?.id, client);
+        if (request === loadRequest.current) {
+          setRecipes(list);
+          setHeroImgFailed(false);
+        }
+      } catch {
+        if (request === loadRequest.current) {
+          setLoadError(true);
+        }
+      } finally {
+        if (request === loadRequest.current) {
+          setLoading(false);
+          setRefreshing(false);
+        }
+      }
+    },
+    [isSavedTab, user?.id],
+  );
+
+  useEffect(() => {
+    void loadRecipes(false);
   }, [loadRecipes]);
 
-  const handleRefresh = () => {
-    setRefreshing(true);
-    loadRecipes();
-  };
+  const effectiveCriteria = useMemo<RecipeFilterCriteria>(() => {
+    const next: RecipeFilterCriteria = { ...criteria };
+    if (
+      activeCategory === 'breakfast' ||
+      activeCategory === 'lunch' ||
+      activeCategory === 'dinner'
+    ) {
+      next.meal_type = activeCategory;
+    } else if (activeCategory === 'high_protein') {
+      next.nutrition_focus = 'high-protein';
+    }
+    return next;
+  }, [activeCategory, criteria]);
 
-  const handleSelectRecipe = async (recipe: Recipe) => {
-    if (planLoading && !hasActiveAccess && !STARTER_RECIPE_IDS.has(recipe.id)) return;
+  const filteredRecipes = useMemo(() => {
+    const hasFilter =
+      query.trim().length > 0 ||
+      Object.values(effectiveCriteria).some((val) =>
+        Array.isArray(val) ? val.length > 0 : Boolean(val),
+      );
+    if (!hasFilter) return recipes;
+    const normalized = recipes.map((r) => ({
+      ...r,
+      cuisine: r.cuisine ?? '',
+      diet_tags: Array.isArray(r.diet_tags) ? r.diet_tags : [],
+      nutrition_per_serving: r.nutrition_per_serving ?? {
+        calories: 0,
+        protein: 0,
+        carbs: 0,
+        fat: 0,
+        fiber: 0,
+      },
+    }));
+    const matches = filterRecipes(normalized, {
+      ...effectiveCriteria,
+      query: query.trim() || undefined,
+    });
+    const matchedIds = new Set(matches.map((m) => m.id));
+    return recipes.filter((r) => matchedIds.has(r.id));
+  }, [recipes, effectiveCriteria, query]);
+
+  const targetProteinLeft = useMemo(() => {
+    if (typeof remainingProteinGrams === 'number' && remainingProteinGrams > 0) {
+      return Math.round(remainingProteinGrams);
+    }
+    return Math.round(currentGoalProfile?.protein_grams ?? 76);
+  }, [currentGoalProfile?.protein_grams, remainingProteinGrams]);
+
+  const heroRecipe = useMemo(() => {
+    if (activeCategory !== 'all' || query.trim().length > 0) return null;
+    const pool = recipes.filter(
+      (r) =>
+        (r.nutrition_per_serving?.calories ?? 0) > 0 &&
+        (hasActiveAccess || STARTER_RECIPE_IDS.has(r.id)),
+    );
+    if (pool.length === 0) return null;
+    // Pick a high-protein meal with a real photo whose protein fits remaining protein nicely
+    const scored = [...pool].sort((a, b) => {
+      const aImg = Array.isArray(a.image_urls) && a.image_urls.length > 0 ? 1 : 0;
+      const bImg = Array.isArray(b.image_urls) && b.image_urls.length > 0 ? 1 : 0;
+      if (aImg !== bImg) return bImg - aImg;
+      const aP = a.nutrition_per_serving?.protein ?? 0;
+      const bP = b.nutrition_per_serving?.protein ?? 0;
+      return bP - aP;
+    });
+    return scored[0] ?? null;
+  }, [activeCategory, hasActiveAccess, query, recipes]);
+
+  const gridRecipes = useMemo(() => {
+    if (!heroRecipe) return filteredRecipes;
+    return filteredRecipes.filter((item) => item.id !== heroRecipe.id);
+  }, [filteredRecipes, heroRecipe]);
+
+  const handleOpenRecipe = async (recipe: Recipe) => {
     if (!hasActiveAccess && !STARTER_RECIPE_IDS.has(recipe.id)) {
       setShowPlans(true);
       return;
     }
+    const request = ++detailRequest.current;
+    setSelectedRecipe(recipe);
+    setLoadingDetail(true);
+    setDetailError(false);
     try {
-      const db = await getDb();
-      const supabase = getSupabase();
-      const full = await getRecipeDetail(db, recipe.id, user?.id, supabase);
-      setSelectedRecipe(full ?? recipe);
-      setDetailModalVisible(true);
+      const full = await getRecipeDetail(await getDb(), recipe.id, user?.id, getSupabase());
+      if (request === detailRequest.current) {
+        if (full) {
+          setSelectedRecipe(full);
+        } else {
+          setDetailError(true);
+        }
+      }
     } catch {
-      setSelectedRecipe(recipe);
-      setDetailModalVisible(true);
+      if (request === detailRequest.current) {
+        setDetailError(true);
+      }
+    } finally {
+      if (request === detailRequest.current) {
+        setLoadingDetail(false);
+      }
     }
   };
 
@@ -156,7 +258,7 @@ export function RecipeBrowseView({
         current.flatMap((item) =>
           item.id !== recipe.id
             ? [item]
-            : activeTab === 'favorites' && !nextFavorite
+            : isSavedTab && !nextFavorite
               ? []
               : [{ ...item, is_favorite: nextFavorite }],
         ),
@@ -172,72 +274,158 @@ export function RecipeBrowseView({
     }
   };
 
+  const categories: Array<{ id: QuickCategory; label: string; testID?: string }> = [
+    { id: 'all', label: t('recipesV1.all'), testID: 'recipe-cat-all' },
+    { id: 'breakfast', label: t('diary.sections.breakfast'), testID: 'recipe-cat-breakfast' },
+    { id: 'lunch', label: t('diary.sections.lunch'), testID: 'recipe-cat-lunch' },
+    { id: 'dinner', label: t('diary.sections.dinner'), testID: 'recipe-cat-dinner' },
+    { id: 'high_protein', label: t('recipesV1.highProtein'), testID: 'recipe-cat-high-protein' },
+    ...(!hideFavoritesShortcut
+      ? [{ id: 'saved' as const, label: t('recipesV1.saved'), testID: 'tab-recipes-favorites' }]
+      : []),
+  ];
+
+  const listHeader = (
+    <View style={styles.listHeaderBlock}>
+      {/* Horizontal Category Chips */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.chipsRow}
+      >
+        {categories.map((cat) => (
+          <Chip
+            key={cat.id}
+            small
+            label={cat.label}
+            selected={activeCategory === cat.id}
+            onPress={() => setActiveCategory(cat.id)}
+            testID={cat.testID}
+          />
+        ))}
+      </ScrollView>
+
+      {/* FITS YOUR MACROS TODAY Hero Card */}
+      {heroRecipe ? (
+        <Pressable
+          onPress={() => void handleOpenRecipe(heroRecipe)}
+          accessibilityRole="button"
+          accessibilityLabel={heroRecipe.title}
+          style={({ pressed }) => [styles.heroCard, pressed ? styles.heroCardPressed : null]}
+          testID="recipe-hero-fit-card"
+        >
+          <View style={styles.heroPhotoBox}>
+            {!heroImgFailed && heroRecipe.image_urls?.[0] ? (
+              <Image
+                source={{ uri: heroRecipe.image_urls[0] }}
+                style={styles.heroPhoto}
+                resizeMode="cover"
+                onError={() => setHeroImgFailed(true)}
+                accessibilityIgnoresInvertColors
+              />
+            ) : (
+              <View style={styles.heroPhotoPlaceholder}>
+                <UtensilsIcon size={32} color={colors.textLo} />
+              </View>
+            )}
+          </View>
+          <View style={styles.heroBody}>
+            <Text variant="eyebrow" color="apricot">
+              {t('recipesV1.fitsMacrosEyebrow')}
+            </Text>
+            <View style={styles.heroTitleRow}>
+              <Text variant="titleM" color="textHi" style={styles.heroTitle}>
+                {heroRecipe.title}
+              </Text>
+              <View style={styles.heroKcalWrap}>
+                <Text variant="titleM" color="textHi" tabular>
+                  {Math.round(heroRecipe.nutrition_per_serving?.calories ?? 0)}
+                </Text>
+                <Text variant="micro" color="textLo">
+                  kcal
+                </Text>
+              </View>
+            </View>
+            <Text variant="meta" color="textLo" tabular>
+              {`${Math.round(heroRecipe.nutrition_per_serving?.protein ?? 0)} g protein · ${t(
+                'recipesV1.minutesShort',
+                { min: (heroRecipe.prep_minutes ?? 0) + (heroRecipe.cook_minutes ?? 0) },
+              )} · ${t('recipesV1.usesProteinLeft', { grams: targetProteinLeft })}`}
+            </Text>
+          </View>
+        </Pressable>
+      ) : null}
+
+      <Text variant="eyebrow" color="textLo" style={styles.sectionHeading}>
+        {isSavedTab ? t('recipesV1.savedRecipesEyebrow') : t('recipesV1.allRecipesEyebrow')}
+      </Text>
+    </View>
+  );
+
+  const Wrapper = showBackOrClose ? SafeAreaView : View;
+
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
+    <Wrapper
+      style={styles.container}
+      {...(showBackOrClose ? { edges: ['top', 'left', 'right'] as const } : {})}
+      testID="screen-recipes"
+    >
       <PaywallModal
         visible={showPlans}
         onClose={() => setShowPlans(false)}
         preselectedTier="plus"
       />
 
-      {/* Optional Header */}
-      {(headerTitle || showBackOrClose) && (
-        <View
-          style={[
-            styles.headerRow,
-            {
-              backgroundColor: colors.surface,
-              borderBottomColor: colors.border,
-            },
-          ]}
-        >
-          {showBackOrClose && (
-            <Button
-              variant="tertiary"
-              fullWidth={false}
-              label="Back"
-              iconOnly
-              icon={<NavigationIcon action="back" />}
-              testID="btn-browse-recipes-back"
+      {/* Header */}
+      {headerTitle || showBackOrClose ? (
+        <View style={styles.headerRow}>
+          {showBackOrClose ? (
+            <Pressable
               onPress={onBackOrClose}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              hitSlop={6}
               accessibilityRole="button"
-              accessibilityLabel="Back"
-              style={styles.backBtn}
-            />
+              accessibilityLabel={t('squadDesign.back')}
+              style={({ pressed }) => [styles.circleBtn, pressed ? styles.pressedBg : null]}
+              testID="btn-browse-recipes-back"
+            >
+              <ChevronLeftIcon size={20} color={colors.textHi} />
+            </Pressable>
+          ) : (
+            <View style={styles.headerSpacer} />
           )}
 
-          <Text style={[styles.headerTitle, { color: colors.text }]}>
-            {headerTitle ?? t('recipes.browse.title')}
+          <Text variant="titleM" color="textHi" accessibilityRole="header">
+            {headerTitle ?? t('recipesV1.title')}
           </Text>
 
-          {showBackOrClose ? <View style={styles.backBtn} /> : null}
+          <Pressable
+            onPress={() => setSearchOpen((prev) => !prev)}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel={t('recipesV1.searchPlaceholder')}
+            style={({ pressed }) => [
+              styles.circleBtn,
+              searchOpen ? styles.circleBtnActive : null,
+              pressed ? styles.pressedBg : null,
+            ]}
+            testID="btn-toggle-recipe-search"
+          >
+            <SearchIcon size={18} color={searchOpen ? colors.apricot : colors.textHi} />
+          </Pressable>
         </View>
-      )}
+      ) : null}
 
-      {!hideFavoritesShortcut && (
-        <View style={{ alignItems: 'flex-end', paddingHorizontal: spacing.md }}>
-          <Button
-            variant="tertiary"
-            fullWidth={false}
-            iconOnly
-            label={t('recipes.browse.tabFavorites')}
-            testID="tab-recipes-favorites"
-            accessibilityState={{ selected: activeTab === 'favorites' }}
-            icon={
-              <Ionicons
-                name={activeTab === 'favorites' ? 'heart' : 'heart-outline'}
-                size={20}
-                color={colors.accent}
-              />
-            }
-            onPress={() => setActiveTab(activeTab === 'all' ? 'favorites' : 'all')}
-          />
-        </View>
-      )}
+      {favoriteError ? (
+        <Text variant="meta" color="danger" accessibilityRole="alert" style={styles.errorText}>
+          {t('recipesV1.saveFavoriteFailed')}
+        </Text>
+      ) : null}
 
-      {/* Filter and Search Bar */}
-      <View style={styles.filterBarWrap}>
+      <View
+        style={
+          searchOpen || query.trim().length > 0 ? styles.filterBarWrap : styles.filterBarCompact
+        }
+      >
         <RecipeFilterBar
           query={query}
           onQueryChange={setQuery}
@@ -246,176 +434,192 @@ export function RecipeBrowseView({
         />
       </View>
 
-      {favoriteError && (
-        <View style={styles.filterBarWrap} testID="recipe-favorite-error">
-          <Text accessibilityRole="alert">{t('foodPolish.actionError')}</Text>
+      {loading && recipes.length === 0 ? (
+        <View style={styles.centerBox}>
+          <ActivityIndicator color={colors.apricot} />
         </View>
-      )}
-      {/* Recipe List / Grid Content */}
-      {loading ? (
-        <View testID="loading-recipes" style={styles.centerState}>
-          <ActivityIndicator size="large" color={colors.accent} />
-          <Text style={[styles.stateText, { color: colors.textMuted }]}>
-            {t('recipes.browse.loadingTitle')}
+      ) : loadError && recipes.length === 0 ? (
+        <View style={styles.centerBox}>
+          <Text variant="body" color="textMid" accessibilityRole="alert">
+            {t('common.errorBody')}
           </Text>
-        </View>
-      ) : errorMsg ? (
-        <View testID="error-recipes-view" style={styles.centerState}>
-          <Ionicons name="alert-circle-outline" size={44} color={colors.danger} />
-          <Text style={[styles.stateTitle, { color: colors.text }]}>
-            {t('recipes.browse.errorTitle')}
-          </Text>
-          <Text style={[styles.stateText, { color: colors.textMuted }]}>{errorMsg}</Text>
-          <Button
-            variant="secondary"
-            fullWidth={false}
-            label={t('recipes.browse.errorRetry')}
-            testID="btn-retry-recipes"
-            onPress={loadRecipes}
-            accessibilityRole="button"
-            accessibilityLabel={t('recipes.browse.errorRetry')}
-            style={[styles.retryBtn, { backgroundColor: colors.accent }]}
-          />
-        </View>
-      ) : recipes.length === 0 ? (
-        <View
-          testID={activeTab === 'favorites' ? 'empty-favorites-view' : 'empty-recipes-view'}
-          style={styles.centerState}
-        >
-          <Ionicons
-            name={activeTab === 'favorites' ? 'heart-dislike-outline' : 'search-outline'}
-            size={44}
-            color={colors.textMuted}
-          />
-          <Text style={[styles.stateTitle, { color: colors.text }]}>
-            {activeTab === 'favorites'
-              ? t('recipes.browse.emptyFavTitle')
-              : t('recipes.browse.emptyAllTitle')}
-          </Text>
-          <Text style={[styles.stateText, { color: colors.textMuted, maxWidth: 300 }]}>
-            {activeTab === 'favorites'
-              ? t('recipes.browse.emptyFavDesc')
-              : t('recipes.browse.emptyAllDesc')}
-          </Text>
-          {activeTab === 'all' && (query.length > 0 || Object.keys(criteria).length > 0) && (
-            <Button
-              variant="secondary"
-              fullWidth={false}
-              label={t('recipes.browse.clearFilters')}
-              testID="btn-empty-clear-filters"
-              onPress={() => {
-                setQuery('');
-                setCriteria({});
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={t('recipes.browse.clearFilters')}
-              style={[styles.retryBtn, { backgroundColor: colors.accent }]}
-            />
-          )}
+          <PrimaryButton title={t('common.retry')} onPress={() => void loadRecipes(false)} />
         </View>
       ) : (
         <FlatList
           testID="recipe-browse-grid"
-          data={recipes}
+          data={gridRecipes}
           keyExtractor={(item) => item.id}
-          renderItem={({ item }) => (
-            <RecipeCard
-              recipe={item}
-              locked={!hasActiveAccess && !STARTER_RECIPE_IDS.has(item.id)}
-              disabled={
-                favoriteBusy ||
-                (planLoading && !hasActiveAccess && !STARTER_RECIPE_IDS.has(item.id))
-              }
-              onPress={handleSelectRecipe}
-              onToggleFavorite={handleToggleFavorite}
-            />
-          )}
-          contentContainerStyle={styles.listContent}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={handleRefresh}
-              tintColor={colors.accent}
-            />
+          numColumns={2}
+          columnWrapperStyle={styles.gridRow}
+          contentContainerStyle={styles.gridContent}
+          ListHeaderComponent={listHeader}
+          ListEmptyComponent={
+            !heroRecipe ? (
+              <View style={styles.emptyBox}>
+                <Text variant="body" color="textLo">
+                  {t('recipesV1.emptyFiltered')}
+                </Text>
+              </View>
+            ) : null
           }
+          refreshing={refreshing}
+          onRefresh={() => void loadRecipes(true)}
+          showsVerticalScrollIndicator={false}
+          renderItem={({ item }) => (
+            <View style={styles.gridCell}>
+              <RecipeCard
+                recipe={item}
+                isLocked={!hasActiveAccess && !STARTER_RECIPE_IDS.has(item.id)}
+                onPress={() => void handleOpenRecipe(item)}
+                onToggleFavorite={favoriteBusy ? undefined : () => void handleToggleFavorite(item)}
+              />
+            </View>
+          )}
         />
       )}
 
-      {/* Detail Modal */}
-      {selectedRecipe && (hasActiveAccess || STARTER_RECIPE_IDS.has(selectedRecipe.id)) && (
+      {selectedRecipe && (hasActiveAccess || STARTER_RECIPE_IDS.has(selectedRecipe.id)) ? (
         <RecipeDetailModal
-          visible={detailModalVisible}
+          visible
           recipe={selectedRecipe}
-          defaultMealSection={initialMealSection}
+          loadingDetail={loadingDetail}
+          detailError={detailError}
+          initialMealSection={initialMealSection}
           localDate={localDate}
-          onClose={() => setDetailModalVisible(false)}
-          onToggleFavorite={handleToggleFavorite}
-          onRecipeLogged={onRecipeLogged}
+          onClose={() => setSelectedRecipe(null)}
+          onToggleFavorite={
+            selectedRecipe ? () => void handleToggleFavorite(selectedRecipe) : undefined
+          }
+          onUpgradeRequired={() => {
+            setSelectedRecipe(null);
+            setShowPlans(true);
+          }}
+          onLogged={onRecipeLogged}
         />
-      )}
-    </View>
+      ) : null}
+    </Wrapper>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: colors.bg0,
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: spacing.md,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
+    paddingHorizontal: layout.screenPaddingX,
+    paddingVertical: space.sm,
   },
-  backBtn: {
-    width: 32,
-    height: 32,
+  circleBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.full,
+    backgroundColor: colors.s1,
+    borderWidth: borders.width,
+    borderColor: colors.hairline,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerTitle: {
-    fontSize: fontSize.md,
-    fontWeight: '700',
-    flex: 1,
-    textAlign: 'center',
+  circleBtnActive: {
+    borderColor: colors.apricot,
+  },
+  headerSpacer: {
+    width: 44,
+    height: 44,
   },
   filterBarWrap: {
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.xs,
+    paddingHorizontal: layout.screenPaddingX,
+    paddingBottom: space.sm,
   },
-  listContent: {
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.xs,
-    paddingBottom: 40,
+  filterBarCompact: {
+    display: 'none',
   },
-  centerState: {
+  pressedBg: {
+    backgroundColor: colors.s2,
+  },
+  listHeaderBlock: {
+    gap: space.md,
+    paddingBottom: space.md,
+  },
+  chipsRow: {
+    gap: space.sm,
+    paddingVertical: 2,
+  },
+  heroCard: {
+    borderRadius: radius.card,
+    backgroundColor: colors.s1,
+    borderWidth: borders.width,
+    borderColor: colors.hairline,
+    overflow: 'hidden',
+  },
+  heroCardPressed: {
+    backgroundColor: colors.s2,
+  },
+  heroPhotoBox: {
+    height: 156,
+    width: '100%',
+    backgroundColor: colors.s2,
+  },
+  heroPhoto: {
+    width: '100%',
+    height: '100%',
+  },
+  heroPhotoPlaceholder: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: spacing.xl,
-    gap: 12,
   },
-  stateTitle: {
-    fontSize: fontSize.md,
-    fontWeight: '700',
+  heroBody: {
+    padding: space.md + 2,
+    gap: 5,
+  },
+  heroTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: space.sm,
+  },
+  heroTitle: {
+    flex: 1,
+  },
+  heroKcalWrap: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 3,
+  },
+  sectionHeading: {
+    marginTop: space.xs,
+    paddingHorizontal: 2,
+  },
+  gridContent: {
+    paddingHorizontal: layout.screenPaddingX,
+    paddingBottom: space.xxl,
+  },
+  gridRow: {
+    gap: space.sm + 2,
+    marginBottom: space.sm + 2,
+  },
+  gridCell: {
+    flex: 1,
+  },
+  centerBox: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: layout.screenPaddingX,
+    gap: space.md,
+  },
+  emptyBox: {
+    paddingVertical: space.xxl,
+    alignItems: 'center',
+  },
+  errorText: {
     textAlign: 'center',
-  },
-  stateText: {
-    fontSize: fontSize.xs,
-    textAlign: 'center',
-    lineHeight: 18,
-  },
-  retryBtn: {
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: radius.md,
-    marginTop: 4,
-  },
-  retryBtnText: {
-    fontSize: fontSize.xs,
-    fontWeight: '700',
+    paddingHorizontal: layout.screenPaddingX,
+    paddingBottom: space.xs,
   },
 });

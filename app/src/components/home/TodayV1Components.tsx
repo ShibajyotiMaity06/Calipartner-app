@@ -25,6 +25,7 @@ import {
   PlusIcon,
   PrimaryButton,
   Ring,
+  SearchIcon,
   SunIcon,
   Text,
   borders,
@@ -95,6 +96,7 @@ export interface TodayHeaderV1Props {
   userName: string;
   isPro: boolean;
   coinBalance: number | null;
+  onSearchPress?: () => void;
   onUpgradePress: () => void;
   onCoinPress: () => void;
   onProfilePress: () => void;
@@ -105,6 +107,7 @@ export function TodayHeaderV1({
   userName,
   isPro,
   coinBalance,
+  onSearchPress,
   onUpgradePress,
   onCoinPress,
   onProfilePress,
@@ -117,26 +120,41 @@ export function TodayHeaderV1({
         <Text variant="eyebrow" color="textLo" testID="today-header-date">
           {formatShortHeaderDate(selectedDate)}
         </Text>
-        <Pressable
-          onPress={onUpgradePress}
-          hitSlop={6}
-          accessibilityRole="button"
-          accessibilityLabel={isPro ? t('onboardingV1.paywallColPro') : t('homeV1.upgradeCta')}
-          style={({ pressed }) => [
-            isPro ? styles.proBadgeTrigger : styles.upgradePill,
-            !isPro && pressed ? styles.pressedTile : null,
-            isPro && pressed ? styles.pressedOpacity : null,
-          ]}
-          testID="today-upgrade-pill"
-        >
-          {isPro ? (
-            <Badge variant="outlinePro" label={t('onboardingV1.paywallColPro')} />
-          ) : (
-            <Text variant="meta" color="textMid" style={styles.upgradeText}>
-              {`✦ ${t('homeV1.upgradeCta')}`}
-            </Text>
-          )}
-        </Pressable>
+        <View style={styles.headerTopRightCluster}>
+          {onSearchPress ? (
+            <Pressable
+              onPress={onSearchPress}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel={t('searchV1.placeholder')}
+              style={({ pressed }) => [styles.searchCircleBtn, pressed ? styles.pressedTile : null]}
+              testID="today-search-button"
+            >
+              <SearchIcon size={15} color={colors.textMid} />
+            </Pressable>
+          ) : null}
+
+          <Pressable
+            onPress={onUpgradePress}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel={isPro ? t('onboardingV1.paywallColPro') : t('homeV1.upgradeCta')}
+            style={({ pressed }) => [
+              isPro ? styles.proBadgeTrigger : styles.upgradePill,
+              !isPro && pressed ? styles.pressedTile : null,
+              isPro && pressed ? styles.pressedOpacity : null,
+            ]}
+            testID="today-upgrade-pill"
+          >
+            {isPro ? (
+              <Badge variant="outlinePro" label={t('onboardingV1.paywallColPro')} />
+            ) : (
+              <Text variant="meta" color="textMid" style={styles.upgradeText}>
+                {t('homeV1.upgradeCta')}
+              </Text>
+            )}
+          </Pressable>
+        </View>
       </View>
 
       <View style={styles.greetingRow}>
@@ -1090,6 +1108,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  headerTopRightCluster: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+  },
+  searchCircleBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: radius.full,
+    backgroundColor: colors.s1,
+    borderWidth: borders.width,
+    borderColor: colors.hairline,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   upgradePill: {
     borderWidth: borders.width,

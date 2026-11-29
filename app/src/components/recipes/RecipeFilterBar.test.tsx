@@ -9,13 +9,14 @@ vi.mock('react-native', () => ({
   TextInput: 'TextInput',
   StyleSheet: { create: (s: unknown) => s },
 }));
-vi.mock('@calipartner/ui', async () => ({
-  Button: (await import('@/test/ButtonStub')).ButtonStub,
-  ...(await import('../../../../packages/ui/src/tokens')),
+vi.mock('@calipartner/ui/v1', async () => ({
+  ...(await import('../../../../packages/ui/src/v1/theme')),
+  Chip: ({ label, ...rest }: { label: string } & Record<string, unknown>) =>
+    React.createElement('Chip', rest, label),
+  CloseIcon: 'CloseIcon',
+  SearchIcon: 'SearchIcon',
   Text: 'Text',
 }));
-vi.mock('@expo/vector-icons', () => ({ Ionicons: 'Icon' }));
-vi.mock('@/theme/useTheme', () => ({ useTheme: () => ({ colors: {} }) }));
 import { RecipeFilterBar } from './RecipeFilterBar';
 it('offers exactly three filters, combines Indian with a focus, and deselects by tapping again', async () => {
   let criteria: RecipeFilterCriteria = {};
@@ -37,7 +38,7 @@ it('offers exactly three filters, combines Indian with a focus, and deselects by
   });
   expect(
     tree.root.findAll(
-      (node) => String(node.type) === 'Button' && node.props.testID?.startsWith('recipe-filter-'),
+      (node) => String(node.type) === 'Chip' && node.props.testID?.startsWith('recipe-filter-'),
     ),
   ).toHaveLength(3);
   await act(async () => tree.root.findByProps({ testID: 'recipe-filter-indian' }).props.onPress());

@@ -18,6 +18,10 @@ vi.mock('@/hooks/useSubscription', () => ({
 }));
 vi.mock('expo-router', () => ({ useRouter: () => ({ push: state.push }) }));
 vi.mock('react-native', () => ({ Pressable: 'Pressable', View: 'View' }));
+vi.mock('@calipartner/ui/v1', async () => {
+  const tokens = await import('../../../../packages/ui/src/v1/theme');
+  return { ...tokens, Badge: 'Badge', Text: 'V1Text' };
+});
 vi.mock('@calipartner/ui', async () => {
   const tokens = await import('../../../../packages/ui/src/tokens');
   return { ...tokens, Text: 'Text', useTheme: () => ({ colors: tokens.light }) };
@@ -42,7 +46,7 @@ it.each([
     const button = tree.root.findByProps({ testID: 'btn-header-upgrade' });
     expect(button.props.style.minHeight).toBeGreaterThanOrEqual(44);
     expect(button.props.accessibilityRole).toBe('button');
-    expect(tree.root.findByProps({ name: 'flash-outline' })).toBeDefined();
+    expect(tree.root.findAllByProps({ name: 'flash-outline' })).toHaveLength(0);
     expect(button.props.accessibilityLabel).toBeTruthy();
     await act(async () => button.props.onPress());
     expect(state.push).toHaveBeenCalledWith(destination);

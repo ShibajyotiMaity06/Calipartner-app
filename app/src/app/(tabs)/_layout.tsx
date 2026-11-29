@@ -14,10 +14,14 @@ import {
   space as v1Space,
   type FloatingTabItem,
 } from '@calipartner/ui/v1';
-import { LogSheetModalV1 } from '@/components/diary/LogSheetModalV1';
+import { LogSheetModalV1, type LogFlowState } from '@/components/diary/LogSheetModalV1';
+import { QuickAddOverlayV1, type QuickAddAction } from '@/components/diary/QuickAddOverlayV1';
 import { closeBrowserModalsThen } from '@/hooks/useBrowserModalBack';
+import { useCurrentLocalDate } from '@/hooks/useCurrentLocalDate';
 import { useNavigationBadges } from '@/hooks/useNavigationBadges';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
+import { useWater } from '@/hooks/useWater';
+import { diaryEvents } from '@/services/diaryEvents';
 import { t } from '@/i18n';
 
 export default function TabsLayout() {
@@ -27,7 +31,24 @@ export default function TabsLayout() {
   const pathname = usePathname();
   const router = useRouter();
   const { chat } = useGlobalSearchParams<{ chat?: string }>();
+  const { localDate } = useCurrentLocalDate();
+  const water = useWater(localDate);
   const [logSheetOpen, setLogSheetOpen] = useState(false);
+  const [logInitialFlow, setLogInitialFlow] = useState<LogFlowState>('picker');
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
+
+  const handleQuickAddSelect = (action: QuickAddAction) => {
+    setQuickAddOpen(false);
+    if (action === 'water') {
+      void water
+        .addWater(250)
+        .then(() => diaryEvents.emitChange())
+        .catch(() => undefined);
+      return;
+    }
+    setLogInitialFlow(action === 'weight' ? 'weight' : 'photo');
+    setLogSheetOpen(true);
+  };
 
   // Hide tab bar on full-screen flows (e.g. full-screen barcode scan, onboarding, open chat)
   const isFullScreenFlow =
@@ -105,7 +126,13 @@ export default function TabsLayout() {
               tabs={v1Tabs}
               activeId={activeId}
               onSelect={handleTabPress}
-              onLogPress={() => closeBrowserModalsThen(() => setLogSheetOpen(true))}
+              onLogPress={() =>
+                closeBrowserModalsThen(() => {
+                  setLogInitialFlow('picker');
+                  setLogSheetOpen(true);
+                })
+              }
+              onLogLongPress={() => closeBrowserModalsThen(() => setQuickAddOpen(true))}
               logAccessibilityLabel={t('feed.openLog')}
               logTestID="tab-log"
               bottomOffset={Math.max(v1Layout.floatingBottomOffset, insets.bottom)}
@@ -133,7 +160,21 @@ export default function TabsLayout() {
         <Tabs.Screen name="me" options={{ title: t('tabs.me') }} />
       </Tabs>
 
-      <LogSheetModalV1 visible={logSheetOpen} onClose={() => setLogSheetOpen(false)} />
+      <LogSheetModalV1
+        visible={logSheetOpen}
+        initialFlow={logInitialFlow}
+        onClose={() => {
+          setLogSheetOpen(false);
+          setLogInitialFlow('picker');
+        }}
+      />
+
+      <QuickAddOverlayV1
+        visible={quickAddOpen}
+        bottomOffset={Math.max(v1Layout.floatingBottomOffset, insets.bottom)}
+        onClose={() => setQuickAddOpen(false)}
+        onSelectAction={handleQuickAddSelect}
+      />
     </View>
   );
 }

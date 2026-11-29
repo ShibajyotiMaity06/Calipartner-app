@@ -18,10 +18,23 @@ import type {
 import { createLogger } from '@/lib/logger';
 import { saveRemote, type LocalDb } from './accountDataService';
 import ownerRecipesData from '../../../datasets/owner_recipes.json';
+import recipeImagesData from '@/data/recipe_images.json';
 
-export const OWNER_RECIPES = ownerRecipesData.map((recipe) =>
-  ownerRecipeToRecipe(recipe, recipe.id),
-);
+const RECIPE_IMAGE_MAP = recipeImagesData as Record<string, string[]>;
+
+function resolveRecipeImages(id: string, urls: unknown): string[] {
+  if (Array.isArray(urls)) {
+    const valid = urls.filter((u): u is string => typeof u === 'string' && u.length > 0);
+    if (valid.length > 0) return valid;
+  }
+  return RECIPE_IMAGE_MAP[id] ?? [];
+}
+
+export const OWNER_RECIPES = ownerRecipesData.map((recipe) => {
+  const mapped = ownerRecipeToRecipe(recipe, recipe.id);
+  const resolvedImages = resolveRecipeImages(recipe.id, mapped.image_urls);
+  return resolvedImages.length > 0 ? { ...mapped, image_urls: resolvedImages } : mapped;
+});
 // The old recipe-rNNNN offline templates have no server records/UUIDs and cannot be saved.
 // Use the supplied, already-hosted catalogue for both online and offline browsing.
 const allBundledRecipes = OWNER_RECIPES;
@@ -152,7 +165,7 @@ export function parseLocalRecipeRow(row: LocalRecipeRow): Recipe {
     servings: row.servings,
     steps: safeJson<string[]>(row.steps, []),
     tips: safeJson<string[]>(row.tips, []),
-    image_urls: safeJson<string[]>(row.image_urls, []),
+    image_urls: resolveRecipeImages(row.id, safeJson<string[]>(row.image_urls, [])),
     status: row.status as Recipe['status'],
     nutrition_per_serving: safeJson<RecipeNutritionSnapshot>(row.nutrition_per_serving, {
       calories: 0,
@@ -305,7 +318,10 @@ export async function getRecipes(
             (Array.isArray(r.diet_tags) ? (r.diet_tags as string[]) : []),
           steps: Array.isArray(r.steps) ? (r.steps as string[]) : [],
           tips: Array.isArray(r.tips) ? (r.tips as string[]) : [],
-          image_urls: Array.isArray(r.image_urls) ? (r.image_urls as string[]) : [],
+          image_urls: resolveRecipeImages(
+            String(r.id),
+            Array.isArray(r.image_urls) ? (r.image_urls as string[]) : [],
+          ),
         }));
 
         // Cache fetched recipes locally
@@ -433,7 +449,10 @@ export async function getRecipeDetail(
           diet_tags: Array.isArray(r.diet_tags) ? r.diet_tags : [],
           steps: Array.isArray(r.steps) ? r.steps : [],
           tips: Array.isArray(r.tips) ? r.tips : [],
-          image_urls: Array.isArray(r.image_urls) ? r.image_urls : [],
+          image_urls: resolveRecipeImages(
+            recipeId,
+            Array.isArray(r.image_urls) ? r.image_urls : [],
+          ),
         };
 
         // Fetch ingredients

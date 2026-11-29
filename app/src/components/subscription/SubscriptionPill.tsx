@@ -1,14 +1,13 @@
 import React from 'react';
 import { Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { controls, useTheme } from '@calipartner/ui';
+import { Badge, Text } from '@calipartner/ui/v1';
+import { controls } from '@calipartner/ui';
 import { useSubscription } from '@/hooks/useSubscription';
 import { t } from '@/i18n';
 
 export function SubscriptionPill() {
   const { currentTier, hasActiveAccess, loading, error } = useSubscription();
-  const { colors } = useTheme();
   const router = useRouter();
   const tier = !loading && !error && hasActiveAccess ? currentTier : 'free';
   const pending = loading || Boolean(error);
@@ -39,7 +38,13 @@ export function SubscriptionPill() {
         flexShrink: 0,
       }}
     >
-      <Ionicons name="flash-outline" size={controls.icon} color={colors.apricot} />
+      {tier === 'pro' ? (
+        <Badge variant="outlinePro" label={t('onboardingV1.paywallColPro')} />
+      ) : (
+        <Text variant="meta" color="textMid">
+          {t(`progressRefresh.${label}`)}
+        </Text>
+      )}
     </Pressable>
   );
 }

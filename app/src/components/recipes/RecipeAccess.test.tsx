@@ -4,8 +4,10 @@ import { it, expect, vi, beforeEach, afterEach } from 'vitest';
 const state = vi.hoisted(() => ({ paid: false, loading: false, list: vi.fn(), detail: vi.fn() }));
 vi.mock('react-native', () => ({
   ActivityIndicator: 'Loading',
+  Image: 'Image',
   Pressable: 'Pressable',
   RefreshControl: 'Refresh',
+  ScrollView: 'ScrollView',
   Text: 'Text',
   View: 'View',
   StyleSheet: { create: (s: unknown) => s },
@@ -16,6 +18,22 @@ vi.mock('react-native', () => ({
     data: Array<{ id: string }>;
     renderItem: (o: unknown) => React.ReactElement;
   }) => <>{data.map((item) => React.cloneElement(renderItem({ item }), { key: item.id }))}</>,
+}));
+vi.mock('react-native-safe-area-context', () => ({
+  SafeAreaView: 'SafeAreaView',
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+}));
+vi.mock('@calipartner/ui/v1', async () => ({
+  ...(await import('../../../../packages/ui/src/v1/theme')),
+  ChevronLeftIcon: 'ChevronLeftIcon',
+  Chip: 'Chip',
+  PrimaryButton: 'PrimaryButton',
+  SearchIcon: 'SearchIcon',
+  Text: 'Text',
+  UtensilsIcon: 'UtensilsIcon',
+}));
+vi.mock('@/hooks/useTargets', () => ({
+  useTargets: () => ({ currentGoalProfile: null }),
 }));
 vi.mock('@calipartner/ui', async () => ({
   ...(await import('../../../../packages/ui/src/tokens')),

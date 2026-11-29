@@ -470,6 +470,7 @@ export interface FloatingTabBarProps {
   activeId: string;
   onSelect: (id: string) => void;
   onLogPress: () => void;
+  onLogLongPress?: () => void;
   logAccessibilityLabel?: string;
   logTestID?: string;
   bottomOffset?: number;
@@ -490,6 +491,7 @@ export function FloatingTabBar({
   activeId,
   onSelect,
   onLogPress,
+  onLogLongPress,
   logAccessibilityLabel = 'Log activity',
   logTestID = 'tab-log-fab',
   bottomOffset = layout.floatingBottomOffset,
@@ -559,6 +561,7 @@ export function FloatingTabBar({
 
         <LogFabButton
           onPress={onLogPress}
+          onLongPress={onLogLongPress}
           accessibilityLabel={logAccessibilityLabel}
           testID={logTestID}
         />

@@ -110,7 +110,7 @@ export function HomeActionsMenu() {
             variant="tertiary"
             label={t('ownerPolish.upgrade')}
             testID="btn-header-upgrade"
-            icon={<Ionicons name="flash-outline" size={controls.icon} color={colors.textHi} />}
+            icon={<Ionicons name="card-outline" size={controls.icon} color={colors.textHi} />}
             onPress={() => {
               close();
               if (tier === 'pro') router.push('/me');

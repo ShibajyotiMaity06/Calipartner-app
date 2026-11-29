@@ -1,12 +1,18 @@
-import { Button } from '@calipartner/ui';
 import React from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { Text, homeLayout, type as inputTypography } from '@calipartner/ui';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import type { RecipeFilterCriteria } from '@calipartner/core';
+import {
+  Chip,
+  CloseIcon,
+  SearchIcon,
+  borders,
+  colors,
+  fonts,
+  layout,
+  radius,
+  space,
+} from '@calipartner/ui/v1';
 import { t } from '@/i18n';
-import { fontSize, radius, spacing } from '@/theme/tokens';
-import { useTheme } from '@/theme/useTheme';
 
 export interface RecipeFilterBarProps {
   query: string;
@@ -14,55 +20,41 @@ export interface RecipeFilterBarProps {
   criteria: RecipeFilterCriteria;
   onCriteriaChange: (next: RecipeFilterCriteria) => void;
 }
+
 export function RecipeFilterBar({
   query,
   onQueryChange,
   criteria,
   onCriteriaChange,
 }: RecipeFilterBarProps) {
-  const { colors } = useTheme();
   return (
     <View style={styles.container}>
-      <View
-        style={[
-          styles.searchBox,
-          { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
-        ]}
-      >
-        <Ionicons name="search" size={homeLayout.iconSize} color={colors.textMuted} />
+      <View style={styles.searchBox}>
+        <SearchIcon size={18} color={colors.textLo} />
         <TextInput
           testID="input-recipe-search"
           value={query}
           onChangeText={onQueryChange}
           placeholder={t('recipes.browse.searchPlaceholder')}
           accessibilityLabel={t('recipes.browse.searchPlaceholder')}
-          placeholderTextColor={colors.textMuted}
+          placeholderTextColor={colors.textLo}
           returnKeyType="search"
-          style={[
-            styles.searchInput,
-            { color: colors.text, fontFamily: inputTypography.body.fontFamily },
-          ]}
+          style={styles.searchInput}
         />
-        {query.length > 0 && (
-          <Button
-            variant="tertiary"
-            fullWidth={false}
-            label={t('homeRefresh.clearSearch')}
-            iconOnly
-            icon={<Ionicons name="close" size={homeLayout.iconSize} color={colors.textMuted} />}
+        {query.length > 0 ? (
+          <Pressable
             testID="btn-clear-recipe-search"
             onPress={() => onQueryChange('')}
+            hitSlop={6}
             accessibilityRole="button"
             accessibilityLabel={t('homeRefresh.clearSearch')}
-            style={{
-              minWidth: homeLayout.touchSize,
-              minHeight: homeLayout.touchSize,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          />
-        )}
+            style={styles.clearBtn}
+          >
+            <CloseIcon size={16} color={colors.textMid} />
+          </Pressable>
+        ) : null}
       </View>
+
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -74,9 +66,10 @@ export function RecipeFilterBar({
               ? criteria.cuisine_group === 'indian'
               : criteria.nutrition_focus === filter;
           return (
-            <Button
-              variant="secondary"
-              fullWidth={false}
+            <Chip
+              key={filter}
+              small
+              selected={selected}
               label={t(
                 filter === 'high-protein'
                   ? 'homeRefresh.highProtein'
@@ -84,10 +77,7 @@ export function RecipeFilterBar({
                     ? 'homeRefresh.highCarb'
                     : 'fastingRefresh.indian',
               )}
-              key={filter}
-              testID={'recipe-filter-' + filter}
-              accessibilityRole="button"
-              accessibilityState={{ selected }}
+              testID={`recipe-filter-${filter}`}
               onPress={() =>
                 onCriteriaChange({
                   nutrition_focus:
@@ -100,13 +90,6 @@ export function RecipeFilterBar({
                       : criteria.cuisine_group,
                 })
               }
-              style={[
-                styles.chip,
-                {
-                  backgroundColor: selected ? colors.surfaceAlt : colors.surface,
-                  borderColor: selected ? colors.copper : colors.border,
-                },
-              ]}
             />
           );
         })}
@@ -117,39 +100,37 @@ export function RecipeFilterBar({
 
 const styles = StyleSheet.create({
   container: {
-    gap: spacing.xs,
-    paddingVertical: spacing.xs,
+    gap: space.sm,
+    paddingVertical: space.xs,
   },
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: radius.md,
-    paddingHorizontal: 12,
-    borderWidth: 1,
+    borderRadius: radius.full,
+    paddingHorizontal: space.md,
+    minHeight: layout.minTouchTarget,
+    backgroundColor: colors.s1,
+    borderWidth: borders.width,
+    borderColor: colors.hairline,
+    gap: space.sm,
   },
   searchInput: {
     flex: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 8,
-    fontSize: fontSize.sm,
+    color: colors.textHi,
+    fontFamily: fonts.regular,
+    fontSize: 15,
+    paddingVertical: space.sm,
+  },
+  clearBtn: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   chipsScroll: {
     flexDirection: 'row',
-    gap: 6,
-    paddingVertical: 4,
+    gap: space.sm,
+    paddingVertical: 2,
     alignItems: 'center',
-  },
-  chip: {
-    minHeight: homeLayout.touchSize,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-  },
-  chipText: {
-    fontSize: fontSize.xs,
   },
 });
