@@ -10,8 +10,6 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemeProvider, space } from '@calipartner/ui';
 import { secureStoreAdapter } from '@/lib/secureStore';
-import { AvatarProvider } from '@/hooks/useAvatar';
-import { AvatarMilestone } from '@/components/avatar/AvatarMilestone';
 import { CoachSessionProvider } from '@/components/coach/CoachSessionProvider';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { HardwareBackHandler } from '@/components/navigation/HardwareBackHandler';
@@ -209,17 +207,14 @@ export default function RootLayout() {
             <AuthProvider>
               <AccountDataResetGate>
                 <TargetsProvider>
-                  <AvatarProvider>
-                    <AvatarMilestone />
-                    <HardwareBackHandler />
-                    <ScreenAnalyticsTracker />
-                    <SessionNavigationGuard />
-                    <CoinCatalogProvider>
-                      <CoachSessionProvider>
-                        <AppearanceStack />
-                      </CoachSessionProvider>
-                    </CoinCatalogProvider>
-                  </AvatarProvider>
+                  <HardwareBackHandler />
+                  <ScreenAnalyticsTracker />
+                  <SessionNavigationGuard />
+                  <CoinCatalogProvider>
+                    <CoachSessionProvider>
+                      <AppearanceStack />
+                    </CoachSessionProvider>
+                  </CoinCatalogProvider>
                 </TargetsProvider>
               </AccountDataResetGate>
             </AuthProvider>

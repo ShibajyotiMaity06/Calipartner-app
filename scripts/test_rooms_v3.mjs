@@ -51,8 +51,6 @@ try {
   await runLaunchHardeningTests(db);
   const { runCardioSessionTests } = await import('./cardio_session_cases.mjs');
   await runCardioSessionTests(db);
-  const { runAvatarTests } = await import('./avatar_cases.mjs');
-  await runAvatarTests(db);
   const { runAiMonthlyAllowanceTests } = await import('./ai_monthly_allowance_cases.mjs');
   await runAiMonthlyAllowanceTests(db);
   const { runWeightHistoryTests } = await import('./weight_history_cases.mjs');

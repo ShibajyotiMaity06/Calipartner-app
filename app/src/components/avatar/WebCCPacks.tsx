@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { Button, CoinIcon, Skeleton, Text, space } from '@calipartner/ui';
-import { useAvatar } from '@/hooks/useAvatar';
+import { useCaliCash } from '@/hooks/useCaliCash';
 import { useCoinCatalog } from '@/hooks/useCoinCatalog';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
 import { startCCWebCheckout, ccWebStatus } from '@/services/ccWebService';
@@ -10,7 +10,7 @@ import { generateClientUuid } from '@/services/foodService';
 import { t, getLocale } from '@/i18n';
 export function WebCCPacks() {
   const { web: catalog, loading, error: catalogError, refresh: load } = useCoinCatalog();
-  const { refresh } = useAvatar();
+  const { refresh } = useCaliCash();
   const { isOnline } = useNetworkStatus();
   const params = useLocalSearchParams<{ cc_checkout?: string; cancelled?: string }>();
   const [error, setError] = useState(false);

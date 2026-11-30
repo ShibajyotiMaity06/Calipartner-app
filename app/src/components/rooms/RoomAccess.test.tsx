@@ -3,7 +3,6 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 vi.mock('@/components/HeaderActions', () => ({ HeaderActions: 'HeaderActions' }));
 vi.mock('./EditSquadName', () => ({ EditSquadName: 'EditSquadName' }));
-vi.mock('@/components/avatar/PublicAvatar', () => ({ PublicAvatar: 'PublicAvatar' }));
 const state = vi.hoisted(() => ({
   paid: false,
   count: 2,

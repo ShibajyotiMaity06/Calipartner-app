@@ -8,7 +8,6 @@ import {
   Card,
   ChevronRightIcon,
   CloseIcon,
-  CompanionIcon,
   DropletIcon,
   DumbbellIcon,
   SearchIcon,
@@ -152,18 +151,6 @@ export function SearchEverythingModal({
           recordRecent(t('searchV1.partnerFinder'));
           onClose();
           router.push('/friends' as Href);
-        },
-      },
-      {
-        id: 'companions',
-        label: t('searchV1.companions'),
-        icon: <CompanionIcon size={20} color={colors.apricot} />,
-        pro: false,
-        testID: 'search-jump-companions',
-        onPress: () => {
-          recordRecent(t('searchV1.companions'));
-          onClose();
-          router.push('/avatar' as Href);
         },
       },
       {

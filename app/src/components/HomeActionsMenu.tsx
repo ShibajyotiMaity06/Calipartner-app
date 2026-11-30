@@ -4,7 +4,7 @@ import Svg, { Path } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Button, Text, controls, homeLayout, radius, space, useTheme } from '@calipartner/ui';
-import { useAvatar } from '@/hooks/useAvatar';
+import { useCaliCash } from '@/hooks/useCaliCash';
 import { useSubscription } from '@/hooks/useSubscription';
 import { useBrowserModalBack } from '@/hooks/useBrowserModalBack';
 import { t } from '@/i18n';
@@ -16,7 +16,7 @@ const AnimatedPath = Animated.createAnimatedComponent(Path);
 export function HomeActionsMenu() {
   const router = useRouter();
   const { colors, reduceMotion } = useTheme();
-  const { state } = useAvatar();
+  const { totalBalance: balance } = useCaliCash();
   const { currentTier, hasActiveAccess, loading, error } = useSubscription();
   const [open, setOpen] = useState(false);
   const [rewards, setRewards] = useState<'invite' | 'earn' | null>(null);
@@ -38,7 +38,6 @@ export function HomeActionsMenu() {
     return () => animation.stop();
   }, [open, progress, reduceMotion]);
   const tier = !loading && !error && hasActiveAccess ? currentTier : 'free';
-  const balance = state?.enabled ? state.balances.earned + state.balances.purchased : null;
   const label = t(open ? 'ownerPolish.closeMenu' : 'ownerPolish.openMenu');
 
   return (

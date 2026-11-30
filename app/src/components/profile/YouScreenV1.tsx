@@ -1,12 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { hasSubscriptionAccess, PRICING_PLANS } from '@calipartner/core';
@@ -17,7 +10,6 @@ import {
   Card,
   ChevronLeftIcon,
   ChevronRightIcon,
-  CompanionIcon,
   DumbbellIcon,
   EditIcon,
   PrimaryButton,
@@ -37,7 +29,7 @@ import {
 import { PlanBillingModal } from '@/components/profile/PlanBillingModal';
 import { WorkoutHubModal } from '@/components/workouts/WorkoutHubModal';
 import { useAuth } from '@/contexts/AuthContext';
-import { useAvatar } from '@/hooks/useAvatar';
+import { useCaliCash } from '@/hooks/useCaliCash';
 import { useIndividualProgress } from '@/hooks/useIndividualProgress';
 import { useSubscription } from '@/hooks/useSubscription';
 import { getLocale, t } from '@/i18n';
@@ -62,7 +54,7 @@ export function YouScreenV1(): React.JSX.Element {
   const insets = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
   const { profile, user } = useAuth();
-  const { state: avatarState, loading: avatarLoading } = useAvatar();
+  const { totalBalance: coinBalance } = useCaliCash();
   const { entitlement } = useSubscription();
   const {
     data: progressData,
@@ -112,24 +104,6 @@ export function YouScreenV1(): React.JSX.Element {
       ? profile.username
       : `@${profile.username}`
     : '';
-
-  const level = avatarState?.profile?.level ?? 1;
-  const xp = avatarState?.profile?.xp ?? 0;
-  const { xpProgress, xpPct } = useMemo(() => {
-    const levels = avatarState?.levels ?? [];
-    const currentDef = levels.find((item) => item.level === level);
-    const nextDef = levels.find((item) => item.level === level + 1);
-    const floor = currentDef?.xp_required ?? 0;
-    const ceil = nextDef?.xp_required ?? floor + 100;
-    const span = Math.max(1, ceil - floor);
-    const ratio = nextDef ? Math.max(0, Math.min(1, (xp - floor) / span)) : 1;
-    return { xpProgress: ratio, xpPct: Math.round(ratio * 100) };
-  }, [avatarState?.levels, level, xp]);
-
-  const coinBalance =
-    avatarState?.enabled && avatarState.balances
-      ? Number(avatarState.balances.earned ?? 0) + Number(avatarState.balances.purchased ?? 0)
-      : null;
 
   const isPro = Boolean(entitlement?.tier === 'pro' && hasSubscriptionAccess(entitlement));
   const isPaidPlus = Boolean(entitlement?.tier === 'plus' && hasSubscriptionAccess(entitlement));
@@ -221,14 +195,6 @@ export function YouScreenV1(): React.JSX.Element {
       onPress: () => setWorkoutModalScreen('programs'),
       testID: 'you-explore-programs',
     },
-    {
-      id: 'companion',
-      title: t('youV1.exploreCompanion'),
-      subtitle: t('youV1.exploreCompanionSub'),
-      icon: <CompanionIcon size={18} color={colors.textMid} />,
-      onPress: () => router.push('/avatar' as Href),
-      testID: 'you-explore-companion',
-    },
   ];
 
   return (
@@ -275,7 +241,7 @@ export function YouScreenV1(): React.JSX.Element {
             <View style={styles.heroTopRow}>
               <AvatarRing
                 initial={displayName}
-                progress={xpProgress}
+                progress={1}
                 size={62}
                 isSelf
                 testID="you-avatar-ring"
@@ -289,21 +255,6 @@ export function YouScreenV1(): React.JSX.Element {
                     {usernameHandle}
                   </Text>
                 ) : null}
-
-                <View style={styles.xpBarTrack}>
-                  <View style={[styles.xpBarFill, { width: `${Math.max(4, xpPct)}%` }]} />
-                </View>
-                {avatarLoading ? (
-                  <ActivityIndicator
-                    size="small"
-                    color={colors.apricot}
-                    style={styles.miniLoader}
-                  />
-                ) : (
-                  <Text variant="micro" color="textLo" tabular testID="you-level-progress">
-                    {t('youV1.levelProgress', { level, pct: xpPct, nextLevel: level + 1 })}
-                  </Text>
-                )}
               </View>
             </View>
 

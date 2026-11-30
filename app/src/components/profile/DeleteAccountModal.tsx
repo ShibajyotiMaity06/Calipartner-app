@@ -74,7 +74,11 @@ export function DeleteAccountModal({
             )}
           </View>
 
-          {!isComplete ? <Text variant="body">{t('avatar.deletionTerms')}</Text> : null}
+          {!isComplete ? (
+            <Text variant="body">
+              Deleting your account permanently removes your profile, logs, and personal records.
+            </Text>
+          ) : null}
           {/* STEP B08: Deletion Complete */}
           {isComplete ? (
             <View style={styles.completeView} testID="deletion-complete-view">

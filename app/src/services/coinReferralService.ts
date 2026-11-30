@@ -1,6 +1,5 @@
 import { getSupabase } from '@/lib/supabase';
 import { secureStoreAdapter } from '@/lib/secureStore';
-import { avatarRewardEvents } from './avatarRewardEvents';
 
 const pendingKey = 'calipartner.pending_coin_referral';
 export const isCoinReferralToken = (token: unknown): token is string =>
@@ -29,7 +28,6 @@ export async function claimPendingCoinReferral(ownerId: string) {
   if (data === 'claimed' || data === 'ineligible') {
     if ((await secureStoreAdapter.getItem(pendingKey)) === token)
       await secureStoreAdapter.removeItem(pendingKey);
-    if (data === 'claimed') avatarRewardEvents.emitChange();
   }
 }
 

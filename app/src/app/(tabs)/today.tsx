@@ -56,7 +56,7 @@ import { CustomWaterModal } from '@/components/trackers/CustomWaterModal';
 import { WaterAlarmModal } from '@/components/trackers/WaterAlarmModal';
 import { useAuth } from '@/contexts/AuthContext';
 import { getDb } from '@/db';
-import { useAvatar } from '@/hooks/useAvatar';
+import { useCaliCash } from '@/hooks/useCaliCash';
 import { useDiary } from '@/hooks/useDiary';
 import { useDeleteEntry, useEditEntry } from '@/hooks/useFoodEntries';
 import { useRooms } from '@/hooks/useRooms';
@@ -88,7 +88,7 @@ export default function TodayScreen() {
   const tracking = useTrackingPreferences();
   const [editingTracking, setEditingTracking] = useState(false);
   const { profile } = useAuth();
-  const { state: avatarState } = useAvatar();
+  const { totalBalance: coinBalance } = useCaliCash();
   const { currentTier, hasActiveAccess, isTrial } = useSubscription();
   const {
     currentGoalProfile,
@@ -215,9 +215,6 @@ export default function TodayScreen() {
 
   const userName = profile?.nickname || guestName || profile?.username || t('homeRefresh.friend');
   const isPro = currentTier === 'pro' && hasActiveAccess && !isTrial;
-  const coinBalance = avatarState?.enabled
-    ? avatarState.balances.earned + avatarState.balances.purchased
-    : null;
   const caloriesLeft = targetCalories != null ? targetCalories - daySummary.totals.calories : null;
 
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {

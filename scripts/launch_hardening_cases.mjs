@@ -18,13 +18,10 @@ export async function runLaunchHardeningTests(db) {
       other,
       'launch2@example.invalid',
     ]);
-    await db.exec("update public.avatar_config set value='true'::jsonb where key='avatar_enabled'");
     await actor(owner);
-    const reward = (await db.query('select public.get_avatar_reward_state() as result')).rows[0]
-      .result;
-    assert(!('products' in reward));
-    assert(!('ledger' in reward));
-    assert.equal(reward.balances.earned, 0);
+    const wallet = (await db.query('select public.get_cc_wallet() as result')).rows[0].result;
+    assert(!('products' in wallet));
+    assert.equal(wallet.balances.earned, 0);
     for (let i = 0; i < 2; i++)
       await db.query(
         "insert into public.saved_meals(id,user_id,name,items) values($1,$2,'Breakfast shake','[]') on conflict(id) do update set name=excluded.name",

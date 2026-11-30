@@ -2,10 +2,9 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { AppState, Platform } from 'react-native';
 import type { PurchasesPackage } from 'react-native-purchases';
 import { useAuth } from '@/contexts/AuthContext';
-import { useAvatar } from './useAvatar';
+import { fetchCaliCashPacks, useCaliCash } from './useCaliCash';
 import { useNetworkStatus } from './useNetworkStatus';
 import { fetchCCWebCatalog } from '@/services/ccWebService';
-import { fetchAvatarPacks } from '@/services/avatarPackService';
 
 type Catalog = Awaited<ReturnType<typeof fetchCCWebCatalog>>;
 interface CatalogState {
@@ -23,7 +22,7 @@ const Context = createContext<CatalogState>({
   refresh: async () => {},
 });
 function CatalogSession({ userId, children }: { userId: string; children: React.ReactNode }) {
-  const { state } = useAvatar();
+  const { state } = useCaliCash();
   const { isOnline } = useNetworkStatus();
   const ids =
     Platform.OS === 'web'
@@ -58,7 +57,7 @@ function CatalogSession({ userId, children }: { userId: string; children: React.
           const catalog = await fetchCCWebCatalog();
           if (alive.current) setWeb(catalog);
         } else {
-          const rows = await fetchAvatarPacks(userId, ids.split(','));
+          const rows = await fetchCaliCashPacks(userId, ids.split(','));
           if (!rows.length) throw new Error('STORE_CATALOG_UNAVAILABLE');
           if (alive.current) setPackages(rows);
         }

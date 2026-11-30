@@ -552,7 +552,7 @@ export function TodaySquadCardV1({
                 disabled={safeIndex === 0}
                 hitSlop={8}
                 accessibilityRole="button"
-                accessibilityLabel={t('avatar.previousSquad')}
+                accessibilityLabel="Previous squad"
               >
                 <ChevronLeftIcon
                   size={14}
@@ -564,7 +564,7 @@ export function TodaySquadCardV1({
                 disabled={safeIndex >= rooms.length - 1}
                 hitSlop={8}
                 accessibilityRole="button"
-                accessibilityLabel={t('avatar.nextSquad')}
+                accessibilityLabel="Next squad"
               >
                 <ChevronRightIcon
                   size={14}

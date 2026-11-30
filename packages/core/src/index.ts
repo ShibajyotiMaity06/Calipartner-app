@@ -50,7 +50,6 @@ export * from './adaptiveReview';
 export * from './weightProjection';
 
 export * from './weightHistory';
-export * from './avatar.ts';
 
 export * from './savedMeals.ts';
 

@@ -122,18 +122,16 @@ vi.mock('@/contexts/AuthContext', () => ({
   }),
 }));
 
-vi.mock('@/hooks/useAvatar', () => ({
-  useAvatar: () => ({
+vi.mock('@/hooks/useCaliCash', () => ({
+  useCaliCash: () => ({
     loading: false,
+    totalBalance: 1240,
     state: {
-      enabled: true,
-      profile: { level: 4, xp: 362 },
       balances: { earned: 1000, purchased: 240 },
-      levels: [
-        { level: 4, xp_required: 300, form: 1 },
-        { level: 5, xp_required: 400, form: 2 },
-      ],
+      packs: [],
+      ledger: [],
     },
+    refresh: vi.fn().mockResolvedValue(undefined),
   }),
 }));
 

@@ -11,12 +11,12 @@ vi.mock('react-native', () => ({
   AppState: { addEventListener: () => ({ remove: vi.fn() }) },
 }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: state.user } }) }));
-vi.mock('./useAvatar', () => ({
-  useAvatar: () => ({ state: { packs: [{ store_product_id: 'coins_100' }] } }),
+vi.mock('./useCaliCash', () => ({
+  useCaliCash: () => ({ state: { packs: [{ store_product_id: 'coins_100' }] } }),
+  fetchCaliCashPacks: (...args: unknown[]) => state.native(...args),
 }));
 vi.mock('./useNetworkStatus', () => ({ useNetworkStatus: () => ({ isOnline: true }) }));
 vi.mock('@/services/ccWebService', () => ({ fetchCCWebCatalog: state.web }));
-vi.mock('@/services/avatarPackService', () => ({ fetchAvatarPacks: state.native }));
 import { CoinCatalogProvider, useCoinCatalog } from './useCoinCatalog';
 let catalog: ReturnType<typeof useCoinCatalog>;
 let renderer: ReactTestRenderer;

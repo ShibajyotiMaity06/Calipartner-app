@@ -15,7 +15,6 @@ export const PRO_BENEFITS = [
   'proPlan.coach',
   'proPlan.scans',
   'proPlan.finder',
-  'proPlan.avatar',
   'proPlan.photos',
   'proPlan.trackers',
 ] as const;

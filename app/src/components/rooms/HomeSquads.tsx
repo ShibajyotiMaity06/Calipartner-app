@@ -143,7 +143,7 @@ export function HomeSquads({
                 disabled={selected === 0}
                 style={[styles.arrowBtn, selected === 0 && styles.arrowDisabled]}
                 accessibilityRole="button"
-                accessibilityLabel={t('avatar.previousSquad')}
+                accessibilityLabel="Previous squad"
                 testID="home-squad-prev"
               >
                 <Ionicons
@@ -157,7 +157,7 @@ export function HomeSquads({
                 disabled={selected >= rooms.length}
                 style={[styles.arrowBtn, selected >= rooms.length && styles.arrowDisabled]}
                 accessibilityRole="button"
-                accessibilityLabel={t('avatar.nextSquad')}
+                accessibilityLabel="Next squad"
                 testID="home-squad-next"
               >
                 <Ionicons

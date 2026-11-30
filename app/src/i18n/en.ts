@@ -22,20 +22,6 @@ import { repairMessages } from './repairs';
 import { feed } from './feed';
 export const en = {
   feed,
-  avatarAi: {
-    create: 'Bring your photo (Pro · Coming soon)',
-    title: 'AI Avatar (Coming Soon)',
-    instructions:
-      'Turn your full-body photo into a personalized 2D avatar. This feature is in active development and coming soon for CaliPartner Pro members.',
-    privacy: 'CaliPartner stores your avatar securely in your private account.',
-    choose: 'Choose a full-body photo',
-    fullBody: 'Choose another photo with your whole body visible from head to feet.',
-    error: 'Your avatar could not be created. Try again.',
-    generating: 'Creating your avatar',
-    retry: 'Retry avatar generation',
-    comingSoonBadge: 'PRO • COMING SOON',
-    gotIt: 'Got it',
-  },
   discountOffer: {
     badge: 'SPECIAL OFFER',
     title: 'Wait! Special 3-Month Offer',
@@ -67,7 +53,6 @@ export const en = {
     scans: 'Instant meal scanning and nutrition detection',
     voiceLogging: 'Voice-based logging',
     finder: 'Partner Finder and friend connections',
-    avatar: 'Create your own AI avatar from a full-body photo',
     photos: 'Weekly and monthly progress photo journey',
     trackers: 'Custom trackers',
     logs: 'Track workouts and meals',

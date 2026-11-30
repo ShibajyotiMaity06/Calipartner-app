@@ -80,8 +80,9 @@ export function TermsOfServiceModal({
             style={styles.scrollView}
             testID="terms-scroll-view"
           >
-            <Text variant="body">{t('avatar.terms')}</Text>
-            <Text variant="body">{t('avatar.deletionTerms')}</Text>
+            <Text variant="body">
+              Deleting your account permanently removes your profile, logs, and personal records.
+            </Text>
             <View style={styles.textSection}>
               <Text variant="micro" color={dark.textMid}>
                 {t('publicSite.updated')}

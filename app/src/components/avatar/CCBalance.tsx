@@ -3,12 +3,12 @@ import React from 'react';
 import { Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { avatarLayout } from '@calipartner/ui';
-import { useAvatar } from '@/hooks/useAvatar';
+import { useCaliCash } from '@/hooks/useCaliCash';
 import { t } from '@/i18n';
 export function CCBalance() {
-  const { state } = useAvatar();
+  const { totalBalance } = useCaliCash();
   const router = useRouter();
-  if (!state?.enabled) return null;
+  if (totalBalance == null) return null;
   return (
     <Pressable
       onPress={() => router.push('/wallet')}
@@ -21,7 +21,7 @@ export function CCBalance() {
         justifyContent: 'center',
       }}
     >
-      <CoinAmount amount={state.balances.earned + state.balances.purchased} />
+      <CoinAmount amount={totalBalance} />
     </Pressable>
   );
 }
