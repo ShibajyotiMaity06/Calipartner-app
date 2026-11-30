@@ -20,6 +20,8 @@ const isUuid = (s?: string | null): boolean =>
   typeof s === 'string' &&
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 
+type GenerateMode = 'initial' | 'retry' | 'credit_rebuild' | 'cooldown_rebuild';
+
 export async function handleGenerate(req: Request, dependencies: { admin?: SupabaseClient } = {}) {
   if (req.method === 'OPTIONS') return new Response('ok', { headers });
   if (req.method !== 'POST') return reply(405, { error: 'METHOD_NOT_ALLOWED' });
@@ -42,6 +44,15 @@ export async function handleGenerate(req: Request, dependencies: { admin?: Supab
     const raw = await req.json();
     const ai_inputs: AiWorkoutInputs = raw?.ai_inputs ?? raw;
     const final_confirmed: boolean = Boolean(raw?.final_confirmed);
+    const direct_confirm: boolean = Boolean(raw?.direct_confirm);
+    const requestedMode: GenerateMode | undefined = [
+      'initial',
+      'retry',
+      'credit_rebuild',
+      'cooldown_rebuild',
+    ].includes(raw?.mode)
+      ? raw.mode
+      : undefined;
 
     // Validate inputs shape
     if (
@@ -75,12 +86,16 @@ export async function handleGenerate(req: Request, dependencies: { admin?: Supab
     const entitlement = entitlementRes.data;
     const isPro =
       isOwnerTestBypass ||
-      (entitlement &&
+      Boolean(
+        entitlement &&
         entitlement.tier === 'pro' &&
-        (entitlement.status === 'active' ||
+        (['active', 'paid', 'grace'].includes(entitlement.status) ||
           (entitlement.status === 'trial' &&
             (!entitlement.period_end || new Date(entitlement.period_end).getTime() > Date.now())) ||
-          (entitlement.period_end && new Date(entitlement.period_end).getTime() > Date.now())));
+          (entitlement.period_end &&
+            new Date(entitlement.period_end).getTime() > Date.now() &&
+            !['expired', 'revoked', 'refunded'].includes(entitlement.status))),
+      );
 
     if (!isPro) {
       return reply(403, { error: 'not_eligible', reason: 'pro_required' });
@@ -107,10 +122,24 @@ export async function handleGenerate(req: Request, dependencies: { admin?: Supab
     }
 
     const aiState = aiStateRes.data;
-    if (!isOwnerTestBypass && aiState?.next_available_at) {
-      if (new Date(aiState.next_available_at).getTime() > Date.now()) {
-        return reply(403, { error: 'not_eligible', reason: 'cooldown' });
+    const retriesRemaining = aiState?.retries_remaining ?? 1;
+    const rebuildCredits = aiState?.rebuild_credits ?? 0;
+    const cooldownActive = Boolean(
+      !isOwnerTestBypass &&
+      aiState?.next_available_at &&
+      new Date(aiState.next_available_at).getTime() > Date.now(),
+    );
+
+    if (requestedMode === 'retry') {
+      if (!isOwnerTestBypass && retriesRemaining <= 0) {
+        return reply(403, { error: 'not_eligible', reason: 'retry_exhausted' });
       }
+    } else if (requestedMode === 'credit_rebuild') {
+      if (!isOwnerTestBypass && rebuildCredits <= 0) {
+        return reply(403, { error: 'not_eligible', reason: 'no_rebuild_credits' });
+      }
+    } else if (cooldownActive) {
+      return reply(403, { error: 'not_eligible', reason: 'cooldown' });
     }
 
     // Generate Plan
@@ -122,26 +151,37 @@ export async function handleGenerate(req: Request, dependencies: { admin?: Supab
 
     const previews_used = aiState?.previews_used ?? 0;
 
-    // Check if 3rd generation
-    if (previews_used === 2) {
-      if (!final_confirmed) {
+    // Persist directly when direct_confirm is requested OR on 3rd legacy preview
+    if (direct_confirm || previews_used === 2) {
+      if (!direct_confirm && !final_confirmed) {
         return reply(400, { error: 'final_confirmation_required' });
       }
 
-      // Final generation: Automatically apply and confirm
+      const defaultNextAvailable = addCooldownMonths(new Date()).toISOString();
+      const preservedNextAvailable = aiState?.next_available_at ?? defaultNextAvailable;
       const next_available_at = isOwnerTestBypass
         ? null
-        : addCooldownMonths(new Date()).toISOString();
+        : requestedMode === 'retry' || requestedMode === 'credit_rebuild'
+          ? preservedNextAvailable
+          : defaultNextAvailable;
+
+      const nextRetries =
+        requestedMode === 'retry'
+          ? Math.max(0, retriesRemaining - 1)
+          : requestedMode === 'credit_rebuild'
+            ? 1
+            : 1;
+      const nextCredits =
+        requestedMode === 'credit_rebuild' ? Math.max(0, rebuildCredits - 1) : rebuildCredits;
+
       const planId = crypto.randomUUID();
 
-      // Archive any active plans
       await admin
         .from('user_workout_plans')
         .update({ status: 'archived', updated_at: new Date().toISOString() })
         .eq('user_id', userId)
         .eq('status', 'active');
 
-      // Insert new active plan
       await admin.from('user_workout_plans').insert({
         id: planId,
         user_id: userId,
@@ -151,7 +191,6 @@ export async function handleGenerate(req: Request, dependencies: { admin?: Supab
         ai_inputs,
       });
 
-      // Insert days & exercises
       for (const d of plan.days) {
         const dayId = crypto.randomUUID();
         await admin.from('plan_days').insert({
@@ -179,9 +218,8 @@ export async function handleGenerate(req: Request, dependencies: { admin?: Supab
         }
       }
 
-      // Sync to legacy workout_plans for backwards compatibility
       const legacyDays = plan.days.map((d) => ({
-        day: d.weekday - 1, // 0..6
+        day: d.weekday - 1,
         title: d.name,
         minutes: d.about_minutes,
         exercises: d.exercises.map((e) => ({
@@ -202,13 +240,16 @@ export async function handleGenerate(req: Request, dependencies: { admin?: Supab
         updated_at: new Date().toISOString(),
       });
 
-      // Update ai_plan_state
       await admin.from('ai_plan_state').upsert({
         user_id: userId,
         last_generated_at: new Date().toISOString(),
         next_available_at,
         generation_count: (aiState?.generation_count ?? 0) + 1,
         previews_used: 0,
+        retries_remaining: nextRetries,
+        rebuild_credits: nextCredits,
+        total_weeks: 12,
+        current_week: 1,
         current_draft_id: null,
         current_draft: null,
         draft_expires_at: null,
@@ -219,10 +260,14 @@ export async function handleGenerate(req: Request, dependencies: { admin?: Supab
         final: true,
         plan,
         next_available_at,
+        retries_remaining: nextRetries,
+        rebuild_credits: nextCredits,
+        total_weeks: 12,
+        current_week: 1,
       });
     }
 
-    // Normal preview generation (preview 1 or 2)
+    // Legacy preview generation (preview 1 or 2)
     const draft_id = crypto.randomUUID();
     const draft_expires_at = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
 

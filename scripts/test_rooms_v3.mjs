@@ -1,4 +1,4 @@
-﻿import { PGlite } from '@electric-sql/pglite';
+import { PGlite } from '@electric-sql/pglite';
 import { citext } from '@electric-sql/pglite/contrib/citext';
 import { readFile, readdir } from 'node:fs/promises';
 import { runPairInvitePreviewTests } from './pair_invite_preview_cases.mjs';
@@ -120,6 +120,8 @@ try {
   await runSnapshotRepairTests(db);
   const { runChallengeTests } = await import('./challenges_cases.mjs');
   await runChallengeTests(db);
+  const { runWorkoutProgramsTests } = await import('./workout_programs_cases.mjs');
+  await runWorkoutProgramsTests(db);
 } finally {
   await db.close();
 }

@@ -164,6 +164,12 @@ vi.mock('@/services/workoutRoutineService', () => ({
   getWorkoutPlan: vi.fn().mockResolvedValue(null),
 }));
 
+vi.mock('@/services/workoutRedesignService', () => ({
+  workoutRedesignService: {
+    fetchActivePlan: vi.fn().mockResolvedValue(null),
+  },
+}));
+
 vi.mock('@/hooks/useCurrentLocalDate', () => ({
   useCurrentLocalDate: () => ({ localDate: '2026-11-23' }),
 }));

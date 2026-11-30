@@ -42,6 +42,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useFasting } from '@/hooks/useFasting';
 import { useSquadMentions, useSquadToday } from '@/hooks/useSquad';
 import { getLocale, t } from '@/i18n';
+import { workoutEvents } from '@/services/workoutEvents';
 import { getWorkoutPlan } from '@/services/workoutRoutineService';
 import type { RoomSummary } from '@/types/rooms';
 
@@ -991,7 +992,36 @@ export function TodayWorkoutCardV1({
     setLoading(true);
     setError(false);
     try {
-      const next = await getWorkoutPlan(uid);
+      let next = await getWorkoutPlan(uid);
+      if (!next || (!next.id && next.days.length === 0)) {
+        try {
+          const { workoutRedesignService } = await import('@/services/workoutRedesignService');
+          const activeRedesign = await workoutRedesignService.fetchActivePlan();
+          if (activeRedesign && activeRedesign.days.length > 0) {
+            next = {
+              id: 'ai-plan',
+              user_id: uid,
+              name: activeRedesign.name,
+              full_access: true,
+              needs_initial: false,
+              days: activeRedesign.days.map((d) => ({
+                day: Math.max(0, d.weekday - 1),
+                is_rest: d.is_rest,
+                title: d.name,
+                minutes: d.about_minutes || 45,
+                exercises: d.exercises.map((ex) => ({
+                  id: ex.id,
+                  name: ex.name,
+                  sets: ex.target_sets,
+                  reps: ex.target_reps,
+                })),
+              })),
+            } as unknown as WorkoutPlanView;
+          }
+        } catch {
+          // Non-fatal in lightweight test environments without Supabase/NativeModules
+        }
+      }
       if (signal.active) setPlan(next);
     } catch {
       if (signal.active) setError(true);
@@ -1008,8 +1038,12 @@ export function TodayWorkoutCardV1({
       }
       const signal = { active: true };
       void loadPlan(userId, signal);
+      const unsubscribe = workoutEvents.subscribe(() => {
+        if (signal.active) void loadPlan(userId, signal);
+      });
       return () => {
         signal.active = false;
+        unsubscribe();
       };
     }, [userId, loadPlan]),
   );

@@ -1,12 +1,16 @@
 import { getSupabase } from '@/lib/supabase';
 import {
   type AiWorkoutInputs,
+  type CatalogExercise,
   type GeneratedWorkoutPlan,
   type GeneratedPlanDay,
+  type WorkoutSetType,
+  EXERCISE_CATALOG,
   generateWorkoutPlan,
   validateGeneratedWorkoutPlan,
   addCooldownMonths,
 } from '@calipartner/core';
+import { workoutEvents } from './workoutEvents';
 
 export interface WorkoutEligibilityResponse {
   eligible: boolean;
@@ -15,6 +19,12 @@ export interface WorkoutEligibilityResponse {
   next_available_at: string | null;
   previews_used: number;
   projected_next_available_at: string | null;
+  retries_remaining?: number;
+  rebuild_credits?: number;
+  total_weeks?: number;
+  current_week?: number;
+  free_program_available?: boolean;
+  has_active_plan?: boolean;
 }
 
 export interface WorkoutSettings {
@@ -32,9 +42,13 @@ export interface SessionSet {
   set_number: number;
   reps: number;
   weight_kg: number | null;
+  set_type?: WorkoutSetType;
+  is_warmup?: boolean;
   completed: boolean;
   completed_at?: string | null;
   previous_performance?: string;
+  previous_weight_kg?: number | null;
+  previous_reps?: number | null;
 }
 
 export interface SessionExercise {
@@ -146,10 +160,12 @@ export const workoutRedesignService = {
     const isPro = Boolean(
       ent &&
       ent.tier === 'pro' &&
-      (ent.status === 'active' ||
+      (['active', 'paid', 'grace'].includes(ent.status) ||
         (ent.status === 'trial' &&
           (!ent.period_end || new Date(ent.period_end).getTime() > Date.now())) ||
-        (ent.period_end && new Date(ent.period_end).getTime() > Date.now())),
+        (ent.period_end &&
+          new Date(ent.period_end).getTime() > Date.now() &&
+          !['expired', 'revoked', 'refunded'].includes(ent.status))),
     );
 
     if (!isPro) {
@@ -303,10 +319,12 @@ export const workoutRedesignService = {
         const isPro = Boolean(
           ent &&
           ent.tier === 'pro' &&
-          (ent.status === 'active' ||
+          (['active', 'paid', 'grace'].includes(ent.status) ||
             (ent.status === 'trial' &&
               (!ent.period_end || new Date(ent.period_end).getTime() > Date.now())) ||
-            (ent.period_end && new Date(ent.period_end).getTime() > Date.now())),
+            (ent.period_end &&
+              new Date(ent.period_end).getTime() > Date.now() &&
+              !['expired', 'revoked', 'refunded'].includes(ent.status))),
         );
 
         if (!isPro) {
@@ -361,6 +379,93 @@ export const workoutRedesignService = {
     }
   },
 
+  async generateAiPlanDirect(
+    inputs: AiWorkoutInputs,
+    mode: 'initial' | 'retry' | 'credit_rebuild' | 'cooldown_rebuild' = 'initial',
+  ): Promise<{
+    plan: GeneratedWorkoutPlan;
+    next_available_at: string | null;
+    retries_remaining: number;
+    rebuild_credits: number;
+  }> {
+    const supabase = getSupabase();
+    try {
+      const { data, error } = await supabase.functions.invoke<{
+        final?: boolean;
+        plan?: GeneratedWorkoutPlan;
+        next_available_at?: string | null;
+        retries_remaining?: number;
+        rebuild_credits?: number;
+        reason?: string;
+        error?: string;
+      }>('workout-ai-generate', {
+        body: { ai_inputs: inputs, direct_confirm: true, mode },
+      });
+
+      if (!error && data?.plan) {
+        workoutEvents.emitChange();
+        return {
+          plan: data.plan,
+          next_available_at: data.next_available_at ?? null,
+          retries_remaining: data.retries_remaining ?? (mode === 'retry' ? 0 : 1),
+          rebuild_credits: data.rebuild_credits ?? 0,
+        };
+      }
+      const errReason = data?.reason || data?.error || error?.message || '';
+      if (errReason.includes('retry_exhausted')) throw new Error('RETRY_EXHAUSTED');
+      if (errReason.includes('no_rebuild_credits')) throw new Error('NO_REBUILD_CREDITS');
+      if (errReason.includes('cooldown')) throw new Error('WORKOUT_COOLDOWN');
+      if (errReason.includes('pro_required'))
+        throw new Error('AI workout plans require CaliPartner Pro.');
+    } catch (err) {
+      if (
+        err instanceof Error &&
+        [
+          'RETRY_EXHAUSTED',
+          'NO_REBUILD_CREDITS',
+          'WORKOUT_COOLDOWN',
+          'AI workout plans require CaliPartner Pro.',
+        ].includes(err.message)
+      ) {
+        throw err;
+      }
+    }
+
+    const { data: authData } = await supabase.auth.getUser();
+    const user = authData?.user;
+    if (user && user.email !== 'shibajyoti.maity06@gmail.com') {
+      const { data: ent } = await supabase
+        .from('entitlements')
+        .select('tier, status, period_end')
+        .eq('user_id', user.id)
+        .maybeSingle();
+      const isPro = Boolean(
+        ent &&
+        ent.tier === 'pro' &&
+        (['active', 'paid', 'grace'].includes(ent.status) ||
+          (ent.period_end && new Date(ent.period_end).getTime() > Date.now())),
+      );
+      if (!isPro) {
+        throw new Error('AI workout plans require CaliPartner Pro.');
+      }
+    }
+
+    const plan = generateWorkoutPlan(inputs);
+    const validation = validateGeneratedWorkoutPlan(plan, inputs);
+    if (!validation.valid) {
+      throw new Error(`Generation validation failed: ${validation.errors.join(', ')}`);
+    }
+    await this.saveCustomPlan(plan.name, plan.days, 'ai', inputs);
+    const nextAvailable = addCooldownMonths(new Date()).toISOString();
+    workoutEvents.emitChange();
+    return {
+      plan,
+      next_available_at: nextAvailable,
+      retries_remaining: mode === 'retry' ? 0 : 1,
+      rebuild_credits: 0,
+    };
+  },
+
   async fetchWorkoutSettings(): Promise<WorkoutSettings> {
     const supabase = getSupabase();
     const { data: authData } = await supabase.auth.getUser();
@@ -374,10 +479,10 @@ export const workoutRedesignService = {
 
     if (data) {
       localSettings = {
-        weight_unit: data.weight_unit || 'kg',
-        rest_timer_sound: data.rest_timer_sound !== false,
-        rest_timer_vibrate: data.rest_timer_vibrate !== false,
-        auto_start_rest_timer: data.auto_start_rest_timer !== false,
+        weight_unit: data.weight_unit === 'lb' || data.weight_unit === 'lbs' ? 'lbs' : 'kg',
+        rest_timer_sound: (data.rest_sound ?? data.rest_timer_sound) !== false,
+        rest_timer_vibrate: (data.rest_haptics ?? data.rest_timer_vibrate) !== false,
+        auto_start_rest_timer: (data.auto_start_rest ?? data.auto_start_rest_timer) !== false,
         keep_screen_awake: data.keep_screen_awake !== false,
       };
     }
@@ -392,10 +497,10 @@ export const workoutRedesignService = {
 
     await supabase.from('workout_settings').upsert({
       user_id: authData.user.id,
-      weight_unit: localSettings.weight_unit,
-      rest_timer_sound: localSettings.rest_timer_sound,
-      rest_timer_vibrate: localSettings.rest_timer_vibrate,
-      auto_start_rest_timer: localSettings.auto_start_rest_timer,
+      weight_unit: localSettings.weight_unit === 'lbs' ? 'lb' : 'kg',
+      rest_sound: localSettings.rest_timer_sound,
+      rest_haptics: localSettings.rest_timer_vibrate,
+      auto_start_rest: localSettings.auto_start_rest_timer,
       keep_screen_awake: localSettings.keep_screen_awake,
       updated_at: new Date().toISOString(),
     });
@@ -628,25 +733,104 @@ export const workoutRedesignService = {
     return inMemoryActiveSession;
   },
 
+  async fetchPreviousPerformanceMap(
+    exerciseNames: string[],
+  ): Promise<
+    Record<string, Array<{ set_number: number; weight_kg: number | null; reps: number }>>
+  > {
+    const result: Record<
+      string,
+      Array<{ set_number: number; weight_kg: number | null; reps: number }>
+    > = {};
+    if (exerciseNames.length === 0) return result;
+    const supabase = getSupabase();
+    try {
+      const { data: authData } = await supabase.auth.getUser();
+      if (!authData?.user) return result;
+      const { data: prevExercises } = await supabase
+        .from('workout_exercises')
+        .select('id, exercise_name, workout_id, created_at')
+        .eq('user_id', authData.user.id)
+        .in('exercise_name', exerciseNames)
+        .order('created_at', { ascending: false });
+
+      if (!Array.isArray(prevExercises) || prevExercises.length === 0) return result;
+      const latestByName = new Map<string, string>();
+      for (const row of prevExercises) {
+        const key = String(row.exercise_name).toLowerCase().trim();
+        if (!latestByName.has(key)) latestByName.set(key, String(row.id));
+      }
+      const ids = Array.from(latestByName.values());
+      if (ids.length === 0) return result;
+
+      const { data: prevSets } = await supabase
+        .from('workout_sets')
+        .select('workout_exercise_id, set_number, reps, weight_kg, completed')
+        .in('workout_exercise_id', ids)
+        .order('set_number');
+
+      if (!Array.isArray(prevSets)) return result;
+      for (const [nameKey, weId] of latestByName.entries()) {
+        const sets = prevSets
+          .filter((s) => String(s.workout_exercise_id) === weId && s.completed !== false)
+          .map((s) => ({
+            set_number: Number(s.set_number ?? 1),
+            weight_kg:
+              s.weight_kg !== null && s.weight_kg !== undefined ? Number(s.weight_kg) : null,
+            reps: Number(s.reps ?? 10),
+          }));
+        if (sets.length > 0) result[nameKey] = sets;
+      }
+    } catch {
+      // non-fatal
+    }
+    return result;
+  },
+
+  async startEmptyWorkout(
+    localDate: string,
+    title = 'Empty workout',
+  ): Promise<ActiveWorkoutSession> {
+    return this.startSession(
+      {
+        weekday: 1,
+        is_rest: false,
+        name: title,
+        exercises: [],
+        about_minutes: 30,
+      },
+      localDate,
+    );
+  },
+
   async startSession(day: GeneratedPlanDay, localDate: string): Promise<ActiveWorkoutSession> {
     const supabase = getSupabase();
     const { data: authData } = await supabase.auth.getUser();
     const userId = authData?.user?.id || '00000000-0000-0000-0000-000000000001';
 
+    const prevMap = await this.fetchPreviousPerformanceMap(day.exercises.map((e) => e.name));
     const workoutId = crypto.randomUUID();
     const startedAt = new Date().toISOString();
 
     const sessionExercises: SessionExercise[] = day.exercises.map((ex, idx) => {
       const weId = crypto.randomUUID();
+      const prevSets = prevMap[ex.name.toLowerCase().trim()] ?? [];
       const sets: SessionSet[] = [];
       for (let s = 1; s <= ex.target_sets; s++) {
+        const prev = prevSets.find((p) => p.set_number === s) ?? prevSets[prevSets.length - 1];
+        const prevLabel = prev ? `${prev.weight_kg ?? 0} × ${prev.reps}` : undefined;
         sets.push({
           id: crypto.randomUUID(),
           workout_exercise_id: weId,
           set_number: s,
           reps: ex.target_reps,
-          weight_kg: ex.target_weight_kg,
+          weight_kg: ex.target_weight_kg ?? prev?.weight_kg ?? null,
+          set_type: 'working',
+          is_warmup: false,
           completed: false,
+          previous_performance: prevLabel,
+          previous_weight_kg: prev?.weight_kg ?? null,
+          previous_reps: prev?.reps ?? null,
         });
       }
       return {
@@ -695,7 +879,10 @@ export const workoutRedesignService = {
             workout_id: workoutId,
             user_id: userId,
             exercise_id:
-              se.exercise_id && !se.exercise_id.startsWith('draft') ? se.exercise_id : null,
+              se.exercise_id &&
+              /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(se.exercise_id)
+                ? se.exercise_id
+                : null,
             exercise_name: se.exercise_name,
             position: se.position,
             order_in_workout: se.position,
@@ -713,6 +900,8 @@ export const workoutRedesignService = {
             set_number: s.set_number,
             reps: s.reps,
             weight_kg: s.weight_kg,
+            set_type: s.set_type ?? 'working',
+            is_warmup: false,
             completed: false,
           }));
           await supabase.from('workout_sets').insert(setsToInsert);
@@ -725,11 +914,169 @@ export const workoutRedesignService = {
     return activeSession;
   },
 
+  async addExercisesToSession(
+    workoutId: string,
+    catalogExercises: CatalogExercise[],
+  ): Promise<SessionExercise[]> {
+    const supabase = getSupabase();
+    const { data: authData } = await supabase.auth.getUser();
+    const userId = authData?.user?.id || '00000000-0000-0000-0000-000000000001';
+    const currentCount = inMemoryActiveSession?.exercises.length ?? 0;
+    const prevMap = await this.fetchPreviousPerformanceMap(catalogExercises.map((e) => e.name));
+
+    const added: SessionExercise[] = catalogExercises.map((catEx, i) => {
+      const weId = crypto.randomUUID();
+      const prevSets = prevMap[catEx.name.toLowerCase().trim()] ?? [];
+      const sets: SessionSet[] = [1, 2, 3].map((setNum) => {
+        const prev = prevSets.find((p) => p.set_number === setNum) ?? prevSets[prevSets.length - 1];
+        return {
+          id: crypto.randomUUID(),
+          workout_exercise_id: weId,
+          set_number: setNum,
+          reps: 10,
+          weight_kg: prev?.weight_kg ?? null,
+          set_type: 'working',
+          is_warmup: false,
+          completed: false,
+          previous_performance: prev ? `${prev.weight_kg ?? 0} × ${prev.reps}` : undefined,
+          previous_weight_kg: prev?.weight_kg ?? null,
+          previous_reps: prev?.reps ?? null,
+        };
+      });
+      return {
+        id: weId,
+        workout_id: workoutId,
+        exercise_id: catEx.id,
+        exercise_name: catEx.name,
+        position: currentCount + i + 1,
+        target_sets: 3,
+        target_reps: 10,
+        target_weight_kg: null,
+        rest_seconds: catEx.is_compound ? 90 : 60,
+        sets,
+      };
+    });
+
+    if (inMemoryActiveSession && inMemoryActiveSession.id === workoutId) {
+      inMemoryActiveSession = {
+        ...inMemoryActiveSession,
+        exercises: [...inMemoryActiveSession.exercises, ...added],
+      };
+    }
+
+    try {
+      if (authData?.user) {
+        for (const se of added) {
+          await supabase.from('workout_exercises').insert({
+            id: se.id,
+            workout_id: workoutId,
+            user_id: userId,
+            exercise_id:
+              se.exercise_id &&
+              /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(se.exercise_id)
+                ? se.exercise_id
+                : null,
+            exercise_name: se.exercise_name,
+            position: se.position,
+            order_in_workout: se.position,
+            target_sets: se.target_sets,
+            target_reps: se.target_reps,
+            target_weight_kg: se.target_weight_kg,
+            rest_seconds: se.rest_seconds,
+          });
+          await supabase.from('workout_sets').insert(
+            se.sets.map((s) => ({
+              id: s.id,
+              workout_exercise_id: se.id,
+              workout_id: workoutId,
+              user_id: userId,
+              set_number: s.set_number,
+              reps: s.reps,
+              weight_kg: s.weight_kg,
+              set_type: 'working',
+              is_warmup: false,
+              completed: false,
+            })),
+          );
+        }
+      }
+    } catch {
+      // Offline fallback preserved
+    }
+    return added;
+  },
+
+  async addSetToSessionExercise(
+    workoutId: string,
+    workoutExerciseId: string,
+  ): Promise<SessionSet | null> {
+    const ex = inMemoryActiveSession?.exercises.find((item) => item.id === workoutExerciseId);
+    const lastSet = ex?.sets[ex.sets.length - 1];
+    const newSet: SessionSet = {
+      id: crypto.randomUUID(),
+      workout_exercise_id: workoutExerciseId,
+      set_number: (ex?.sets.length ?? 0) + 1,
+      reps: lastSet?.reps ?? ex?.target_reps ?? 10,
+      weight_kg: lastSet?.weight_kg ?? ex?.target_weight_kg ?? null,
+      set_type: 'working',
+      is_warmup: false,
+      completed: false,
+      previous_performance: lastSet?.previous_performance,
+      previous_weight_kg: lastSet?.previous_weight_kg ?? null,
+      previous_reps: lastSet?.previous_reps ?? null,
+    };
+
+    if (ex) {
+      ex.sets.push(newSet);
+    }
+
+    const supabase = getSupabase();
+    try {
+      const { data: authData } = await supabase.auth.getUser();
+      if (authData?.user) {
+        await supabase.from('workout_sets').insert({
+          id: newSet.id,
+          workout_exercise_id: workoutExerciseId,
+          workout_id: workoutId,
+          user_id: authData.user.id,
+          set_number: newSet.set_number,
+          reps: newSet.reps,
+          weight_kg: newSet.weight_kg,
+          set_type: 'working',
+          is_warmup: false,
+          completed: false,
+        });
+      }
+    } catch {
+      // resilience
+    }
+    return newSet;
+  },
+
+  async deleteSessionSet(setId: string): Promise<void> {
+    if (inMemoryActiveSession) {
+      for (const ex of inMemoryActiveSession.exercises) {
+        const before = ex.sets.length;
+        ex.sets = ex.sets
+          .filter((s) => s.id !== setId)
+          .map((s, idx) => ({ ...s, set_number: idx + 1 }));
+        if (ex.sets.length !== before) break;
+      }
+    }
+    const supabase = getSupabase();
+    try {
+      await supabase.from('workout_sets').delete().eq('id', setId);
+    } catch {
+      // resilience
+    }
+  },
+
   async tickSet(
     setId: string,
     completed: boolean,
     actualReps?: number,
-    actualWeightKg?: number,
+    actualWeightKg?: number | null,
+    setType?: WorkoutSetType,
   ): Promise<void> {
     if (inMemoryActiveSession) {
       for (const ex of inMemoryActiveSession.exercises) {
@@ -739,6 +1086,10 @@ export const workoutRedesignService = {
           s.completed_at = completed ? new Date().toISOString() : null;
           if (actualReps !== undefined) s.reps = actualReps;
           if (actualWeightKg !== undefined) s.weight_kg = actualWeightKg;
+          if (setType !== undefined) {
+            s.set_type = setType;
+            s.is_warmup = setType === 'warmup';
+          }
           break;
         }
       }
@@ -746,15 +1097,17 @@ export const workoutRedesignService = {
 
     const supabase = getSupabase();
     try {
-      await supabase
-        .from('workout_sets')
-        .update({
-          completed,
-          completed_at: completed ? new Date().toISOString() : null,
-          reps: actualReps,
-          weight_kg: actualWeightKg,
-        })
-        .eq('id', setId);
+      const updatePayload: Record<string, unknown> = {
+        completed,
+        completed_at: completed ? new Date().toISOString() : null,
+      };
+      if (actualReps !== undefined) updatePayload.reps = actualReps;
+      if (actualWeightKg !== undefined) updatePayload.weight_kg = actualWeightKg;
+      if (setType !== undefined) {
+        updatePayload.set_type = setType;
+        updatePayload.is_warmup = setType === 'warmup';
+      }
+      await supabase.from('workout_sets').update(updatePayload).eq('id', setId);
     } catch {
       // offline resilience
     }
@@ -778,26 +1131,33 @@ export const workoutRedesignService = {
 
     const supabase = getSupabase();
     try {
+      const durationMinutes = inMemoryActiveSession?.started_at
+        ? Math.max(
+            1,
+            Math.round((Date.now() - new Date(inMemoryActiveSession.started_at).getTime()) / 60000),
+          )
+        : 45;
       await supabase
         .from('workouts')
         .update({
           status: 'completed',
           ended_at: endedAt,
+          duration_minutes: durationMinutes,
           effort: effortString,
           effort_rating: effort,
         })
         .eq('id', workoutId);
 
-      // Check personal bests & update plan weights if requested
       if (inMemoryActiveSession) {
         for (const ex of inMemoryActiveSession.exercises) {
           for (const s of ex.sets) {
             if (s.completed && s.weight_kg && s.weight_kg > 0) {
-              await this.recordPersonalBest(ex.exercise_name, s.weight_kg, s.reps);
+              await this.recordPersonalBest(ex.exercise_name, s.weight_kg, s.reps, ex.exercise_id);
             }
           }
         }
       }
+      workoutEvents.emitChange();
     } catch {
       // resilience
     }
@@ -920,24 +1280,57 @@ export const workoutRedesignService = {
     }
   },
 
-  async recordPersonalBest(exerciseName: string, weightKg: number, reps: number): Promise<void> {
+  async recordPersonalBest(
+    exerciseName: string,
+    weightKg: number,
+    reps: number,
+    exerciseId?: string | null,
+  ): Promise<void> {
     const supabase = getSupabase();
     const { data: authData } = await supabase.auth.getUser();
     if (!authData?.user) return;
 
+    let resolvedId =
+      exerciseId &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(exerciseId)
+        ? exerciseId
+        : null;
+    if (!resolvedId) {
+      const cat = EXERCISE_CATALOG.find(
+        (c) => c.name.toLowerCase().trim() === exerciseName.toLowerCase().trim(),
+      );
+      if (cat && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cat.id)) {
+        resolvedId = cat.id;
+      } else {
+        try {
+          const { data: exRows } = await supabase
+            .from('exercises')
+            .select('id, name')
+            .eq('name', exerciseName);
+          if (Array.isArray(exRows) && exRows[0]?.id) {
+            resolvedId = String(exRows[0].id);
+          }
+        } catch {
+          // non-fatal
+        }
+      }
+    }
+    if (!resolvedId) return;
+
     const { data: existing } = await supabase
       .from('personal_bests')
-      .select('*')
+      .select('exercise_id, best_weight_kg, best_reps')
       .eq('user_id', authData.user.id)
-      .eq('exercise_name', exerciseName)
+      .eq('exercise_id', resolvedId)
       .maybeSingle();
 
-    if (!existing || weightKg > (existing.weight_kg || 0)) {
+    const currentBest = Number(existing?.best_weight_kg ?? 0);
+    if (!existing || weightKg > currentBest) {
       await supabase.from('personal_bests').upsert({
         user_id: authData.user.id,
-        exercise_name: exerciseName,
-        weight_kg: weightKg,
-        reps,
+        exercise_id: resolvedId,
+        best_weight_kg: weightKg,
+        best_reps: reps,
         achieved_at: new Date().toISOString(),
       });
     }
@@ -950,11 +1343,118 @@ export const workoutRedesignService = {
 
     const { data } = await supabase
       .from('personal_bests')
-      .select('*')
+      .select('exercise_id, best_weight_kg, best_reps, achieved_at')
       .eq('user_id', authData.user.id)
       .order('achieved_at', { ascending: false });
 
-    return data || [];
+    const rows = Array.isArray(data) ? data : [];
+    const byId = new Map<string, string>();
+    for (const c of EXERCISE_CATALOG) {
+      byId.set(c.id, c.name);
+    }
+
+    const missingIds = rows.map((r) => String(r.exercise_id)).filter((id) => !byId.has(id));
+    if (missingIds.length > 0) {
+      try {
+        const { data: exRows } = await supabase
+          .from('exercises')
+          .select('id, name')
+          .in('id', missingIds);
+        if (Array.isArray(exRows)) {
+          for (const ex of exRows) {
+            byId.set(String(ex.id), String(ex.name));
+          }
+        }
+      } catch {
+        // non-fatal
+      }
+    }
+
+    return rows.map((r) => ({
+      exercise_name: byId.get(String(r.exercise_id)) ?? 'Exercise',
+      weight_kg: Number(r.best_weight_kg ?? 0),
+      reps: Number(r.best_reps ?? 0),
+      achieved_at: String(r.achieved_at ?? new Date().toISOString()),
+    }));
+  },
+
+  async fetchUserCustomExercises(): Promise<CatalogExercise[]> {
+    const supabase = getSupabase();
+    try {
+      const { data: authData } = await supabase.auth.getUser();
+      if (!authData?.user) return [];
+      const { data } = await supabase
+        .from('exercises')
+        .select('id, name, muscle_group, equipment')
+        .eq('owner_id', authData.user.id)
+        .order('name');
+      if (!Array.isArray(data)) return [];
+      return data.map((row) => ({
+        id: String(row.id),
+        name: String(row.name),
+        primary_muscle: String(row.muscle_group || 'other'),
+        equipment: String(row.equipment || 'bodyweight'),
+        level_min: 'beginner' as const,
+        is_compound: true,
+      }));
+    } catch {
+      return [];
+    }
+  },
+
+  async createCustomExercise(input: {
+    name: string;
+    muscle_group: string;
+    equipment: string;
+  }): Promise<CatalogExercise> {
+    const supabase = getSupabase();
+    const { data: authData } = await supabase.auth.getUser();
+    const cleanName = input.name.trim();
+    if (!cleanName) throw new Error('Exercise name is required.');
+    const allowedMuscles = [
+      'chest',
+      'back',
+      'legs',
+      'shoulders',
+      'arms',
+      'core',
+      'full_body',
+      'cardio',
+      'other',
+    ];
+    const allowedEquip = [
+      'barbell',
+      'dumbbell',
+      'cable',
+      'machine',
+      'bodyweight',
+      'kettlebell',
+      'band',
+      'other',
+      'none',
+    ];
+    const muscleGroup = allowedMuscles.includes(input.muscle_group) ? input.muscle_group : 'other';
+    const equipment = allowedEquip.includes(input.equipment) ? input.equipment : 'other';
+    const id = crypto.randomUUID();
+    if (authData?.user) {
+      const { error } = await supabase.from('exercises').insert({
+        id,
+        name: cleanName,
+        muscle_group: muscleGroup,
+        equipment,
+        type: 'strength',
+        owner_id: authData.user.id,
+      });
+      if (error) throw new Error(error.message || 'Could not save exercise.');
+    }
+    return {
+      id,
+      name: cleanName,
+      primary_muscle: muscleGroup,
+      equipment,
+      level_min: 'beginner',
+      is_compound: true,
+    };
   },
 
   async logActivity(

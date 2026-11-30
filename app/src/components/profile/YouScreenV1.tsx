@@ -23,7 +23,6 @@ import {
   PrimaryButton,
   SecondaryButton,
   SettingsIcon,
-  SparkIcon,
   Text,
   TimerIcon,
   UsersIcon,
@@ -72,7 +71,9 @@ export function YouScreenV1(): React.JSX.Element {
   } = useIndividualProgress('all');
 
   const [billingOpen, setBillingOpen] = useState(false);
-  const [programsOpen, setProgramsOpen] = useState(false);
+  const [workoutModalScreen, setWorkoutModalScreen] = useState<'programs' | 'your_plan' | null>(
+    null,
+  );
   const [eligibility, setEligibility] = useState<WorkoutEligibilityResponse | null>(null);
   const [activeAiPlanName, setActiveAiPlanName] = useState<string | null>(null);
 
@@ -149,11 +150,19 @@ export function YouScreenV1(): React.JSX.Element {
 
   const renewalDate = formatRenewalDate(entitlement?.period_end);
 
-  const retriesLeft = Math.max(0, 2 - (eligibility?.previews_used ?? 0));
+  const retriesLeft =
+    eligibility?.retries_remaining ?? Math.max(0, 2 - (eligibility?.previews_used ?? 0));
+  const freeProgramAvailable = eligibility?.free_program_available !== false;
+  const totalWeeks = eligibility?.total_weeks ?? 12;
+  const currentWeek = eligibility?.current_week ?? 1;
   const aiPlanStatusLine = activeAiPlanName
     ? retriesLeft === 1
-      ? t('youV1.aiPlanStatus', { week: 1, total: 12, retries: retriesLeft })
-      : t('youV1.aiPlanStatusPlural', { week: 1, total: 12, retries: retriesLeft })
+      ? t('youV1.aiPlanStatus', { week: currentWeek, total: totalWeeks, retries: retriesLeft })
+      : t('youV1.aiPlanStatusPlural', {
+          week: currentWeek,
+          total: totalWeeks,
+          retries: retriesLeft,
+        })
     : t('youV1.aiPlanReady');
 
   const totalWorkouts = progressData?.workouts?.total_workouts ?? 0;
@@ -209,7 +218,7 @@ export function YouScreenV1(): React.JSX.Element {
       title: t('youV1.explorePrograms'),
       subtitle: t('youV1.exploreProgramsSub'),
       icon: <DumbbellIcon size={18} color={colors.textMid} />,
-      onPress: () => setProgramsOpen(true),
+      onPress: () => setWorkoutModalScreen('programs'),
       testID: 'you-explore-programs',
     },
     {
@@ -417,18 +426,27 @@ export function YouScreenV1(): React.JSX.Element {
 
                 {isPro ? (
                   <View style={styles.proMetaList}>
-                    <View style={styles.proMetaRow}>
-                      <DumbbellIcon size={15} color={colors.textMid} />
-                      <Text variant="meta" color="textHi">
-                        {t('youV1.freeProgramAvailable')}
-                      </Text>
-                    </View>
-                    <View style={styles.proMetaRow}>
-                      <SparkIcon size={15} color={colors.textMid} />
+                    {freeProgramAvailable ? (
+                      <View style={styles.proMetaRow}>
+                        <DumbbellIcon size={15} color={colors.textMid} />
+                        <Text variant="meta" color="textHi">
+                          {t('youV1.freeProgramAvailable')}
+                        </Text>
+                      </View>
+                    ) : null}
+                    <Pressable
+                      onPress={() => setWorkoutModalScreen('your_plan')}
+                      hitSlop={6}
+                      accessibilityRole="button"
+                      accessibilityLabel={aiPlanStatusLine}
+                      style={styles.proMetaRow}
+                      testID="you-ai-plan-status-btn"
+                    >
+                      <DumbbellIcon size={15} color={colors.apricot} />
                       <Text variant="meta" color="textHi">
                         {aiPlanStatusLine}
                       </Text>
-                    </View>
+                    </Pressable>
                   </View>
                 ) : null}
 
@@ -489,8 +507,15 @@ export function YouScreenV1(): React.JSX.Element {
         }}
       />
 
-      {programsOpen ? (
-        <WorkoutHubModal visible={programsOpen} onClose={() => setProgramsOpen(false)} />
+      {workoutModalScreen ? (
+        <WorkoutHubModal
+          visible
+          initialScreen={workoutModalScreen}
+          onClose={() => {
+            setWorkoutModalScreen(null);
+            void loadWorkoutPlanMeta();
+          }}
+        />
       ) : null}
     </View>
   );

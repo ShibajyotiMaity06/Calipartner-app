@@ -1632,3 +1632,45 @@ export function CompanionIcon({
     </Svg>
   );
 }
+
+export function TrophyIcon({
+  size = 20,
+  color = colors.apricot,
+  strokeWidth = DEFAULT_STROKE,
+}: DSIconProps): React.JSX.Element {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M8 4h8v5a4 4 0 0 1-8 0V4z"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Path
+        d="M8 6H5v2.5A2.5 2.5 0 0 0 7.5 11H8"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Path
+        d="M16 6h3v2.5a2.5 2.5 0 0 1-2.5 2.5H16"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Line
+        x1={12}
+        y1={13}
+        x2={12}
+        y2={19}
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+      />
+      <Path d="M8.5 19.5h7" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" />
+    </Svg>
+  );
+}

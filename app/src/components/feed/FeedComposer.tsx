@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
-import { useRouter, type Href } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { controls, radius, space, Text, useTheme } from '@calipartner/ui';
@@ -44,12 +44,15 @@ export function FeedComposer() {
 
 function Composer() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ prefill?: string }>();
   const { colors } = useTheme();
   const { data: preferences, loading, error, reload } = useFeedResource(feedApi.preferences);
   const [asset, setAsset] = useState<(ImagePicker.ImagePickerAsset & { mediaType: string }) | null>(
     null,
   );
-  const [caption, setCaption] = useState('');
+  const [caption, setCaption] = useState(() =>
+    typeof params.prefill === 'string' ? params.prefill : '',
+  );
   const [audience, setAudience] = useState<FeedAudience>('friends');
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [shareProgress, setShareProgress] = useState(false);

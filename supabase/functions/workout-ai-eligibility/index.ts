@@ -32,16 +32,34 @@ export async function handleEligibility(
     const userId = user.id;
     const isOwnerTestBypass = user.email?.toLowerCase() === 'shibajyoti.maity06@gmail.com';
 
-    const [profileRes, screeningRes, aiStateRes, entitlementRes] = await Promise.all([
-      admin.from('profiles').select('date_of_birth').eq('id', userId).maybeSingle(),
-      admin
-        .from('health_screening')
-        .select('pregnant_or_breastfeeding,has_diabetes_or_medication,has_eating_disorder_history')
-        .eq('user_id', userId)
-        .maybeSingle(),
-      admin.from('ai_plan_state').select('*').eq('user_id', userId).maybeSingle(),
-      admin.from('entitlements').select('*').eq('user_id', userId).maybeSingle(),
-    ]);
+    const [profileRes, screeningRes, aiStateRes, entitlementRes, activePlanRes, freeProgRes] =
+      await Promise.all([
+        admin.from('profiles').select('date_of_birth').eq('id', userId).maybeSingle(),
+        admin
+          .from('health_screening')
+          .select(
+            'pregnant_or_breastfeeding,has_diabetes_or_medication,has_eating_disorder_history',
+          )
+          .eq('user_id', userId)
+          .maybeSingle(),
+        admin.from('ai_plan_state').select('*').eq('user_id', userId).maybeSingle(),
+        admin.from('entitlements').select('*').eq('user_id', userId).maybeSingle(),
+        admin
+          .from('user_workout_plans')
+          .select('id, source')
+          .eq('user_id', userId)
+          .eq('status', 'active')
+          .limit(1)
+          .maybeSingle(),
+        admin
+          .from('user_program_unlocks')
+          .select('id')
+          .eq('user_id', userId)
+          .eq('source', 'pro_free')
+          .is('revoked_at', null)
+          .limit(1)
+          .maybeSingle(),
+      ]);
 
     const dob = profileRes.data?.date_of_birth;
     const screening = screeningRes.data;
@@ -52,16 +70,35 @@ export async function handleEligibility(
     const projected_next_available_at = addCooldownMonths(new Date()).toISOString();
     const previews_used = aiState?.previews_used ?? 0;
     const next_available_at = aiState?.next_available_at ?? null;
+    const retries_remaining = aiState?.retries_remaining ?? (activePlanRes.data ? 1 : 1);
+    const rebuild_credits = aiState?.rebuild_credits ?? 0;
+    const total_weeks = aiState?.total_weeks ?? 12;
+    const current_week = aiState?.current_week ?? 1;
+    const has_active_plan = Boolean(activePlanRes.data);
 
     // 0. Pro Subscription Check (AI Plan requires Pro, except owner test bypass)
     const isPro =
       isOwnerTestBypass ||
-      (entitlement &&
+      Boolean(
+        entitlement &&
         entitlement.tier === 'pro' &&
-        (entitlement.status === 'active' ||
+        (['active', 'paid', 'grace'].includes(entitlement.status) ||
           (entitlement.status === 'trial' &&
             (!entitlement.period_end || new Date(entitlement.period_end).getTime() > Date.now())) ||
-          (entitlement.period_end && new Date(entitlement.period_end).getTime() > Date.now())));
+          (entitlement.period_end &&
+            new Date(entitlement.period_end).getTime() > Date.now() &&
+            !['expired', 'revoked', 'refunded'].includes(entitlement.status))),
+      );
+
+    const free_program_available = isPro && !freeProgRes.data;
+    const baseMeta = {
+      retries_remaining,
+      rebuild_credits,
+      total_weeks,
+      current_week,
+      free_program_available,
+      has_active_plan,
+    };
 
     if (!isPro) {
       return reply(200, {
@@ -71,6 +108,7 @@ export async function handleEligibility(
         next_available_at,
         previews_used,
         projected_next_available_at,
+        ...baseMeta,
       });
     }
 
@@ -83,6 +121,7 @@ export async function handleEligibility(
         next_available_at,
         previews_used,
         projected_next_available_at,
+        ...baseMeta,
       });
     }
 
@@ -102,6 +141,7 @@ export async function handleEligibility(
         next_available_at,
         previews_used,
         projected_next_available_at,
+        ...baseMeta,
       });
     }
 
@@ -114,6 +154,7 @@ export async function handleEligibility(
         next_available_at,
         previews_used,
         projected_next_available_at,
+        ...baseMeta,
       });
     }
 
@@ -129,11 +170,13 @@ export async function handleEligibility(
         next_available_at,
         previews_used,
         projected_next_available_at,
+        ...baseMeta,
       });
     }
 
-    // 3. Cooldown check (Bypassed for test owner shibajyoti.maity06@gmail.com)
-    if (!isOwnerTestBypass && next_available_at) {
+    // 3. Cooldown check (Bypassed for test owner or when free retries/rebuild credits remain)
+    const canBypassCooldown = retries_remaining > 0 || rebuild_credits > 0;
+    if (!isOwnerTestBypass && next_available_at && !canBypassCooldown) {
       const unlockTime = new Date(next_available_at).getTime();
       if (unlockTime > Date.now()) {
         return reply(200, {
@@ -143,6 +186,7 @@ export async function handleEligibility(
           next_available_at,
           previews_used,
           projected_next_available_at,
+          ...baseMeta,
         });
       }
     }
@@ -156,6 +200,7 @@ export async function handleEligibility(
       next_available_at: isOwnerTestBypass ? null : next_available_at,
       previews_used,
       projected_next_available_at,
+      ...baseMeta,
     });
   } catch (err) {
     return reply(500, { error: 'INTERNAL_ERROR', details: String(err) });

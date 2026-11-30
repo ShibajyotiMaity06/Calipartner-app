@@ -1,4 +1,5 @@
 import { applyDodoCC } from './ccBilling.ts';
+import { applyDodoWorkoutCommerce } from './workoutCommerce.ts';
 import {
   dodoProductKey,
   hasPlan,
@@ -180,12 +181,24 @@ export async function handleDodoWebhook(req: Request, getConfig = dodoConfig) {
       await applyDodoCC(event.data.payment_id, false, getConfig());
       return dodoResponse({ status: 'processed' });
     }
+    if (
+      event.type === 'payment.succeeded' &&
+      'payment_id' in event.data &&
+      event.data.metadata?.workout_order_id
+    ) {
+      await applyDodoWorkoutCommerce(event.data.payment_id, false, getConfig());
+      return dodoResponse({ status: 'processed' });
+    }
     if (event.type.startsWith('subscription.') && 'subscription_id' in event.data)
       subscriptionId = event.data.subscription_id ?? undefined;
     else if (revoked && 'payment_id' in event.data && event.data.payment_id) {
       const payment = await dodo.payments.retrieve(event.data.payment_id);
       if (payment.metadata?.cc_checkout_id) {
         await applyDodoCC(event.data.payment_id, true, getConfig());
+        return dodoResponse({ status: 'processed' });
+      }
+      if (payment.metadata?.workout_order_id) {
+        await applyDodoWorkoutCommerce(event.data.payment_id, true, getConfig());
         return dodoResponse({ status: 'processed' });
       }
       subscriptionId = payment.subscription_id ?? undefined;

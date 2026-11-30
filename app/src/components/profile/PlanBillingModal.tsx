@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { hasSubscriptionAccess, PRICING_PLANS } from '@calipartner/core';
+import { hasSubscriptionAccess, PRICING_PLANS, WORKOUT_PROGRAMS_SEED } from '@calipartner/core';
 import {
   Badge,
   Card,
@@ -104,7 +104,11 @@ export function PlanBillingModal({
     }
     setPurchasesLoading(true);
     try {
-      const { data, error } = await getSupabase()
+      const supabase = getSupabase();
+      const collected: PurchaseRecord[] = [];
+      const seenIds = new Set<string>();
+
+      const { data: ccRows, error: ccErr } = await supabase
         .from('cc_purchases')
         .select('store_txn_id, pack_id, cc_granted, status, created_at')
         .eq('user_id', user.id)
@@ -112,17 +116,77 @@ export function PlanBillingModal({
         .order('created_at', { ascending: false })
         .limit(10);
 
-      if (!error && Array.isArray(data) && data.length > 0) {
-        setPurchases(
-          data.map((row) => ({
-            id: String(row.store_txn_id),
-            title: `${Number(row.cc_granted ?? 0).toLocaleString()} CaliCash`,
-            subtitle: t('billingV1.lifetimeAccess'),
-          })),
-        );
-      } else {
-        setPurchases([]);
+      if (!ccErr && Array.isArray(ccRows)) {
+        for (const row of ccRows) {
+          if (row.cc_granted != null) {
+            const pid = `cc-${String(row.store_txn_id)}`;
+            if (!seenIds.has(pid)) {
+              seenIds.add(pid);
+              collected.push({
+                id: pid,
+                title: `${Number(row.cc_granted ?? 0).toLocaleString()} CaliCash`,
+                subtitle: t('billingV1.lifetimeAccess'),
+              });
+            }
+          }
+        }
       }
+
+      try {
+        const { data: unlockRows } = await supabase
+          .from('user_program_unlocks')
+          .select('id, program_id, source, granted_at')
+          .eq('user_id', user.id)
+          .order('granted_at', { ascending: false })
+          .limit(20);
+        if (Array.isArray(unlockRows) && unlockRows.length > 0) {
+          for (const u of unlockRows) {
+            const progId = String(u.program_id ?? '');
+            if (!progId || seenIds.has(`prog-${progId}`)) continue;
+            seenIds.add(`prog-${progId}`);
+            const seeded = WORKOUT_PROGRAMS_SEED.find((p) => p.id === progId);
+            collected.push({
+              id: `prog-${progId}`,
+              title: seeded?.title ?? progId,
+              subtitle:
+                u.source === 'pro_free'
+                  ? 'Included with Pro · Lifetime access'
+                  : t('billingV1.lifetimeAccess'),
+            });
+          }
+        }
+      } catch {
+        // Ignore if program unlock query fails
+      }
+
+      try {
+        const { data: orderRows } = await supabase
+          .from('workout_commerce_orders')
+          .select('id, kind, target_id, state, created_at')
+          .eq('user_id', user.id)
+          .eq('state', 'paid')
+          .order('created_at', { ascending: false })
+          .limit(10);
+        if (Array.isArray(orderRows)) {
+          for (const ord of orderRows) {
+            if (ord.kind === 'rebuild_pack_3') {
+              const ordId = `ord-${String(ord.id)}`;
+              if (!seenIds.has(ordId)) {
+                seenIds.add(ordId);
+                collected.push({
+                  id: ordId,
+                  title: t('workoutsV1.threeMoreRebuilds'),
+                  subtitle: t('billingV1.lifetimeAccess'),
+                });
+              }
+            }
+          }
+        }
+      } catch {
+        // Ignore if order query fails
+      }
+
+      setPurchases(collected);
     } catch {
       setPurchases([]);
     } finally {

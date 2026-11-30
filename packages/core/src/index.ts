@@ -59,4 +59,5 @@ export * from './progressSummary.ts';
 export * from './workoutSplits.ts';
 export * from './workoutPlanner.ts';
 export * from './workoutRedesign.ts';
+export * from './workoutPrograms.ts';
 export * from './cardio.ts';

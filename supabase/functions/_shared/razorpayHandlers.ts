@@ -1,4 +1,5 @@
 import { applyRazorpayCC } from './ccBilling.ts';
+import { applyRazorpayWorkoutCommerce } from './workoutCommerce.ts';
 import {
   BILLING_WEBHOOK_PRODUCT_KEYS,
   DODO_PRODUCT_KEYS,
@@ -263,6 +264,8 @@ export async function handleRazorpayWebhook(req: Request, getConfig = razorpayCo
       if (!id(paymentId, 'pay')) return billingResponse({ error: 'INVALID_PAYMENT' }, 400);
       payment = await api('/payments/' + paymentId);
       if (await applyRazorpayCC(payment, refund || dispute, getConfig()))
+        return billingResponse({ status: 'processed' });
+      if (await applyRazorpayWorkoutCommerce(payment, refund || dispute, getConfig()))
         return billingResponse({ status: 'processed' });
       if (!id(payment.invoice_id, 'inv')) {
         // Mandate verification can have a nominal payment without a recurring invoice.

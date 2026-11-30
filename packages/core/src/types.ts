@@ -956,6 +956,7 @@ export interface WorkoutSet {
   duration_seconds?: number | null;
   distance_meters?: number | null;
   is_warmup?: boolean;
+  set_type?: 'working' | 'warmup' | 'drop' | 'failure';
   completed?: boolean;
   created_at?: string;
   updated_at?: string;

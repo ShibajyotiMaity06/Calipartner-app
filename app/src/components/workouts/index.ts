@@ -14,3 +14,5 @@ export * from './WorkoutProgressModal';
 export * from './AddExercisePickerModal';
 export * from './s_common';
 export * from './redesign';
+export * from './v1';
+export * from './v1';
