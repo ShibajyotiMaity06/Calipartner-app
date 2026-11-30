@@ -329,16 +329,14 @@ export function FeedPostScreen() {
   );
 }
 
+import { FeedPostV1Screen } from '@/components/feed/FeedPostV1Screen';
+
 function PostDetail({ owner, id }: { owner: string; id: string }) {
   const load = useCallback(() => feedApi.post(id), [id]);
   const { data, loading, error, reload } = useFeedResource(load);
   if (!data)
     return <FeedStatus loading={loading} error={error} retry={reload} empty={t('feed.missing')} />;
-  return (
-    <ScrollView contentContainerStyle={styles.page}>
-      <PostCard post={data} owner={owner} changed={() => void reload()} />
-    </ScrollView>
-  );
+  return <FeedPostV1Screen post={data} owner={owner} onChanged={() => void reload()} />;
 }
 
 export function FeedProfileScreen() {

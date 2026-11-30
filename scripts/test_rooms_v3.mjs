@@ -120,6 +120,8 @@ try {
   await runChallengeTests(db);
   const { runWorkoutProgramsTests } = await import('./workout_programs_cases.mjs');
   await runWorkoutProgramsTests(db);
+  const { runPartnerFinderAndDmTests } = await import('./partner_finder_dm_cases.mjs');
+  await runPartnerFinderAndDmTests(db);
 } finally {
   await db.close();
 }

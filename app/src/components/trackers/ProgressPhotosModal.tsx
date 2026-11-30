@@ -36,10 +36,16 @@ export interface ProgressPhotosModalProps {
   startDate?: string;
   endDate?: string;
 }
+import { ProgressPhotosV1Modal } from '@/components/progress/v1/ProgressPhotosV1Modal';
+
 export function ProgressPhotosModal(props: ProgressPhotosModalProps) {
   return (
     <PremiumFeatureModal feature="progress_photos" visible={props.visible} onClose={props.onClose}>
-      <PhotoVault {...props} />
+      <ProgressPhotosV1Modal
+        visible={props.visible}
+        onClose={props.onClose}
+        testID={props.testID}
+      />
     </PremiumFeatureModal>
   );
 }

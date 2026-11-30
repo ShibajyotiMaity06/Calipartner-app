@@ -1,5 +1,6 @@
 import React from 'react';
-import { FriendsContent } from '@/components/friends/FriendsContent';
+import { PartnerFinderV1Screen } from '@/components/friends/v1';
+
 export default function FriendsScreen() {
-  return <FriendsContent />;
+  return <PartnerFinderV1Screen />;
 }
