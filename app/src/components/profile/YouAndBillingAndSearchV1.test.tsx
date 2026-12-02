@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   logWater: vi.fn(),
   openWorkouts: vi.fn(),
   openCoach: vi.fn(),
+  backHandlerCb: undefined as (() => boolean) | undefined,
+  useBrowserModalBack: vi.fn(),
   tier: 'free' as 'free' | 'plus' | 'pro',
   periodEnd: '2027-11-12T00:00:00Z' as string | null,
   purchasesRows: [] as Array<Record<string, unknown>>,
@@ -21,6 +23,12 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('react-native', () => ({
   ActivityIndicator: 'ActivityIndicator',
+  BackHandler: {
+    addEventListener: (_event: string, cb: () => boolean) => {
+      mocks.backHandlerCb = cb;
+      return { remove: vi.fn() };
+    },
+  },
   Linking: { openURL: vi.fn().mockResolvedValue(true) },
   Modal: 'Modal',
   Platform: { OS: 'ios' },
@@ -76,6 +84,11 @@ vi.mock('expo-router', () => ({
 vi.mock('expo-secure-store', () => ({
   getItemAsync: mocks.secureGet,
   setItemAsync: mocks.secureSet,
+}));
+
+vi.mock('@/hooks/useBrowserModalBack', () => ({
+  useBrowserModalBack: mocks.useBrowserModalBack,
+  closeBrowserModalsThen: (fn: () => void) => fn(),
 }));
 
 vi.mock('@calipartner/ui', () => ({
@@ -306,18 +319,29 @@ describe('You, Billing, Visibility, Search Everything & Quick Add v1', () => {
   });
 
   it('renders SearchEverything jump tiles, live matches and quick actions', async () => {
+    const onClose = vi.fn();
+    mocks.backHandlerCb = undefined;
     await act(async () => {
       tree = create(
         <SearchEverythingModal
           visible
           isPro={false}
-          onClose={vi.fn()}
+          onClose={onClose}
           onLogWater={mocks.logWater}
           onOpenWorkouts={mocks.openWorkouts}
           onOpenCoach={mocks.openCoach}
         />,
       );
     });
+    expect(mocks.useBrowserModalBack).toHaveBeenCalledWith(true, onClose);
+    expect(mocks.backHandlerCb).toBeTypeOf('function');
+    let handled = false;
+    await act(async () => {
+      handled = mocks.backHandlerCb?.() ?? false;
+    });
+    expect(handled).toBe(true);
+    expect(onClose).toHaveBeenCalledTimes(1);
+
     expect(tree!.root.findByProps({ testID: 'search-jump-recipes' })).toBeDefined();
     expect(tree!.root.findByProps({ testID: 'search-jump-programs' })).toBeDefined();
     await act(async () => {

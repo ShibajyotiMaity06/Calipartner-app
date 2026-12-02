@@ -1,5 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import {
+  BackHandler,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, type Href } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
@@ -25,6 +34,7 @@ import {
   space,
 } from '@calipartner/ui/v1';
 import { useAuth } from '@/contexts/AuthContext';
+import { closeBrowserModalsThen, useBrowserModalBack } from '@/hooks/useBrowserModalBack';
 import { useFoodLibrary } from '@/hooks/useFoodLibrary';
 import { t } from '@/i18n';
 import { OWNER_RECIPES } from '@/services/recipeService';
@@ -58,6 +68,17 @@ export function SearchEverythingModal({
   const [query, setQuery] = useState('');
   const [storedRecent, setStoredRecent] = useState<string[]>([]);
   const storageKey = `calipartner_search_recent_${user?.id ?? 'guest'}`;
+
+  useBrowserModalBack(visible, onClose);
+
+  useEffect(() => {
+    if (!visible || Platform?.OS === 'web') return;
+    const sub = BackHandler?.addEventListener?.('hardwareBackPress', () => {
+      onClose();
+      return true;
+    });
+    return () => sub?.remove?.();
+  }, [visible, onClose]);
 
   useEffect(() => {
     if (!visible) return;
@@ -114,7 +135,7 @@ export function SearchEverythingModal({
         onPress: () => {
           recordRecent(t('searchV1.recipes'));
           onClose();
-          router.push('/recipes' as Href);
+          closeBrowserModalsThen(() => router.push('/recipes' as Href));
         },
       },
       {
@@ -138,7 +159,7 @@ export function SearchEverythingModal({
         onPress: () => {
           recordRecent(t('searchV1.fasting'));
           onClose();
-          router.push('/fasting' as Href);
+          closeBrowserModalsThen(() => router.push('/fasting' as Href));
         },
       },
       {
@@ -150,7 +171,7 @@ export function SearchEverythingModal({
         onPress: () => {
           recordRecent(t('searchV1.partnerFinder'));
           onClose();
-          router.push('/friends' as Href);
+          closeBrowserModalsThen(() => router.push('/friends' as Href));
         },
       },
       {
@@ -162,7 +183,7 @@ export function SearchEverythingModal({
         onPress: () => {
           recordRecent(t('searchV1.settings'));
           onClose();
-          router.push('/settings' as Href);
+          closeBrowserModalsThen(() => router.push('/settings' as Href));
         },
       },
     ],
@@ -419,7 +440,7 @@ export function SearchEverythingModal({
                       onPress={() => {
                         recordRecent(rec.title);
                         onClose();
-                        router.push('/recipes' as Href);
+                        closeBrowserModalsThen(() => router.push('/recipes' as Href));
                       }}
                       accessibilityRole="button"
                       style={({ pressed }) => [
