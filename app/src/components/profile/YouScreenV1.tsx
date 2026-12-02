@@ -29,7 +29,8 @@ import {
 import { PlanBillingModal } from '@/components/profile/PlanBillingModal';
 import { WorkoutHubModal } from '@/components/workouts/WorkoutHubModal';
 import { useAuth } from '@/contexts/AuthContext';
-import { useCaliCash } from '@/hooks/useCaliCash';
+// CaliCash hidden from UI for now (keep code commented out)
+// import { useCaliCash } from '@/hooks/useCaliCash';
 import { useIndividualProgress } from '@/hooks/useIndividualProgress';
 import { useSubscription } from '@/hooks/useSubscription';
 import { getLocale, t } from '@/i18n';
@@ -54,7 +55,8 @@ export function YouScreenV1(): React.JSX.Element {
   const insets = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
   const { profile, user } = useAuth();
-  const { totalBalance: coinBalance } = useCaliCash();
+  // CaliCash hidden from UI for now (keep code commented out)
+  // const { totalBalance: coinBalance } = useCaliCash();
   const { entitlement } = useSubscription();
   const {
     data: progressData,
@@ -272,6 +274,7 @@ export function YouScreenV1(): React.JSX.Element {
                 </Text>
               </Pressable>
 
+              {/* CaliCash hidden from UI for now
               <Pressable
                 onPress={() => router.push('/wallet' as Href)}
                 accessibilityRole="button"
@@ -288,6 +291,7 @@ export function YouScreenV1(): React.JSX.Element {
                   {(coinBalance ?? 0).toLocaleString(getLocale())}
                 </Text>
               </Pressable>
+              */}
             </View>
           </Card>
 

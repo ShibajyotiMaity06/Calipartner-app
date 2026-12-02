@@ -10,7 +10,12 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { hasSubscriptionAccess, PRICING_PLANS, WORKOUT_PROGRAMS_SEED } from '@calipartner/core';
+import {
+  hasSubscriptionAccess,
+  LEGACY_WORKOUT_PROGRAM_TITLES,
+  PRICING_PLANS,
+  WORKOUT_PROGRAMS_SEED,
+} from '@calipartner/core';
 import {
   Badge,
   Card,
@@ -108,6 +113,8 @@ export function PlanBillingModal({
       const collected: PurchaseRecord[] = [];
       const seenIds = new Set<string>();
 
+      {
+        /* CaliCash hidden from UI for now (keep code commented out)
       const { data: ccRows, error: ccErr } = await supabase
         .from('cc_purchases')
         .select('store_txn_id, pack_id, cc_granted, status, created_at')
@@ -131,6 +138,8 @@ export function PlanBillingModal({
           }
         }
       }
+      */
+      }
 
       try {
         const { data: unlockRows } = await supabase
@@ -147,7 +156,7 @@ export function PlanBillingModal({
             const seeded = WORKOUT_PROGRAMS_SEED.find((p) => p.id === progId);
             collected.push({
               id: `prog-${progId}`,
-              title: seeded?.title ?? progId,
+              title: seeded?.title ?? LEGACY_WORKOUT_PROGRAM_TITLES[progId] ?? progId,
               subtitle:
                 u.source === 'pro_free'
                   ? 'Included with Pro · Lifetime access'

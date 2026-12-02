@@ -18,10 +18,23 @@ const billing = vi.hoisted(() => ({
   entitlement: null as Record<string, unknown> | null,
 }));
 vi.mock('react-native', () => ({
+  AccessibilityInfo: {
+    isReduceMotionEnabled: async () => true,
+    addEventListener: () => ({ remove: () => {} }),
+  },
   Alert: { alert: vi.fn() },
+  Animated: {
+    View: 'AnimatedView',
+    Value: class {
+      constructor(public value: number) {}
+    },
+    timing: () => ({ start: (cb?: () => void) => cb?.() }),
+    spring: () => ({ start: (cb?: () => void) => cb?.() }),
+  },
   Platform: { OS: 'web' },
   Linking: { openURL: vi.fn() },
   Modal: 'Modal',
+  Pressable: 'Pressable',
   SafeAreaView: 'SafeAreaView',
   ScrollView: 'ScrollView',
   TextInput: 'TextInput',
@@ -375,27 +388,26 @@ it.each(['close', 'back', 'swipe'])(
   },
 );
 
-it('offers the three-month term exclusively in the exit discount modal on close rather than the main toggle', async () => {
+it('offers the three-month term via See other plans without an intrusive exit popup', async () => {
   const close = vi.fn();
   await act(async () => {
     renderer = create(<PaywallModal visible onClose={close} />);
   });
   const root = renderer!.root;
-  expect(
-    root.findByProps({ testID: 'toggle-duration-annual' }).props.accessibilityState.selected,
-  ).toBe(true);
-  expect(root.findByProps({ testID: 'toggle-duration-semiannual' })).toBeDefined();
-  expect(root.findAllByProps({ testID: 'toggle-duration-monthly' })).toHaveLength(0);
-  expect(root.findAllByProps({ testID: 'toggle-duration-quarterly' })).toHaveLength(0);
+  // Default compare screen shows Annual offer card and "See other plans"
+  expect(JSON.stringify(renderer!.toJSON())).toContain('Everything in');
+  expect(JSON.stringify(renderer!.toJSON())).toContain('₹2,499');
 
-  // Trigger close to open the 3-month discount offer modal
-  await act(async () => root.findByProps({ testID: 'btn-close-paywall' }).props.onPress());
-  expect(close).not.toHaveBeenCalled();
-  expect(JSON.stringify(renderer!.toJSON())).toContain('Special 3-Month Offer');
+  // Switch to All plans and pick 3 months (₹899)
+  await act(async () => root.findByProps({ testID: 'btn-see-other-plans' }).props.onPress());
+  expect(root.findByProps({ testID: 'plan-option-annual' })).toBeDefined();
+  expect(root.findByProps({ testID: 'plan-option-semiannual' })).toBeDefined();
+  expect(root.findByProps({ testID: 'plan-option-quarterly' })).toBeDefined();
+  expect(root.findByProps({ testID: 'plan-option-monthly' })).toBeDefined();
   expect(JSON.stringify(renderer!.toJSON())).toContain('₹899');
 
-  // Claim the 3-month discount offer
-  await act(async () => root.findByProps({ testID: 'btn-claim-discount' }).props.onPress());
+  await act(async () => root.findByProps({ testID: 'plan-option-quarterly' }).props.onPress());
+  await act(async () => root.findByProps({ testID: 'btn-paywall-cta' }).props.onPress());
   expect(billing.create).toHaveBeenCalledWith('pro', 'quarterly', 'request-id');
 });
 
@@ -427,23 +439,15 @@ it('offers the onboarding Free action on the standard paywall without starting c
   expect(billing.trial).not.toHaveBeenCalled();
 });
 
-it('shows current Pro benefits, inclusive tax and the free workout calendar', async () => {
+it('shows current Pro comparison table matching Everything in Pro design', async () => {
   await render();
   const content = JSON.stringify(renderer!.toJSON());
-  const future = renderer!.root
-    .findByProps({ testID: 'paywall-coming-soon' })
-    .findAll((node) => String(node.type) === 'Text')
-    .map((node) => node.children.filter((child) => typeof child === 'string').join(''))
-    .join(' ');
-  expect(content).toContain('Personalized AI coach');
-  expect(content).toContain('Instant meal scanning');
-  expect(content).toContain('Workout calendar indicators');
+  expect(content).toContain('AI coach and photo meal scans');
+  expect(content).toContain('Adaptive targets');
+  expect(content).toContain('Partner Finder');
+  expect(content).toContain('Free program, 30% off more');
   expect(content).toContain('All taxes included');
-  expect(content).toContain('Priority support');
-  expect(future.match(/Coming Soon/g)).toHaveLength(1);
-  expect(future).not.toContain('Priority support');
   expect(content).not.toMatch(/CaliPartner Plus|20 rooms/);
-  expect(future).not.toContain('not available with your purchase today');
 });
 
 it.each(['dodo', 'razorpay', 'apple', 'google'])(

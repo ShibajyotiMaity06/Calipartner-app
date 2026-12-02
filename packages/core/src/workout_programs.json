@@ -1,0 +1,738 @@
+{
+  "notes": "Each program is defined as phases, where each phase gives one or more reusable day templates rather than writing out every single day of the 8/12/16 weeks verbatim. The app generates the full calendar by repeating each phase's templates across its weeks and applying progression_rule. This keeps the file usable as a real content source instead of an unmanageable wall of near-duplicate days.",
+  "pricing": {
+    "currency_options": ["INR", "USD"],
+    "standalone_price": { "inr": 199, "usd": 4 },
+    "pro_benefit": "Pro members get 1 program free of charge; every other program is 30% off (e.g. INR 199 -> INR 139, USD 4 -> USD 2.80)",
+    "access": "lifetime, one-time purchase, no expiry"
+  },
+  "programs": [
+    {
+      "id": "abs-8-week",
+      "version": 1,
+      "title": "6-Pack Abs in 8 Weeks",
+      "tagline": "Build real core strength and definition with four focused sessions a week.",
+      "duration_weeks": 8,
+      "days_per_week": 4,
+      "level": "Beginner to intermediate",
+      "goal_tags": ["fat loss", "core", "definition"],
+      "equipment_options": ["bodyweight", "home (mat, optional light dumbbells)", "gym"],
+      "price_inr": 199,
+      "price_usd": 4,
+      "weekly_schedule": [
+        "Day A",
+        "Day B",
+        "Rest or light cardio",
+        "Day A",
+        "Day B",
+        "Rest",
+        "Rest"
+      ],
+      "phases": [
+        {
+          "name": "Foundation",
+          "weeks": "1-2",
+          "focus": "Learn the core bracing pattern, build base endurance, keep volume moderate so form stays clean.",
+          "progression_rule": "Week 2 adds 1 set to every exercise and +5 seconds to every hold versus Week 1.",
+          "progression_spec": {
+            "kind": "linear",
+            "sets_per_week": 1,
+            "hold_sec_per_week": 5
+          },
+          "day_templates": [
+            {
+              "day_label": "Day A - Stability",
+              "duration_min": 25,
+              "exercises": [
+                { "name": "Dead bug", "sets": 3, "reps": "10 per side", "rest_sec": 30 },
+                { "name": "Forearm plank", "sets": 3, "duration_sec": 30, "rest_sec": 30 },
+                { "name": "Bird dog", "sets": 3, "reps": "10 per side", "rest_sec": 30 },
+                { "name": "Glute bridge", "sets": 3, "reps": 15, "rest_sec": 30 },
+                {
+                  "name": "Side plank",
+                  "sets": 2,
+                  "duration_sec": 20,
+                  "side": "per side",
+                  "rest_sec": 30
+                }
+              ]
+            },
+            {
+              "day_label": "Day B - Flexion and rotation",
+              "duration_min": 25,
+              "exercises": [
+                { "name": "Crunch", "sets": 3, "reps": 15, "rest_sec": 30 },
+                { "name": "Reverse crunch", "sets": 3, "reps": 12, "rest_sec": 30 },
+                {
+                  "name": "Russian twist (bodyweight)",
+                  "sets": 3,
+                  "reps": "20 total",
+                  "rest_sec": 30
+                },
+                { "name": "Mountain climber", "sets": 3, "duration_sec": 30, "rest_sec": 30 },
+                { "name": "Hollow hold", "sets": 2, "duration_sec": 15, "rest_sec": 30 }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Build",
+          "weeks": "3-5",
+          "focus": "Increase time under tension and introduce light loading to build visible strength.",
+          "progression_rule": "Each week add 1 rep (or 3 seconds on holds) to every exercise. In week 5 add one optional weighted exercise per day if a dumbbell or plate is available.",
+          "progression_spec": {
+            "kind": "linear",
+            "reps_per_week": 1,
+            "hold_sec_per_week": 3,
+            "optional_weighted_from_week": 5
+          },
+          "day_templates": [
+            {
+              "day_label": "Day A - Weighted stability",
+              "duration_min": 32,
+              "exercises": [
+                {
+                  "name": "Weighted dead bug",
+                  "sets": 3,
+                  "reps": "12 per side",
+                  "rest_sec": 40,
+                  "equipment": "light dumbbell, optional"
+                },
+                {
+                  "name": "Plank with shoulder tap",
+                  "sets": 3,
+                  "duration_sec": 40,
+                  "rest_sec": 40
+                },
+                {
+                  "name": "Pallof press (band or towel)",
+                  "sets": 3,
+                  "reps": "12 per side",
+                  "rest_sec": 40
+                },
+                {
+                  "name": "Single-leg glute bridge",
+                  "sets": 3,
+                  "reps": "12 per side",
+                  "rest_sec": 40
+                },
+                {
+                  "name": "Side plank with hip dip",
+                  "sets": 3,
+                  "reps": "10 per side",
+                  "rest_sec": 40
+                },
+                {
+                  "name": "Hanging knee raise (or lying leg raise)",
+                  "sets": 3,
+                  "reps": 10,
+                  "rest_sec": 45
+                }
+              ]
+            },
+            {
+              "day_label": "Day B - Loaded flexion and rotation",
+              "duration_min": 32,
+              "exercises": [
+                { "name": "Cable or band crunch", "sets": 3, "reps": 15, "rest_sec": 40 },
+                {
+                  "name": "Weighted Russian twist",
+                  "sets": 3,
+                  "reps": "20 total",
+                  "rest_sec": 40,
+                  "equipment": "light dumbbell or plate"
+                },
+                { "name": "V-up", "sets": 3, "reps": 12, "rest_sec": 40 },
+                { "name": "Mountain climber", "sets": 3, "duration_sec": 40, "rest_sec": 30 },
+                { "name": "Bicycle crunch", "sets": 3, "reps": "20 total", "rest_sec": 30 },
+                { "name": "Hollow hold", "sets": 3, "duration_sec": 25, "rest_sec": 40 }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Define",
+          "weeks": "6-8",
+          "focus": "Higher intensity finishers and shorter rest to bring out definition, paired with your calorie target.",
+          "progression_rule": "Rest between sets drops by 5 seconds each week. Week 8 ends every session with the AMRAP finisher below for a final test.",
+          "progression_spec": {
+            "kind": "linear",
+            "rest_sec_delta": -5,
+            "every_n_weeks": 1,
+            "rest_min_sec": 15,
+            "finisher_note_week": 8
+          },
+          "day_templates": [
+            {
+              "day_label": "Day A - Stability circuit",
+              "duration_min": 35,
+              "exercises": [
+                { "name": "Plank to push-up", "sets": 4, "reps": 10, "rest_sec": 30 },
+                { "name": "Weighted bird dog", "sets": 3, "reps": "12 per side", "rest_sec": 30 },
+                {
+                  "name": "Side plank with reach-through",
+                  "sets": 3,
+                  "reps": "10 per side",
+                  "rest_sec": 30
+                },
+                { "name": "Hanging knee raise", "sets": 4, "reps": 12, "rest_sec": 35 },
+                {
+                  "name": "Finisher: plank AMRAP",
+                  "sets": 1,
+                  "duration_sec": 60,
+                  "notes": "hold as long as possible, log your time"
+                }
+              ]
+            },
+            {
+              "day_label": "Day B - Rotation and finisher",
+              "duration_min": 35,
+              "exercises": [
+                { "name": "Weighted V-up", "sets": 4, "reps": 12, "rest_sec": 30 },
+                {
+                  "name": "Standing cable woodchop",
+                  "sets": 3,
+                  "reps": "12 per side",
+                  "rest_sec": 30
+                },
+                { "name": "Bicycle crunch", "sets": 4, "reps": "24 total", "rest_sec": 25 },
+                {
+                  "name": "Toes to bar (or lying leg raise)",
+                  "sets": 3,
+                  "reps": 10,
+                  "rest_sec": 35
+                },
+                {
+                  "name": "Finisher: crunch AMRAP",
+                  "sets": 1,
+                  "duration_sec": 60,
+                  "notes": "max reps in 60 seconds, log your score"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "boulder-shoulders-12-week",
+      "version": 1,
+      "title": "Boulder Shoulders & Full-Body Mass",
+      "tagline": "A 12-week hypertrophy block built to add size everywhere, with extra shoulder and back volume for that wide, capped look.",
+      "duration_weeks": 12,
+      "days_per_week": 5,
+      "level": "Intermediate",
+      "goal_tags": ["build muscle", "hypertrophy", "shoulders", "strength"],
+      "equipment_options": ["gym (barbell, dumbbell, cable, machines)"],
+      "price_inr": 199,
+      "price_usd": 4,
+      "weekly_schedule": [
+        "Push",
+        "Pull",
+        "Legs",
+        "Rest or light cardio",
+        "Upper (shoulder focus)",
+        "Lower (posterior chain)",
+        "Rest"
+      ],
+      "nutrition_note": "Designed to run alongside a calorie surplus of roughly 250 to 350 kcal a day above maintenance. Protein target stays at or above 1.8 g per kg of bodyweight.",
+      "phases": [
+        {
+          "name": "Foundation",
+          "weeks": "1-3",
+          "focus": "Groove the main lifts with moderate volume, 2 reps in reserve on every set, to build the base you will overload later.",
+          "progression_rule": "Add 2.5 kg (or the smallest available plate) to the top set of each compound lift every week, keeping reps the same.",
+          "progression_spec": {
+            "kind": "linear",
+            "compound_weight_step_kg": 2.5,
+            "every_n_weeks": 1
+          },
+          "day_templates": [
+            {
+              "day_label": "Push",
+              "duration_min": 55,
+              "exercises": [
+                { "name": "Barbell bench press", "sets": 4, "reps": "6-8", "rest_sec": 120 },
+                { "name": "Seated overhead press", "sets": 4, "reps": "8-10", "rest_sec": 90 },
+                { "name": "Incline dumbbell press", "sets": 3, "reps": "10-12", "rest_sec": 90 },
+                { "name": "Cable lateral raise", "sets": 4, "reps": 15, "rest_sec": 60 },
+                { "name": "Triceps rope pushdown", "sets": 3, "reps": 12, "rest_sec": 60 }
+              ]
+            },
+            {
+              "day_label": "Pull",
+              "duration_min": 55,
+              "exercises": [
+                { "name": "Deadlift", "sets": 4, "reps": "5-6", "rest_sec": 150 },
+                {
+                  "name": "Weighted pull-up or lat pulldown",
+                  "sets": 4,
+                  "reps": "8-10",
+                  "rest_sec": 90
+                },
+                { "name": "Seated cable row", "sets": 3, "reps": "10-12", "rest_sec": 90 },
+                { "name": "Rear-delt fly", "sets": 3, "reps": 15, "rest_sec": 60 },
+                { "name": "Barbell curl", "sets": 3, "reps": 12, "rest_sec": 60 }
+              ]
+            },
+            {
+              "day_label": "Legs",
+              "duration_min": 55,
+              "exercises": [
+                { "name": "Back squat", "sets": 4, "reps": "6-8", "rest_sec": 150 },
+                { "name": "Romanian deadlift", "sets": 3, "reps": 10, "rest_sec": 90 },
+                { "name": "Leg press", "sets": 3, "reps": 12, "rest_sec": 90 },
+                { "name": "Walking lunge", "sets": 3, "reps": "12 per leg", "rest_sec": 75 },
+                { "name": "Standing calf raise", "sets": 4, "reps": 15, "rest_sec": 45 }
+              ]
+            },
+            {
+              "day_label": "Upper (shoulder focus)",
+              "duration_min": 50,
+              "exercises": [
+                { "name": "Dumbbell shoulder press", "sets": 4, "reps": "8-10", "rest_sec": 90 },
+                { "name": "Cable lateral raise", "sets": 4, "reps": 15, "rest_sec": 60 },
+                { "name": "Reverse pec deck", "sets": 4, "reps": 15, "rest_sec": 60 },
+                { "name": "Upright row", "sets": 3, "reps": 12, "rest_sec": 60 },
+                { "name": "Face pull", "sets": 3, "reps": 15, "rest_sec": 45 }
+              ]
+            },
+            {
+              "day_label": "Lower (posterior chain)",
+              "duration_min": 50,
+              "exercises": [
+                { "name": "Hip thrust", "sets": 4, "reps": "8-10", "rest_sec": 90 },
+                {
+                  "name": "Bulgarian split squat",
+                  "sets": 3,
+                  "reps": "10 per leg",
+                  "rest_sec": 75
+                },
+                { "name": "Seated leg curl", "sets": 3, "reps": 12, "rest_sec": 60 },
+                { "name": "Hanging leg raise", "sets": 3, "reps": 12, "rest_sec": 45 }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Build",
+          "weeks": "4-8",
+          "focus": "Volume climbs. Add a second shoulder day's worth of lateral and rear-delt work across the week for width.",
+          "progression_rule": "Increase working sets on the main lift of each day by 1 in week 6. Add 2.5 to 5 kg to compounds every 2 weeks. Drop rest on isolation moves to 45 seconds by week 8.",
+          "progression_spec": {
+            "kind": "compound_block",
+            "main_lift_extra_set_from_week": 6,
+            "compound_weight_step_kg": 2.5,
+            "every_n_weeks": 2,
+            "isolation_rest_target_sec": 45
+          },
+          "day_templates": [
+            {
+              "day_label": "Push",
+              "duration_min": 60,
+              "exercises": [
+                { "name": "Barbell bench press", "sets": 5, "reps": "5-8", "rest_sec": 120 },
+                { "name": "Seated overhead press", "sets": 4, "reps": "8-10", "rest_sec": 90 },
+                { "name": "Incline dumbbell press", "sets": 4, "reps": "10-12", "rest_sec": 90 },
+                { "name": "Cable lateral raise", "sets": 5, "reps": 15, "rest_sec": 50 },
+                { "name": "Machine chest fly", "sets": 3, "reps": 12, "rest_sec": 60 },
+                { "name": "Triceps rope pushdown", "sets": 4, "reps": 12, "rest_sec": 50 }
+              ]
+            },
+            {
+              "day_label": "Pull",
+              "duration_min": 60,
+              "exercises": [
+                { "name": "Deadlift", "sets": 4, "reps": "4-6", "rest_sec": 150 },
+                {
+                  "name": "Weighted pull-up or lat pulldown",
+                  "sets": 5,
+                  "reps": "6-10",
+                  "rest_sec": 90
+                },
+                { "name": "T-bar row", "sets": 4, "reps": 10, "rest_sec": 90 },
+                { "name": "Rear-delt fly", "sets": 4, "reps": 15, "rest_sec": 50 },
+                { "name": "Hammer curl", "sets": 3, "reps": 12, "rest_sec": 50 }
+              ]
+            },
+            {
+              "day_label": "Legs",
+              "duration_min": 60,
+              "exercises": [
+                { "name": "Back squat", "sets": 5, "reps": "5-8", "rest_sec": 150 },
+                { "name": "Romanian deadlift", "sets": 4, "reps": 10, "rest_sec": 90 },
+                { "name": "Leg press", "sets": 4, "reps": 12, "rest_sec": 90 },
+                { "name": "Leg extension", "sets": 3, "reps": 15, "rest_sec": 60 },
+                { "name": "Standing calf raise", "sets": 5, "reps": 15, "rest_sec": 45 }
+              ]
+            },
+            {
+              "day_label": "Upper (shoulder focus)",
+              "duration_min": 55,
+              "exercises": [
+                { "name": "Standing barbell press", "sets": 4, "reps": "6-8", "rest_sec": 100 },
+                { "name": "Cable lateral raise", "sets": 5, "reps": 15, "rest_sec": 45 },
+                { "name": "Reverse pec deck", "sets": 5, "reps": 15, "rest_sec": 45 },
+                { "name": "Dumbbell shrug", "sets": 4, "reps": 12, "rest_sec": 60 },
+                { "name": "Face pull", "sets": 4, "reps": 15, "rest_sec": 45 }
+              ]
+            },
+            {
+              "day_label": "Lower (posterior chain)",
+              "duration_min": 55,
+              "exercises": [
+                { "name": "Hip thrust", "sets": 4, "reps": "8-10", "rest_sec": 90 },
+                {
+                  "name": "Bulgarian split squat",
+                  "sets": 4,
+                  "reps": "10 per leg",
+                  "rest_sec": 75
+                },
+                { "name": "Seated leg curl", "sets": 4, "reps": 12, "rest_sec": 60 },
+                { "name": "Cable pull-through", "sets": 3, "reps": 12, "rest_sec": 60 },
+                { "name": "Hanging leg raise", "sets": 4, "reps": 12, "rest_sec": 45 }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Peak",
+          "weeks": "9-12",
+          "focus": "Heaviest, most intense block. Introduce drop sets and shorter rest on isolation work to finish the program at your strongest.",
+          "progression_rule": "Compounds aim for a new top-set best by week 11. Add one drop set to the final set of every isolation exercise. Week 12 is a deload: cut all sets by 30 percent and keep weights light.",
+          "progression_spec": {
+            "kind": "peak_deload",
+            "deload_week": 12,
+            "deload_volume_factor": 0.7,
+            "drop_set_isolation": true
+          },
+          "day_templates": [
+            {
+              "day_label": "Push",
+              "duration_min": 60,
+              "exercises": [
+                { "name": "Barbell bench press", "sets": 5, "reps": "4-6", "rest_sec": 150 },
+                { "name": "Seated overhead press", "sets": 4, "reps": "6-8", "rest_sec": 100 },
+                { "name": "Incline dumbbell press", "sets": 4, "reps": "8-10", "rest_sec": 90 },
+                {
+                  "name": "Cable lateral raise (with drop set on last set)",
+                  "sets": 5,
+                  "reps": 15,
+                  "rest_sec": 45
+                },
+                {
+                  "name": "Triceps rope pushdown (with drop set on last set)",
+                  "sets": 4,
+                  "reps": 12,
+                  "rest_sec": 45
+                }
+              ]
+            },
+            {
+              "day_label": "Pull",
+              "duration_min": 60,
+              "exercises": [
+                { "name": "Deadlift", "sets": 4, "reps": "3-5", "rest_sec": 180 },
+                { "name": "Weighted pull-up", "sets": 5, "reps": "5-8", "rest_sec": 100 },
+                { "name": "T-bar row", "sets": 4, "reps": "8-10", "rest_sec": 90 },
+                {
+                  "name": "Rear-delt fly (with drop set on last set)",
+                  "sets": 4,
+                  "reps": 15,
+                  "rest_sec": 45
+                },
+                { "name": "Barbell curl", "sets": 4, "reps": 10, "rest_sec": 50 }
+              ]
+            },
+            {
+              "day_label": "Legs",
+              "duration_min": 60,
+              "exercises": [
+                { "name": "Back squat", "sets": 5, "reps": "3-6", "rest_sec": 180 },
+                { "name": "Romanian deadlift", "sets": 4, "reps": 8, "rest_sec": 100 },
+                {
+                  "name": "Leg press (with drop set on last set)",
+                  "sets": 4,
+                  "reps": 12,
+                  "rest_sec": 90
+                },
+                {
+                  "name": "Standing calf raise (with drop set on last set)",
+                  "sets": 5,
+                  "reps": 15,
+                  "rest_sec": 45
+                }
+              ]
+            },
+            {
+              "day_label": "Upper (shoulder focus)",
+              "duration_min": 55,
+              "exercises": [
+                { "name": "Standing barbell press", "sets": 5, "reps": "5-6", "rest_sec": 120 },
+                {
+                  "name": "Cable lateral raise (with drop set on last set)",
+                  "sets": 5,
+                  "reps": 15,
+                  "rest_sec": 40
+                },
+                {
+                  "name": "Reverse pec deck (with drop set on last set)",
+                  "sets": 5,
+                  "reps": 15,
+                  "rest_sec": 40
+                },
+                { "name": "Dumbbell shrug", "sets": 4, "reps": 12, "rest_sec": 60 }
+              ]
+            },
+            {
+              "day_label": "Lower (posterior chain)",
+              "duration_min": 55,
+              "exercises": [
+                { "name": "Hip thrust", "sets": 5, "reps": "6-8", "rest_sec": 100 },
+                { "name": "Bulgarian split squat", "sets": 4, "reps": "8 per leg", "rest_sec": 90 },
+                {
+                  "name": "Seated leg curl (with drop set on last set)",
+                  "sets": 4,
+                  "reps": 12,
+                  "rest_sec": 60
+                },
+                { "name": "Hanging leg raise", "sets": 4, "reps": 12, "rest_sec": 45 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lean-16-week",
+      "version": 1,
+      "title": "16 Weeks to Lean",
+      "tagline": "Keep the muscle, lose the fat. A longer cut built to protect strength while conditioning climbs.",
+      "duration_weeks": 16,
+      "days_per_week": 4,
+      "level": "Intermediate",
+      "goal_tags": ["lose fat", "lean out", "conditioning"],
+      "equipment_options": ["gym (barbell, dumbbell, cable, machines)", "home (dumbbells, bands)"],
+      "price_inr": 199,
+      "price_usd": 4,
+      "weekly_schedule": [
+        "Upper strength",
+        "Lower strength",
+        "Conditioning intervals",
+        "Rest",
+        "Full-body strength",
+        "Steady-state cardio",
+        "Rest"
+      ],
+      "nutrition_note": "Pairs with a gentle calorie deficit (your plan's Gentle or Steady pace). Protein target stays high, at or above 1.8 g per kg of bodyweight, so strength holds while weight drops.",
+      "phases": [
+        {
+          "name": "Base",
+          "weeks": "1-4",
+          "focus": "Keep lifting heavy enough to hold on to muscle, add two easy cardio sessions to build the habit without burning out.",
+          "progression_rule": "Keep strength weights roughly the same each week (small 2.5 kg jumps only if a lift feels easy). Cardio duration adds 5 minutes every 2 weeks.",
+          "progression_spec": {
+            "kind": "conditioning",
+            "cardio_minutes_step": 5,
+            "every_n_weeks": 2
+          },
+          "day_templates": [
+            {
+              "day_label": "Upper strength",
+              "duration_min": 45,
+              "exercises": [
+                { "name": "Barbell bench press", "sets": 4, "reps": "6-8", "rest_sec": 100 },
+                { "name": "Seated cable row", "sets": 4, "reps": "8-10", "rest_sec": 90 },
+                { "name": "Dumbbell shoulder press", "sets": 3, "reps": 10, "rest_sec": 75 },
+                { "name": "Lat pulldown", "sets": 3, "reps": 10, "rest_sec": 75 },
+                { "name": "Triceps pushdown", "sets": 3, "reps": 12, "rest_sec": 45 }
+              ]
+            },
+            {
+              "day_label": "Lower strength",
+              "duration_min": 45,
+              "exercises": [
+                { "name": "Back squat", "sets": 4, "reps": "6-8", "rest_sec": 120 },
+                { "name": "Romanian deadlift", "sets": 3, "reps": 10, "rest_sec": 90 },
+                { "name": "Walking lunge", "sets": 3, "reps": "12 per leg", "rest_sec": 75 },
+                { "name": "Standing calf raise", "sets": 3, "reps": 15, "rest_sec": 45 }
+              ]
+            },
+            {
+              "day_label": "Conditioning intervals",
+              "duration_min": 20,
+              "exercises": [
+                {
+                  "name": "Bike or row intervals",
+                  "sets": 8,
+                  "work_sec": 30,
+                  "rest_sec": 60,
+                  "notes": "hard effort on the work interval, easy on the rest"
+                }
+              ]
+            },
+            {
+              "day_label": "Full-body strength",
+              "duration_min": 40,
+              "exercises": [
+                { "name": "Deadlift", "sets": 3, "reps": "6-8", "rest_sec": 120 },
+                { "name": "Incline dumbbell press", "sets": 3, "reps": 10, "rest_sec": 75 },
+                { "name": "Goblet squat", "sets": 3, "reps": 12, "rest_sec": 75 },
+                { "name": "Face pull", "sets": 3, "reps": 15, "rest_sec": 45 }
+              ]
+            },
+            {
+              "day_label": "Steady-state cardio",
+              "duration_min": 30,
+              "exercises": [
+                {
+                  "name": "Walk, jog or cycle",
+                  "sets": 1,
+                  "duration_min": 30,
+                  "notes": "conversational pace"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Intensify",
+          "weeks": "5-10",
+          "focus": "Conditioning days become circuits. Strength stays steady so the deficit does the fat-loss work, not muscle loss.",
+          "progression_rule": "Add one round to each conditioning circuit every 2 weeks. Keep strength sets and reps the same as Base; only add weight if a set feels easy for 2 sessions in a row.",
+          "progression_spec": {
+            "kind": "conditioning",
+            "rounds_step": 1,
+            "every_n_weeks": 2
+          },
+          "day_templates": [
+            {
+              "day_label": "Upper strength",
+              "duration_min": 45,
+              "exercises": [
+                { "name": "Barbell bench press", "sets": 4, "reps": "6-8", "rest_sec": 100 },
+                { "name": "Seated cable row", "sets": 4, "reps": "8-10", "rest_sec": 90 },
+                { "name": "Dumbbell shoulder press", "sets": 3, "reps": 10, "rest_sec": 75 },
+                { "name": "Lat pulldown", "sets": 3, "reps": 10, "rest_sec": 75 },
+                { "name": "Triceps pushdown", "sets": 3, "reps": 12, "rest_sec": 45 }
+              ]
+            },
+            {
+              "day_label": "Lower strength",
+              "duration_min": 45,
+              "exercises": [
+                { "name": "Back squat", "sets": 4, "reps": "6-8", "rest_sec": 120 },
+                { "name": "Romanian deadlift", "sets": 3, "reps": 10, "rest_sec": 90 },
+                { "name": "Walking lunge", "sets": 3, "reps": "12 per leg", "rest_sec": 75 },
+                { "name": "Standing calf raise", "sets": 3, "reps": 15, "rest_sec": 45 }
+              ]
+            },
+            {
+              "day_label": "Conditioning circuit",
+              "duration_min": 25,
+              "exercises": [
+                {
+                  "name": "Circuit: kettlebell swing, box step-up, battle rope, plank",
+                  "rounds": 4,
+                  "work_sec": 40,
+                  "rest_sec": 20,
+                  "notes": "move between the four stations with minimal rest"
+                }
+              ]
+            },
+            {
+              "day_label": "Full-body strength",
+              "duration_min": 40,
+              "exercises": [
+                { "name": "Deadlift", "sets": 3, "reps": "6-8", "rest_sec": 120 },
+                { "name": "Incline dumbbell press", "sets": 3, "reps": 10, "rest_sec": 75 },
+                { "name": "Goblet squat", "sets": 3, "reps": 12, "rest_sec": 75 },
+                { "name": "Face pull", "sets": 3, "reps": 15, "rest_sec": 45 }
+              ]
+            },
+            {
+              "day_label": "Steady-state cardio",
+              "duration_min": 35,
+              "exercises": [
+                {
+                  "name": "Walk, jog or cycle",
+                  "sets": 1,
+                  "duration_min": 35,
+                  "notes": "conversational pace"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Shred",
+          "weeks": "11-16",
+          "focus": "Final push. Conditioning volume peaks while strength work holds the line, protecting muscle through to the end.",
+          "progression_rule": "Conditioning intervals shorten rest by 5 seconds every 2 weeks. Week 16 is a deload: cut conditioning volume by 40 percent and keep strength light, to finish feeling strong rather than burnt out.",
+          "progression_spec": {
+            "kind": "conditioning",
+            "rest_sec_delta": -5,
+            "every_n_weeks": 2,
+            "rest_min_sec": 15,
+            "deload_week": 16,
+            "deload_volume_factor": 0.6
+          },
+          "day_templates": [
+            {
+              "day_label": "Upper strength",
+              "duration_min": 40,
+              "exercises": [
+                { "name": "Barbell bench press", "sets": 3, "reps": "6-8", "rest_sec": 100 },
+                { "name": "Seated cable row", "sets": 3, "reps": "8-10", "rest_sec": 90 },
+                { "name": "Dumbbell shoulder press", "sets": 3, "reps": 10, "rest_sec": 75 },
+                { "name": "Lat pulldown", "sets": 3, "reps": 10, "rest_sec": 75 }
+              ]
+            },
+            {
+              "day_label": "Lower strength",
+              "duration_min": 40,
+              "exercises": [
+                { "name": "Back squat", "sets": 3, "reps": "6-8", "rest_sec": 120 },
+                { "name": "Romanian deadlift", "sets": 3, "reps": 10, "rest_sec": 90 },
+                { "name": "Walking lunge", "sets": 2, "reps": "12 per leg", "rest_sec": 75 }
+              ]
+            },
+            {
+              "day_label": "Conditioning finisher",
+              "duration_min": 25,
+              "exercises": [
+                {
+                  "name": "EMOM: 10 burpees + 15 air squats",
+                  "duration_min": 15,
+                  "notes": "every minute on the minute, scale reps as needed"
+                },
+                { "name": "Bike or row intervals", "sets": 10, "work_sec": 30, "rest_sec": 25 }
+              ]
+            },
+            {
+              "day_label": "Full-body strength",
+              "duration_min": 35,
+              "exercises": [
+                { "name": "Deadlift", "sets": 3, "reps": "6-8", "rest_sec": 120 },
+                { "name": "Goblet squat", "sets": 3, "reps": 12, "rest_sec": 75 },
+                { "name": "Incline dumbbell press", "sets": 3, "reps": 10, "rest_sec": 75 }
+              ]
+            },
+            {
+              "day_label": "Steady-state cardio",
+              "duration_min": 40,
+              "exercises": [
+                {
+                  "name": "Walk, jog or cycle",
+                  "sets": 1,
+                  "duration_min": 40,
+                  "notes": "conversational pace, or add light hills"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

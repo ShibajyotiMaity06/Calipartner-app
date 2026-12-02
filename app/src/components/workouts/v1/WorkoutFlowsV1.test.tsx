@@ -696,8 +696,8 @@ describe('Workouts & Programs Design System v1 screens', () => {
     await act(async () => {
       await tree!.root.findAllByProps({ testID: 'unlock-program-cta' })[0]!.props.onPress();
     });
-    expect(mocks.claimProFreeProgram).toHaveBeenCalledWith('abs-8w');
-    expect(onUnlocked).toHaveBeenCalledWith('abs-8w');
+    expect(mocks.claimProFreeProgram).toHaveBeenCalledWith('abs-8-week');
+    expect(onUnlocked).toHaveBeenCalledWith('abs-8-week');
 
     const onRebuildUnlocked = vi.fn();
     await act(async () => {

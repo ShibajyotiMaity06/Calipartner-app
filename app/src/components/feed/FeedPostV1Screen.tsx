@@ -10,22 +10,32 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
 import {
   ArrowRightIcon,
   Card,
   ChatBubbleIcon,
   ChevronLeftIcon,
+  CloseIcon,
+  FlagIcon,
   HeartIcon,
+  LinkButton,
   MoreDotsIcon,
+  PrimaryButton,
   ScreenWrapper,
+  Sheet,
   Text,
+  TrashIcon,
   borders,
   colors,
+  layout,
   radius,
   space,
 } from '@calipartner/ui/v1';
 import { t } from '@/i18n';
+import { feedPostLink } from '@/services/feedLinks';
 import {
   feedApi,
   type FeedComment,
@@ -33,6 +43,14 @@ import {
   type FeedPreferences,
 } from '@/services/feedService';
 import { generateClientUuid } from '@/services/foodService';
+
+function useSafeBottomInset(): number {
+  try {
+    return useSafeAreaInsets().bottom;
+  } catch {
+    return 0;
+  }
+}
 
 function formatRelativeTime(iso: string): string {
   const diffMs = Date.now() - new Date(iso).getTime();
@@ -51,6 +69,13 @@ function audienceLabel(audience: FeedPost['audience']): string {
   return t('feedPostV1.audienceSquad');
 }
 
+const REPORT_REASONS = [
+  { reason: 'spam', labelKey: 'feedPostV1.menuReasonSpam' },
+  { reason: 'harassment', labelKey: 'feedPostV1.menuReasonHarassment' },
+  { reason: 'hate', labelKey: 'feedPostV1.menuReasonHate' },
+  { reason: 'nudity', labelKey: 'feedPostV1.menuReasonNudity' },
+] as const;
+
 export interface FeedPostV1ScreenProps {
   post: FeedPost;
   owner: string;
@@ -63,6 +88,7 @@ export function FeedPostV1Screen({
   onChanged,
 }: FeedPostV1ScreenProps): React.JSX.Element {
   const router = useRouter();
+  const bottomInset = useSafeBottomInset();
   const [post, setPost] = useState<FeedPost>(initialPost);
   const [comments, setComments] = useState<FeedComment[]>([]);
   const [prefs, setPrefs] = useState<FeedPreferences | null>(null);
@@ -72,7 +98,12 @@ export function FeedPostV1Screen({
   const [acceptedRules, setAcceptedRules] = useState(false);
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuMode, setMenuMode] = useState<'root' | 'confirmDelete' | 'report'>('root');
+  const [menuNotice, setMenuNotice] = useState<string | null>(null);
+  const [menuBusy, setMenuBusy] = useState(false);
   const mutationRef = useRef<string | null>(null);
+  const reportUuidRef = useRef<string | null>(null);
 
   useEffect(() => {
     setPost(initialPost);
@@ -155,18 +186,81 @@ export function FeedPostV1Screen({
   const authorHandle = post.author.username ?? 'member';
   const authorInitial = authorName.slice(0, 1).toUpperCase() || 'U';
   const isOwner = post.author.id === owner;
+  const goBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/(tabs)/feed' as never);
+    }
+  };
+
+  const openMenu = () => {
+    setMenuMode('root');
+    setMenuNotice(null);
+    reportUuidRef.current = null;
+    setMenuOpen(true);
+  };
+
+  const handleCopyLink = async () => {
+    await Clipboard.setStringAsync(feedPostLink(post.id)).catch(() => undefined);
+    setMenuNotice(t('feedPostV1.menuCopied'));
+  };
+
+  const handleDeletePost = async () => {
+    if (menuBusy) return;
+    setMenuBusy(true);
+    try {
+      await feedApi.remove(post.id);
+      setMenuOpen(false);
+      onChanged();
+      goBack();
+    } catch (err) {
+      setMenuNotice(err instanceof Error ? err.message : t('common.errorBody'));
+    } finally {
+      setMenuBusy(false);
+    }
+  };
+
+  const handleMuteAuthor = async () => {
+    if (menuBusy) return;
+    setMenuBusy(true);
+    try {
+      await feedApi.block(owner, post.author.id);
+      setMenuOpen(false);
+      onChanged();
+      goBack();
+    } catch (err) {
+      setMenuNotice(err instanceof Error ? err.message : t('common.errorBody'));
+    } finally {
+      setMenuBusy(false);
+    }
+  };
+
+  const handleReportReason = async (reason: string) => {
+    if (menuBusy) return;
+    setMenuBusy(true);
+    try {
+      const id = reportUuidRef.current ?? (reportUuidRef.current = generateClientUuid());
+      const ok = await feedApi.report(post.id, id, reason);
+      if (!ok) throw new Error('FEED_UNCONFIRMED');
+      setMenuNotice(t('feedPostV1.menuReported'));
+      setMenuMode('root');
+    } catch (err) {
+      setMenuNotice(err instanceof Error ? err.message : t('common.errorBody'));
+    } finally {
+      setMenuBusy(false);
+    }
+  };
 
   return (
-    <ScreenWrapper testID="feed-post-v1-screen">
+    <ScreenWrapper padded={false} testID="feed-post-v1-screen">
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={styles.header}>
           <Pressable
-            onPress={() =>
-              router.canGoBack() ? router.back() : router.replace('/(tabs)/feed' as never)
-            }
+            onPress={goBack}
             accessibilityRole="button"
             accessibilityLabel={t('partnerFinderV1.backLabel')}
             testID="feed-post-back"
@@ -178,7 +272,7 @@ export function FeedPostV1Screen({
             {t('feedPostV1.title')}
           </Text>
           <Pressable
-            onPress={() => void loadComments()}
+            onPress={openMenu}
             accessibilityRole="button"
             accessibilityLabel={t('feedPostV1.moreLabel')}
             testID="feed-post-more"
@@ -188,8 +282,11 @@ export function FeedPostV1Screen({
           </Pressable>
         </View>
 
-        <ScrollView contentContainerStyle={styles.scrollContent}>
-          <Card style={styles.postCard}>
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          <Card variant="hero" style={styles.postCard}>
             <View style={styles.authorRow}>
               <View style={styles.authorAvatar}>
                 <Text variant="rowTitle" color={colors.onBrand}>
@@ -198,7 +295,7 @@ export function FeedPostV1Screen({
               </View>
               <View style={styles.authorInfo}>
                 <View style={styles.nameLine}>
-                  <Text variant="body" color={colors.textHi}>
+                  <Text variant="rowTitle" color={colors.textHi}>
                     {authorName}
                   </Text>
                   {isOwner ? (
@@ -215,7 +312,7 @@ export function FeedPostV1Screen({
             </View>
 
             {post.caption ? (
-              <Text variant="body" color={colors.textHi}>
+              <Text variant="bodyL" color={colors.textHi}>
                 {post.caption}
               </Text>
             ) : null}
@@ -233,7 +330,7 @@ export function FeedPostV1Screen({
                 <Text variant="eyebrow" color={colors.apricot}>
                   {t('feedPostV1.workoutCompleteEyebrow')}
                 </Text>
-                <Text variant="meta" color={colors.textMid}>
+                <Text variant="body" color={colors.textMid}>
                   {post.description}
                 </Text>
               </Card>
@@ -276,11 +373,9 @@ export function FeedPostV1Screen({
               <ActivityIndicator color={colors.apricot} />
             </View>
           ) : comments.length === 0 ? (
-            <Card>
-              <Text variant="meta" color={colors.textMid}>
-                {t('feedPostV1.noComments')}
-              </Text>
-            </Card>
+            <Text variant="meta" color={colors.textLo} style={styles.emptyCommentsText}>
+              {t('feedPostV1.noComments')}
+            </Text>
           ) : (
             <Card style={styles.commentsCard}>
               {comments.map((comment, idx) => {
@@ -331,7 +426,12 @@ export function FeedPostV1Screen({
           ) : null}
         </ScrollView>
 
-        <View style={styles.composerWrap}>
+        <View
+          style={[
+            styles.composerWrap,
+            { paddingBottom: Math.max(space.md, bottomInset + space.sm) },
+          ]}
+        >
           <View style={styles.composerBar}>
             <TextInput
               value={body}
@@ -362,6 +462,176 @@ export function FeedPostV1Screen({
           </View>
         </View>
       </KeyboardAvoidingView>
+
+      {/* 129 · Post menu sheet */}
+      <Sheet
+        visible={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        accessibilityLabel={t('feedPostV1.moreLabel')}
+        testID="feed-post-menu-sheet"
+      >
+        <View style={styles.menuSheetRoot}>
+          <View style={styles.menuHeaderRow}>
+            <View style={styles.menuAvatar}>
+              <Text variant="rowTitle" color={isOwner ? colors.onBrand : colors.textHi}>
+                {authorInitial}
+              </Text>
+            </View>
+            <View style={styles.authorInfo}>
+              <Text variant="rowTitle" color={colors.textHi}>
+                {isOwner
+                  ? t('feedPostV1.menuYourPost')
+                  : t('feedPostV1.menuAuthorsPost', { name: authorName })}
+              </Text>
+              <Text variant="meta" color={colors.textLo}>
+                {t('feedPostV1.menuMeta', {
+                  time: formatRelativeTime(post.published_at),
+                  audience: audienceLabel(post.audience),
+                })}
+              </Text>
+            </View>
+          </View>
+
+          {menuNotice ? (
+            <Text variant="meta" color={colors.apricot}>
+              {menuNotice}
+            </Text>
+          ) : null}
+
+          {menuMode === 'confirmDelete' ? (
+            <View style={styles.menuActionsList}>
+              <Text variant="body" color={colors.textHi}>
+                {t('feedPostV1.menuConfirmDelete')}
+              </Text>
+              <PrimaryButton
+                title={t('feedPostV1.menuDeletePost')}
+                onPress={() => void handleDeletePost()}
+                loading={menuBusy}
+                testID="feed-post-menu-confirm-delete"
+              />
+              <LinkButton
+                title={t('common.cancel')}
+                onPress={() => setMenuMode('root')}
+                testID="feed-post-menu-cancel-delete"
+              />
+            </View>
+          ) : menuMode === 'report' ? (
+            <View style={styles.menuActionsList}>
+              {REPORT_REASONS.map(({ reason, labelKey }) => (
+                <Pressable
+                  key={reason}
+                  onPress={() => void handleReportReason(reason)}
+                  disabled={menuBusy}
+                  accessibilityRole="button"
+                  testID={`feed-post-menu-report-${reason}`}
+                  style={styles.menuRow}
+                >
+                  <View style={styles.menuIconTile}>
+                    <FlagIcon size={18} color={colors.danger} />
+                  </View>
+                  <Text variant="rowTitle" color={colors.textHi}>
+                    {t(labelKey)}
+                  </Text>
+                </Pressable>
+              ))}
+              <LinkButton
+                title={t('common.cancel')}
+                onPress={() => setMenuMode('root')}
+                testID="feed-post-menu-cancel-report"
+              />
+            </View>
+          ) : (
+            <View style={styles.menuActionsList}>
+              <Pressable
+                onPress={() => void handleCopyLink()}
+                accessibilityRole="button"
+                accessibilityLabel={t('feedPostV1.menuCopyLink')}
+                testID="feed-post-menu-copy"
+                style={styles.menuRow}
+              >
+                <View style={styles.menuIconTile}>
+                  <ArrowRightIcon size={16} color={colors.textHi} />
+                </View>
+                <Text variant="rowTitle" color={colors.textHi}>
+                  {t('feedPostV1.menuCopyLink')}
+                </Text>
+              </Pressable>
+
+              {isOwner ? (
+                <Pressable
+                  onPress={() => setMenuMode('confirmDelete')}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('feedPostV1.menuDeletePost')}
+                  testID="feed-post-menu-delete"
+                  style={styles.menuRow}
+                >
+                  <View style={styles.menuIconTile}>
+                    <TrashIcon size={18} color={colors.danger} />
+                  </View>
+                  <Text variant="rowTitle" color={colors.danger}>
+                    {t('feedPostV1.menuDeletePost')}
+                  </Text>
+                </Pressable>
+              ) : (
+                <>
+                  <Pressable
+                    onPress={() => void handleMuteAuthor()}
+                    disabled={menuBusy}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('feedPostV1.menuMuteAuthor', { name: authorName })}
+                    testID="feed-post-menu-mute"
+                    style={styles.menuRow}
+                  >
+                    <View style={styles.menuIconTile}>
+                      <CloseIcon size={18} color={colors.textHi} />
+                    </View>
+                    <Text variant="rowTitle" color={colors.textHi}>
+                      {t('feedPostV1.menuMuteAuthor', { name: authorName })}
+                    </Text>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() => {
+                      setMenuOpen(false);
+                      goBack();
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('feedPostV1.menuHidePost')}
+                    testID="feed-post-menu-hide"
+                    style={styles.menuRow}
+                  >
+                    <View style={styles.menuIconTile}>
+                      <CloseIcon size={18} color={colors.textHi} />
+                    </View>
+                    <Text variant="rowTitle" color={colors.textHi}>
+                      {t('feedPostV1.menuHidePost')}
+                    </Text>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() => setMenuMode('report')}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('feedPostV1.menuReportPost')}
+                    testID="feed-post-menu-report"
+                    style={styles.menuRow}
+                  >
+                    <View style={styles.menuIconTile}>
+                      <FlagIcon size={18} color={colors.danger} />
+                    </View>
+                    <Text variant="rowTitle" color={colors.danger}>
+                      {t('feedPostV1.menuReportPost')}
+                    </Text>
+                  </Pressable>
+                </>
+              )}
+            </View>
+          )}
+
+          <Text variant="micro" color={colors.textLo}>
+            {isOwner ? t('feedPostV1.menuOwnNote') : t('feedPostV1.menuOtherNote')}
+          </Text>
+        </View>
+      </Sheet>
     </ScreenWrapper>
   );
 }
@@ -374,7 +644,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: space.lg,
+    paddingHorizontal: layout.screenPaddingX,
     paddingVertical: space.md,
     borderBottomWidth: borders.width,
     borderBottomColor: colors.hairline,
@@ -390,8 +660,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   scrollContent: {
-    paddingHorizontal: space.lg,
-    paddingVertical: space.lg,
+    paddingHorizontal: layout.screenPaddingX,
+    paddingTop: space.lg,
+    paddingBottom: space.xxl,
     gap: space.md,
   },
   postCard: {
@@ -421,7 +692,7 @@ const styles = StyleSheet.create({
   },
   mediaImage: {
     width: '100%',
-    height: 240,
+    height: 260,
     borderRadius: radius.chip,
     backgroundColor: colors.s2,
   },
@@ -443,6 +714,9 @@ const styles = StyleSheet.create({
   },
   commentsHeader: {
     marginTop: space.sm,
+  },
+  emptyCommentsText: {
+    paddingVertical: space.xs,
   },
   centerLoader: {
     paddingVertical: space.xl,
@@ -484,8 +758,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   composerWrap: {
-    paddingHorizontal: space.lg,
-    paddingVertical: space.md,
+    backgroundColor: colors.bg0,
+    paddingHorizontal: layout.screenPaddingX,
+    paddingTop: space.sm,
     borderTopWidth: borders.width,
     borderTopColor: colors.hairline,
   },
@@ -516,5 +791,44 @@ const styles = StyleSheet.create({
   },
   sendBtnDisabled: {
     opacity: 0.45,
+  },
+  menuSheetRoot: {
+    paddingBottom: space.xl,
+    gap: space.lg,
+  },
+  menuHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+  },
+  menuAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.full,
+    backgroundColor: colors.s2,
+    borderWidth: borders.width,
+    borderColor: colors.hairline,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  menuActionsList: {
+    gap: space.xs,
+  },
+  menuRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    minHeight: 52,
+    paddingVertical: space.xs,
+  },
+  menuIconTile: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.iconTile,
+    backgroundColor: colors.s2,
+    borderWidth: borders.width,
+    borderColor: colors.hairline,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

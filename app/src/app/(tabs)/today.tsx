@@ -56,7 +56,8 @@ import { CustomWaterModal } from '@/components/trackers/CustomWaterModal';
 import { WaterAlarmModal } from '@/components/trackers/WaterAlarmModal';
 import { useAuth } from '@/contexts/AuthContext';
 import { getDb } from '@/db';
-import { useCaliCash } from '@/hooks/useCaliCash';
+// CaliCash hidden from UI for now (keep code commented out)
+// import { useCaliCash } from '@/hooks/useCaliCash';
 import { useDiary } from '@/hooks/useDiary';
 import { useDeleteEntry, useEditEntry } from '@/hooks/useFoodEntries';
 import { useRooms } from '@/hooks/useRooms';
@@ -88,7 +89,8 @@ export default function TodayScreen() {
   const tracking = useTrackingPreferences();
   const [editingTracking, setEditingTracking] = useState(false);
   const { profile } = useAuth();
-  const { totalBalance: coinBalance } = useCaliCash();
+  // CaliCash hidden from UI for now (keep code commented out)
+  // const { totalBalance: coinBalance } = useCaliCash();
   const { currentTier, hasActiveAccess, isTrial } = useSubscription();
   const {
     currentGoalProfile,
@@ -273,10 +275,11 @@ export default function TodayScreen() {
           selectedDate={selectedDate}
           userName={userName}
           isPro={isPro}
-          coinBalance={coinBalance}
+          // CaliCash hidden from UI for now
+          // coinBalance={coinBalance}
           onSearchPress={() => setSearchOpen(true)}
           onUpgradePress={() => router.push('/paywall' as Href)}
-          onCoinPress={() => router.push('/wallet' as Href)}
+          // onCoinPress={() => router.push('/wallet' as Href)}
           onProfilePress={() => router.push('/(tabs)/me' as Href)}
         />
 

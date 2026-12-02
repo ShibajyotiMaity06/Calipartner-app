@@ -5,7 +5,6 @@ import Svg, { Circle } from 'react-native-svg';
 import type { GoalProfile, Sex } from '@calipartner/core';
 import { applyOnboardingTargetOverrides, macroRecommendation } from '@calipartner/core';
 import {
-  Badge,
   CheckIcon,
   ChevronLeftIcon,
   LinkButton,
@@ -198,7 +197,7 @@ export function CustomMacrosModal({ goal, sex, onClose }: CustomMacrosModalProps
           >
             {t('settingsV1.macrosTitle')}
           </Text>
-          <Badge variant="pro" label={t('onboardingV1.paywallColPro')} />
+          <View style={styles.headerSpacer} />
         </View>
 
         <ScrollView
@@ -444,6 +443,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: layout.screenPaddingX,
     paddingBottom: space.md,
+  },
+  headerSpacer: {
+    width: 40,
+    height: 40,
   },
   backButton: {
     width: 40,

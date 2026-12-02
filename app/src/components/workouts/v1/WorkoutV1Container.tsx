@@ -35,9 +35,13 @@ import { useCurrentLocalDate } from '@/hooks/useCurrentLocalDate';
 import { useSubscription } from '@/hooks/useSubscription';
 import { useTargets } from '@/hooks/useTargets';
 import { t } from '@/i18n';
+import type { ExpandedProgramSession, ProgramEnrollment } from '@calipartner/core';
 import {
+  completeProgramSession,
+  fetchProgramEnrollments,
   fetchWorkoutCommerceCatalog,
   fetchWorkoutPrograms,
+  startProgramEnrollment,
   type WorkoutCommerceCatalog,
   type WorkoutProgramWithUnlock,
 } from '@/services/workoutCommerceService';
@@ -53,6 +57,8 @@ import { ActiveWorkoutV1Screen } from './ActiveWorkoutV1Screen';
 import { AddExerciseModalV1 } from './AddExerciseModalV1';
 import { BuildingPlanV1Screen } from './BuildingPlanV1Screen';
 import { BuildPlanV1Screen, type GoalLabelKey } from './BuildPlanV1Screen';
+import { MyProgramV1Screen } from './MyProgramV1Screen';
+import { ProgramDetailV1Modal } from './ProgramDetailV1Modal';
 import { RebuildSheetV1 } from './RebuildSheetV1';
 import { UnlockProgramSheetV1 } from './UnlockProgramSheetV1';
 import { WorkoutCompleteV1Screen } from './WorkoutCompleteV1Screen';
@@ -71,7 +77,14 @@ export interface WorkoutV1ContainerProps {
 }
 
 type V1ScreenName =
-  'start' | 'active' | 'complete' | 'build_plan' | 'building_plan' | 'your_plan' | 'settings';
+  | 'start'
+  | 'active'
+  | 'complete'
+  | 'build_plan'
+  | 'building_plan'
+  | 'your_plan'
+  | 'settings'
+  | 'my_program';
 
 type BuildMode = 'initial' | 'retry' | 'credit_rebuild' | 'cooldown_rebuild';
 
@@ -141,6 +154,9 @@ export function WorkoutV1Container({
 
   const [programs, setPrograms] = useState<WorkoutProgramWithUnlock[]>([]);
   const [commerceCatalog, setCommerceCatalog] = useState<WorkoutCommerceCatalog | null>(null);
+  const [programEnrollments, setProgramEnrollments] = useState<Record<string, ProgramEnrollment>>(
+    {},
+  );
   const [seeAllProgramsOpen, setSeeAllProgramsOpen] = useState(false);
 
   const [customExercises, setCustomExercises] = useState<CatalogExercise[]>([]);
@@ -163,6 +179,15 @@ export function WorkoutV1Container({
   const [unlockProgramTarget, setUnlockProgramTarget] = useState<WorkoutProgramWithUnlock | null>(
     null,
   );
+  const [detailProgram, setDetailProgram] = useState<WorkoutProgramWithUnlock | null>(null);
+  const [activeProgramId, setActiveProgramId] = useState<string | null>(null);
+  const [programActionBusy, setProgramActionBusy] = useState(false);
+  const [activeProgramSession, setActiveProgramSession] = useState<{
+    programId: string;
+    sessionKey: string;
+    weekNumber: number;
+    isFinal: boolean;
+  } | null>(null);
   const [rebuildSheetOpen, setRebuildSheetOpen] = useState(false);
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
   const [completionSummary, setCompletionSummary] = useState<{
@@ -206,11 +231,20 @@ export function WorkoutV1Container({
       }
 
       const freeAvail = eligRes.free_program_available ?? isPro;
-      const catalog = await fetchWorkoutCommerceCatalog({
-        isPro,
-        freeProgramAvailable: freeAvail,
-      });
+      const [catalog, enrollmentList] = await Promise.all([
+        fetchWorkoutCommerceCatalog({
+          isPro,
+          freeProgramAvailable: freeAvail,
+        }),
+        fetchProgramEnrollments(user?.id),
+      ]);
       setCommerceCatalog(catalog);
+
+      const enrollmentMap: Record<string, ProgramEnrollment> = {};
+      for (const enr of enrollmentList) {
+        enrollmentMap[enr.program_id] = enr;
+      }
+      setProgramEnrollments(enrollmentMap);
 
       return { planRes, eligRes };
     } catch (err) {
@@ -231,6 +265,9 @@ export function WorkoutV1Container({
     setBuildError(null);
     setSelectedDayPreview(null);
     setUnlockProgramTarget(null);
+    setDetailProgram(null);
+    setActiveProgramSession(null);
+    setProgramActionBusy(false);
     setRebuildSheetOpen(false);
     setAddExerciseOpen(false);
     setHistoryModalOpen(initialScreen === 'history');
@@ -278,20 +315,74 @@ export function WorkoutV1Container({
     }
   };
 
-  const handlePressProgram = async (program: WorkoutProgramWithUnlock) => {
-    if (!program.unlocked) {
-      setSeeAllProgramsOpen(false);
-      setUnlockProgramTarget(program);
+  const handlePressProgram = (program: WorkoutProgramWithUnlock) => {
+    setSeeAllProgramsOpen(false);
+    setDetailProgram(program);
+  };
+
+  const handleOpenOrEnrollProgram = async (program: WorkoutProgramWithUnlock) => {
+    const existing = programEnrollments[program.id];
+    if (existing) {
+      setActiveProgramId(program.id);
+      setDetailProgram(null);
+      setScreen('my_program');
       return;
     }
 
-    const firstDay = program.days.find((d) => !d.is_rest && d.exercises.length > 0);
-    if (!firstDay) return;
-    setSeeAllProgramsOpen(false);
-    await handleStartDaySession({
-      ...firstDay,
-      name: `${program.title} · ${firstDay.name}`,
-    });
+    setProgramActionBusy(true);
+    try {
+      const enrolled = await startProgramEnrollment(program, effectiveDate, user?.id);
+      setProgramEnrollments((prev) => ({ ...prev, [program.id]: enrolled }));
+      setActiveProgramId(program.id);
+      setDetailProgram(null);
+      setScreen('my_program');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : t('common.errorTitle'));
+    } finally {
+      setProgramActionBusy(false);
+    }
+  };
+
+  const handleMarkProgramSessionComplete = async (
+    programId: string,
+    session: ExpandedProgramSession,
+    allFinished: boolean,
+  ) => {
+    setProgramActionBusy(true);
+    try {
+      const updated = await completeProgramSession(
+        programId,
+        session.sessionKey,
+        session.weekNumber,
+        allFinished,
+        user?.id,
+      );
+      if (updated) {
+        setProgramEnrollments((prev) => ({ ...prev, [programId]: updated }));
+      } else {
+        setProgramEnrollments((prev) => {
+          const cur = prev[programId];
+          if (!cur) return prev;
+          const nextKeys = cur.completed_session_keys.includes(session.sessionKey)
+            ? cur.completed_session_keys
+            : [...cur.completed_session_keys, session.sessionKey];
+          return {
+            ...prev,
+            [programId]: {
+              ...cur,
+              completed_session_keys: nextKeys,
+              current_week: Math.max(cur.current_week, session.weekNumber),
+              status: allFinished ? 'completed' : cur.status,
+              completed_at: allFinished ? new Date().toISOString() : cur.completed_at,
+            },
+          };
+        });
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : t('common.errorTitle'));
+    } finally {
+      setProgramActionBusy(false);
+    }
   };
 
   const runGeneratePlan = async (inputs: AiWorkoutInputs, mode: BuildMode) => {
@@ -434,6 +525,25 @@ export function WorkoutV1Container({
     };
     const stats = computeWorkoutCompleteStats(snapshot, priorBestsMap, Date.now());
     await workoutRedesignService.finishSession(activeSession.id, 7, true);
+    if (activeProgramSession) {
+      const { programId, sessionKey, weekNumber, isFinal } = activeProgramSession;
+      try {
+        const updated = await completeProgramSession(
+          programId,
+          sessionKey,
+          weekNumber,
+          isFinal,
+          user?.id,
+        );
+        if (updated) {
+          setProgramEnrollments((prev) => ({ ...prev, [programId]: updated }));
+        }
+      } catch {
+        // Session log itself is complete; manual mark complete remains available in My Program.
+      } finally {
+        setActiveProgramSession(null);
+      }
+    }
 
     const workoutName = activeSession.name || 'Workout';
     setActiveSession(null);
@@ -525,7 +635,32 @@ export function WorkoutV1Container({
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <View style={styles.root} testID={testID}>
-        {screen === 'active' && activeSession ? (
+        {screen === 'my_program' && activeProgramId && programEnrollments[activeProgramId] ? (
+          <MyProgramV1Screen
+            enrollment={programEnrollments[activeProgramId]!}
+            completing={programActionBusy}
+            onStartSession={(planDay, session) => {
+              const currentEnr = programEnrollments[activeProgramId];
+              const isFinal =
+                currentEnr != null &&
+                session.weekNumber >= currentEnr.program_snapshot.duration_weeks &&
+                currentEnr.completed_session_keys.length + 1 >=
+                  currentEnr.program_snapshot.duration_weeks *
+                    currentEnr.program_snapshot.days_per_week;
+              setActiveProgramSession({
+                programId: activeProgramId,
+                sessionKey: session.sessionKey,
+                weekNumber: session.weekNumber,
+                isFinal,
+              });
+              void handleStartDaySession(planDay);
+            }}
+            onMarkComplete={async (session, allFinished) => {
+              await handleMarkProgramSessionComplete(activeProgramId, session, allFinished);
+            }}
+            onBack={() => setScreen('start')}
+          />
+        ) : screen === 'active' && activeSession ? (
           <ActiveWorkoutV1Screen
             session={activeSession}
             weightUnit={settings.weight_unit}
@@ -850,6 +985,28 @@ export function WorkoutV1Container({
           }}
         />
 
+        {/* 48 · Program detail */}
+        <ProgramDetailV1Modal
+          visible={Boolean(detailProgram) && !unlockProgramTarget}
+          program={detailProgram}
+          hasEnrollment={Boolean(detailProgram && programEnrollments[detailProgram.id])}
+          catalog={commerceCatalog}
+          isPro={isPro}
+          freeProgramAvailable={freeProgramAvailable}
+          busy={programActionBusy}
+          onUnlock={() => {
+            if (!detailProgram) return;
+            const target = detailProgram;
+            setDetailProgram(null);
+            setUnlockProgramTarget(target);
+          }}
+          onStartOrContinue={() => {
+            if (!detailProgram) return;
+            void handleOpenOrEnrollProgram(detailProgram);
+          }}
+          onClose={() => setDetailProgram(null)}
+        />
+
         {/* 61 · Unlock program sheet */}
         <UnlockProgramSheetV1
           visible={Boolean(unlockProgramTarget)}
@@ -859,7 +1016,17 @@ export function WorkoutV1Container({
           freeProgramAvailable={freeProgramAvailable}
           onClose={() => setUnlockProgramTarget(null)}
           onUnlocked={() => {
+            const justUnlocked = unlockProgramTarget;
             setUnlockProgramTarget(null);
+            if (justUnlocked) {
+              const unlockedCopy: WorkoutProgramWithUnlock = { ...justUnlocked, unlocked: true };
+              setPrograms((prev) => prev.map((p) => (p.id === unlockedCopy.id ? unlockedCopy : p)));
+              void (async () => {
+                await handleOpenOrEnrollProgram(unlockedCopy);
+                await loadAll();
+              })();
+              return;
+            }
             void loadAll();
           }}
           onOpenPaywall={() => {

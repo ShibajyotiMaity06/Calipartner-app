@@ -75,6 +75,7 @@ export type LogFlowState =
   | 'fast'
   | 'scan'
   | 'photo'
+  | 'saved'
   | 'recipe'
   | 'quick_calories';
 
@@ -370,7 +371,7 @@ export function LogSheetModalV1({
 
               <View style={styles.rightBentoRow}>
                 <Pressable
-                  onPress={() => openFlow('recipe')}
+                  onPress={() => openFlow('saved')}
                   accessibilityRole="button"
                   accessibilityLabel={t('homeV1.saved')}
                   style={({ pressed }) => [
@@ -675,6 +676,20 @@ export function LogSheetModalV1({
           localDate={todayDate}
           initialTab="photo"
           autoStartPhoto
+          onClose={closeFlow}
+          onLogged={() => {
+            diaryEvents.emitChange();
+            handleCloseAll();
+          }}
+        />
+      ) : null}
+
+      {activeFlow === 'saved' ? (
+        <FoodLogModal
+          visible={visible}
+          defaultSection={currentSection}
+          localDate={todayDate}
+          initialTab="favorites"
           onClose={closeFlow}
           onLogged={() => {
             diaryEvents.emitChange();

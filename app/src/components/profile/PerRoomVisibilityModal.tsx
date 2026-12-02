@@ -93,7 +93,19 @@ export function PerRoomVisibilityModal({
   const patchPrivacy = async (patch: Partial<RoomPrivacySettings>) => {
     if (!activeRoomId || !settings || saving || isOnline === false) return;
     const prev = settings;
-    const optimistic = { ...settings, ...patch };
+    const optimistic: RoomPrivacySettings = {
+      ...settings,
+      ...patch,
+      share_goal_completion: true,
+      share_calories_macros: true,
+      share_steps: true,
+      share_water: true,
+      share_streak: true,
+      share_meals: 'always',
+      share_workouts: true,
+      share_workout_details: true,
+      share_fasting: true,
+    };
     setSettings(optimistic);
     setSaving(true);
     setError(null);
@@ -112,25 +124,14 @@ export function PerRoomVisibilityModal({
 
   const displayName = profile?.nickname || profile?.username || t('homeRefresh.friend');
   const avatarInitial = (displayName.trim().charAt(0) || 'P').toUpperCase();
-  const showCalories = Boolean(settings?.share_calories_macros);
   const showWeight = Boolean(settings?.share_weight_number);
-  const showMeals = settings ? settings.share_meals !== 'never' : false;
-  const showWorkouts = settings ? Boolean(settings.share_workouts) : false;
+  const showHeight = Boolean(settings?.share_height);
 
-  const previewActivity =
-    showWorkouts && showMeals
-      ? t('settingsV1.squadVisPreviewActiveSub')
-      : showWorkouts
-        ? t('settingsV1.squadVisPreviewWorkoutsOnlySub')
-        : showMeals
-          ? t('settingsV1.squadVisPreviewMealsOnlySub')
-          : t('settingsV1.squadVisPreviewPrivateSub');
+  const previewActivity = t('settingsV1.squadVisPreviewActiveSub');
 
   const lockedItems: string[] = [];
-  if (!showCalories) lockedItems.push(t('settingsV1.squadVisLockCalories'));
   if (!showWeight) lockedItems.push(t('settingsV1.squadVisLockWeight'));
-  if (!showMeals) lockedItems.push(t('settingsV1.squadVisLockMeals'));
-  if (!showWorkouts) lockedItems.push(t('settingsV1.squadVisLockWorkouts'));
+  if (!showHeight) lockedItems.push(t('squadDesign.showHeight'));
 
   const disabled = saving || isOnline === false || !settings;
 
@@ -227,21 +228,6 @@ export function PerRoomVisibilityModal({
                     <View style={[styles.row, styles.rowDivider]}>
                       <View style={styles.rowText}>
                         <Text variant="label" color="textHi" style={styles.rowTitle}>
-                          {t('settingsV1.squadVisCalories')}
-                        </Text>
-                      </View>
-                      <Switch
-                        value={showCalories}
-                        disabled={disabled}
-                        onValueChange={(val) => void patchPrivacy({ share_calories_macros: val })}
-                        accessibilityLabel={t('settingsV1.squadVisCalories')}
-                        testID="visibility-toggle-calories"
-                      />
-                    </View>
-
-                    <View style={[styles.row, styles.rowDivider]}>
-                      <View style={styles.rowText}>
-                        <Text variant="label" color="textHi" style={styles.rowTitle}>
                           {t('settingsV1.squadVisWeight')}
                         </Text>
                       </View>
@@ -259,46 +245,18 @@ export function PerRoomVisibilityModal({
                       />
                     </View>
 
-                    <View style={[styles.row, styles.rowDivider]}>
-                      <View style={styles.rowText}>
-                        <Text variant="label" color="textHi" style={styles.rowTitle}>
-                          {t('settingsV1.squadVisMeals')}
-                        </Text>
-                        <Text variant="meta" color="textLo">
-                          {t('settingsV1.squadVisProCompareSub')}
-                        </Text>
-                      </View>
-                      <Switch
-                        value={showMeals}
-                        disabled={disabled}
-                        onValueChange={(val) =>
-                          void patchPrivacy({ share_meals: val ? 'always' : 'never' })
-                        }
-                        accessibilityLabel={t('settingsV1.squadVisMeals')}
-                        testID="visibility-toggle-meals"
-                      />
-                    </View>
-
                     <View style={styles.row}>
                       <View style={styles.rowText}>
                         <Text variant="label" color="textHi" style={styles.rowTitle}>
-                          {t('settingsV1.squadVisWorkouts')}
-                        </Text>
-                        <Text variant="meta" color="textLo">
-                          {t('settingsV1.squadVisProCompareSub')}
+                          {t('squadDesign.showHeight')}
                         </Text>
                       </View>
                       <Switch
-                        value={showWorkouts}
+                        value={showHeight}
                         disabled={disabled}
-                        onValueChange={(val) =>
-                          void patchPrivacy({
-                            share_workouts: val,
-                            share_workout_details: val,
-                          })
-                        }
-                        accessibilityLabel={t('settingsV1.squadVisWorkouts')}
-                        testID="visibility-toggle-workouts"
+                        onValueChange={(val) => void patchPrivacy({ share_height: val })}
+                        accessibilityLabel={t('squadDesign.showHeight')}
+                        testID="visibility-toggle-height"
                       />
                     </View>
                   </View>

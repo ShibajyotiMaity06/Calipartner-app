@@ -21,14 +21,9 @@ export interface PrivacySettingsModalProps {
   onOpenPerRoom?: () => void;
 }
 const fields = [
-  ['share_goal_completion', 'roomAudit.goal'],
-  ['share_steps', 'roomAudit.steps'],
-  ['share_water', 'roomAudit.water'],
-  ['share_streak', 'roomAudit.logging'],
   ['share_weight_number', 'rooms.privacyModal.weight'],
   ['share_weight_progress', 'roomAudit.weightProgress'],
-  ['share_workouts', 'rooms.privacyModal.workouts'],
-  ['share_fasting', 'rooms.privacyModal.fasting'],
+  ['share_height', 'squadDesign.showHeight'],
 ] as const;
 export function PrivacySettingsModal({
   visible,
@@ -126,28 +121,26 @@ export function PrivacySettingsModal({
           ) : null}
           {settings ? (
             <Card>
-              <SwitchRow
-                title={t('rooms.privacyModal.mealItems')}
-                consequence={t('rooms.privacyModal.mealItemsConsequence')}
-                value={settings.share_meals !== 'never'}
-                disabled={disabled}
-                onValueChange={(value) => patch({ share_meals: value ? 'always' : 'never' })}
-                testID="switch-share-meal-items"
-              />
-              <SwitchRow
-                title={t('repairs.mealNutrition')}
-                value={settings.share_calories_macros}
-                disabled={disabled}
-                onValueChange={(value) => patch({ share_calories_macros: value })}
-                testID="switch-share-calories-macros"
-              />
               {fields.map(([key, label]) => (
                 <SwitchRow
                   key={key}
                   title={t(label)}
                   value={Boolean(settings[key])}
                   disabled={disabled}
-                  onValueChange={(value) => patch({ [key]: value })}
+                  onValueChange={(value) =>
+                    patch({
+                      [key]: value,
+                      share_goal_completion: true,
+                      share_calories_macros: true,
+                      share_steps: true,
+                      share_water: true,
+                      share_streak: true,
+                      share_meals: 'always',
+                      share_workouts: true,
+                      share_workout_details: true,
+                      share_fasting: true,
+                    })
+                  }
                   testID={`switch-${key.replaceAll('_', '-')}`}
                 />
               ))}

@@ -325,14 +325,13 @@ describe('Screens 26–28 Design System v1 Today & Log sheet', () => {
     expect(byId('today-header-date').props.children).toBe('MON · 23 NOV');
     expect(byId('today-greeting-title').props.children).toBe('Hello, Priya');
     expect(byId('today-upgrade-pill')).toBeTruthy();
-    expect(byId('today-coin-pill')).toBeTruthy();
+    expect(tree.root.findAllByProps({ testID: 'today-coin-pill' })).toHaveLength(0);
     expect(tree.root.findAllByProps({ testID: 'today-settings-button' })).toHaveLength(0);
 
     await act(async () => byId('today-upgrade-pill').props.onPress());
-    await act(async () => byId('today-coin-pill').props.onPress());
     await act(async () => byId('today-profile-avatar').props.onPress());
     expect(onUpgrade).toHaveBeenCalledOnce();
-    expect(onCoin).toHaveBeenCalledOnce();
+    expect(onCoin).not.toHaveBeenCalled();
     expect(onProfile).toHaveBeenCalledOnce();
 
     expect(byId('personal-day-open').props.accessibilityLabel).toBe('980 kcal left');
@@ -474,10 +473,17 @@ describe('Screens 26–28 Design System v1 Today & Log sheet', () => {
     await act(async () => byId('log-tile-describe').props.onPress());
     expect(tree.root.findByType('DescribeMealModal' as React.ElementType)).toBeTruthy();
 
-    // Return to picker and tap Post to feed
+    // Return to picker and open Saved -> mounts FoodLogModal with initialTab="favorites" (never Recipes)
     await act(async () =>
       tree.root.findByType('DescribeMealModal' as React.ElementType).props.onClose(),
     );
+    await act(async () => byId('log-tile-saved').props.onPress());
+    const savedModal = tree.root.findByType('FoodLogModal' as React.ElementType);
+    expect(savedModal.props.initialTab).toBe('favorites');
+    expect(tree.root.findAllByType('RecipeBrowseView' as React.ElementType)).toHaveLength(0);
+
+    // Return to picker and tap Post to feed
+    await act(async () => savedModal.props.onClose());
     await act(async () => byId('log-tile-post').props.onPress());
     expect(onClose).toHaveBeenCalledOnce();
     expect(mocks.routerPush).toHaveBeenCalledWith('/feed/create');

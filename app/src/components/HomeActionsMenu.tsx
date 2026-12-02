@@ -3,23 +3,25 @@ import { Animated, Easing, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Button, Text, controls, homeLayout, radius, space, useTheme } from '@calipartner/ui';
-import { useCaliCash } from '@/hooks/useCaliCash';
+import { Button, /* Text, */ controls, homeLayout, radius, space, useTheme } from '@calipartner/ui';
+// CaliCash hidden from UI for now (keep code commented out)
+// import { useCaliCash } from '@/hooks/useCaliCash';
 import { useSubscription } from '@/hooks/useSubscription';
 import { useBrowserModalBack } from '@/hooks/useBrowserModalBack';
 import { t } from '@/i18n';
-import { CoinAmount } from './avatar/CoinAmount';
-import { CoinRewardsModal } from './avatar/CoinRewardsModal';
+// import { CoinAmount } from './avatar/CoinAmount';
+// import { CoinRewardsModal } from './avatar/CoinRewardsModal';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 export function HomeActionsMenu() {
   const router = useRouter();
   const { colors, reduceMotion } = useTheme();
-  const { totalBalance: balance } = useCaliCash();
+  // CaliCash hidden from UI for now (keep code commented out)
+  // const { totalBalance: balance } = useCaliCash();
   const { currentTier, hasActiveAccess, loading, error } = useSubscription();
   const [open, setOpen] = useState(false);
-  const [rewards, setRewards] = useState<'invite' | 'earn' | null>(null);
+  // const [rewards, setRewards] = useState<'invite' | 'earn' | null>(null);
   const progress = useRef(new Animated.Value(0)).current;
   const close = () => setOpen(false);
   useBrowserModalBack(open, close);
@@ -118,6 +120,7 @@ export function HomeActionsMenu() {
               else router.push('/paywall');
             }}
           />
+          {/* CaliCash hidden from UI for now
           <View style={styles.balance}>
             <Button
               variant="tertiary"
@@ -153,11 +156,12 @@ export function HomeActionsMenu() {
               setRewards('earn');
             }}
           />
+          */}
         </View>
       )}
-      {rewards && (
+      {/* {rewards && (
         <CoinRewardsModal key={rewards} mode={rewards} onClose={() => setRewards(null)} />
-      )}
+      )} */}
     </View>
   );
 }

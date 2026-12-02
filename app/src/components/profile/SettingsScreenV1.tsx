@@ -354,7 +354,6 @@ export function SettingsScreenV1({ inTabs = false }: { inTabs?: boolean }) {
     {
       id: 'custom-macros',
       label: t('settingsV1.customMacros'),
-      badge: !isProTier ? t('onboardingV1.paywallColPro') : undefined,
       value:
         isProTier && currentGoalProfile
           ? `${Math.round(currentGoalProfile.protein_grams)}p · ${Math.round(currentGoalProfile.carb_grams)}c · ${Math.round(currentGoalProfile.fat_grams)}f`

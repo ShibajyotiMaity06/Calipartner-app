@@ -4,13 +4,14 @@ import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { homeLayout, space, useTheme } from '@calipartner/ui';
-import { CCBalance } from './avatar/CCBalance';
+// CaliCash hidden from UI for now (keep code commented out)
+// import { CCBalance } from './avatar/CCBalance';
 import { t } from '@/i18n';
 import { SubscriptionPill } from './subscription/SubscriptionPill';
 
 export function HeaderActions({
   testID = 'header-coach-icon',
-  coins = false,
+  coins: _coins = false,
   coach = false,
   showUpgrade = true,
 }: {
@@ -33,7 +34,7 @@ export function HeaderActions({
       }}
     >
       {showUpgrade ? <SubscriptionPill /> : null}
-      {coins ? <CCBalance /> : null}
+      {/* CaliCash hidden from UI for now {coins ? <CCBalance /> : null} */}
       {coach ? (
         <Button
           variant="tertiary"

@@ -13,6 +13,7 @@ import {
   Card,
   CheckIcon,
   ChevronLeftIcon,
+  CloseIcon,
   IconButton,
   LinkButton,
   PrimaryButton,
@@ -44,11 +45,15 @@ export interface PaywallV1StepProps {
   onContinueProSuccess: () => void;
   onContinueFree: () => void;
   onBack?: () => void;
+  onClose?: () => void;
   viewMode?: 'compare' | 'all_plans';
   onViewModeChange?: (mode: 'compare' | 'all_plans') => void;
+  initialDuration?: PaywallV1Duration;
+  checkoutReturn?: { tier: 'plus' | 'pro'; duration: RoomPeriod; requestId: string };
+  checkoutCancelled?: boolean;
 }
 
-type TableRow = {
+export type PaywallV1TableRow = {
   id: string;
   labelKey: TranslationKey;
   freeValue?: TranslationKey;
@@ -56,7 +61,7 @@ type TableRow = {
   isNew?: boolean;
 };
 
-const COMPARISON_ROWS: readonly TableRow[] = [
+export const PAYWALL_V1_COMPARISON_ROWS: readonly PaywallV1TableRow[] = [
   { id: 'coach', labelKey: 'onboardingV1.paywallRowCoach' },
   { id: 'adaptive', labelKey: 'onboardingV1.paywallRowAdaptive', isNew: true },
   { id: 'finder', labelKey: 'onboardingV1.paywallRowFinder' },
@@ -80,7 +85,7 @@ const COMPARISON_ROWS: readonly TableRow[] = [
   { id: 'recaps', labelKey: 'onboardingV1.paywallRowRecaps' },
 ];
 
-const DURATIONS: readonly {
+export const PAYWALL_V1_DURATIONS: readonly {
   id: PaywallV1Duration;
   months: number;
   titleKey: TranslationKey;
@@ -129,8 +134,12 @@ function formatMoney(amount: number, currency: string): string {
 export function PaywallV1Step({
   onContinueProSuccess,
   onContinueFree,
+  onClose,
   viewMode: controlledMode,
   onViewModeChange,
+  initialDuration,
+  checkoutReturn,
+  checkoutCancelled = false,
 }: PaywallV1StepProps): React.JSX.Element {
   const { session, profile } = useAuth();
   const {
@@ -149,16 +158,26 @@ export function PaywallV1Step({
     else setInternalMode(nextMode);
   };
 
-  const [selectedDuration, setSelectedDuration] = useState<PaywallV1Duration>('annual');
+  const [selectedDuration, setSelectedDuration] = useState<PaywallV1Duration>(
+    checkoutReturn?.duration ?? initialDuration ?? 'annual',
+  );
   const cached = Platform.OS === 'web' ? getCachedWebCatalog(session?.access_token) : undefined;
   const [catalog, setCatalog] = useState<DodoCatalogProduct[]>(cached?.products ?? []);
   const [webProvider, setWebProvider] = useState<WebPaymentProvider>(
     cached?.provider ?? 'razorpay',
   );
   const [actionLoading, setActionLoading] = useState(false);
-  const [awaitingWebhook, setAwaitingWebhook] = useState(false);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
-  const requestRef = useRef<{ key: string; id: string } | null>(null);
+  const [awaitingWebhook, setAwaitingWebhook] = useState(
+    Boolean(checkoutReturn) && !checkoutCancelled,
+  );
+  const [statusMessage, setStatusMessage] = useState<string | null>(
+    checkoutCancelled ? t('fixes.storeCancelled') : null,
+  );
+  const requestRef = useRef<{ key: string; id: string } | null>(
+    checkoutReturn
+      ? { key: `${checkoutReturn.tier}_${checkoutReturn.duration}`, id: checkoutReturn.requestId }
+      : null,
+  );
 
   useEffect(() => {
     if (Platform.OS !== 'web' || !profile?.id) return;
@@ -211,7 +230,8 @@ export function PaywallV1Step({
 
   const getPlanQuote = useCallback(
     (duration: PaywallV1Duration) => {
-      const meta = DURATIONS.find((item) => item.id === duration) ?? DURATIONS[0]!;
+      const meta =
+        PAYWALL_V1_DURATIONS.find((item) => item.id === duration) ?? PAYWALL_V1_DURATIONS[0]!;
       const nativePkg =
         Platform.OS !== 'web' ? findSubscriptionPackage(offerings, 'pro', duration) : null;
       const webProd =
@@ -389,7 +409,7 @@ export function PaywallV1Step({
           ) : null}
 
           <View style={styles.planCardsList} accessibilityRole="radiogroup">
-            {DURATIONS.map((plan) => {
+            {PAYWALL_V1_DURATIONS.map((plan) => {
               const quote = getPlanQuote(plan.id as RoomPeriod | 'monthly');
               const selected = selectedDuration === plan.id;
               return (
@@ -459,17 +479,28 @@ export function PaywallV1Step({
     <SafeAreaView style={styles.safe} testID="onboarding-screen-paywall">
       <View style={styles.compareTopBar}>
         <Badge variant="outlinePro" label={t('onboardingV1.paywallColPro')} />
-        <Pressable
-          onPress={() => void handleRestore()}
-          disabled={actionLoading}
-          accessibilityRole="button"
-          style={styles.restoreButton}
-          testID="btn-paywall-restore"
-        >
-          <Text variant="meta" color="textMid">
-            {t('onboardingV1.paywallRestore')}
-          </Text>
-        </Pressable>
+        <View style={styles.compareTopRight}>
+          <Pressable
+            onPress={() => void handleRestore()}
+            disabled={actionLoading}
+            accessibilityRole="button"
+            style={styles.restoreButton}
+            testID="btn-paywall-restore"
+          >
+            <Text variant="meta" color="textMid">
+              {t('onboardingV1.paywallRestore')}
+            </Text>
+          </Pressable>
+          {onClose ? (
+            <IconButton
+              icon={<CloseIcon size={16} color={colors.textHi} />}
+              size={44}
+              onPress={onClose}
+              accessibilityLabel={t('setup.closePremium')}
+              testID="btn-paywall-close"
+            />
+          ) : null}
+        </View>
       </View>
 
       <ScrollView
@@ -512,12 +543,12 @@ export function PaywallV1Step({
             </View>
           </View>
 
-          {COMPARISON_ROWS.map((row, idx) => (
+          {PAYWALL_V1_COMPARISON_ROWS.map((row, idx) => (
             <View
               key={row.id}
               style={[
                 styles.tableRow,
-                idx < COMPARISON_ROWS.length - 1 ? styles.tableRowDivider : null,
+                idx < PAYWALL_V1_COMPARISON_ROWS.length - 1 ? styles.tableRowDivider : null,
               ]}
             >
               <View style={styles.featureCol}>
@@ -649,6 +680,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  compareTopRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
   },
   restoreButton: {
     minHeight: layout.minTouchTarget,

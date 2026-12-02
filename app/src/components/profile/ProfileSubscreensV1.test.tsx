@@ -301,14 +301,20 @@ describe('Profile & Settings Design System v1 subscreens', () => {
 
     expect(state.getPrivacySettings).toHaveBeenCalledWith({}, 'r1');
     expect(tree!.root.findAllByType('LockIcon' as React.ElementType)).toHaveLength(2);
+    expect(tree!.root.findAllByProps({ testID: 'visibility-toggle-calories' })).toHaveLength(0);
+    expect(tree!.root.findAllByProps({ testID: 'visibility-toggle-meals' })).toHaveLength(0);
 
     await act(async () => {
-      byId('visibility-toggle-calories').props.onValueChange(true);
+      byId('visibility-toggle-weight').props.onValueChange(true);
     });
     expect(state.updatePrivacySettings).toHaveBeenCalledWith(
       {},
       'r1',
-      expect.objectContaining({ share_calories_macros: true }),
+      expect.objectContaining({
+        share_weight_number: true,
+        share_calories_macros: true,
+        share_meals: 'always',
+      }),
     );
   });
 

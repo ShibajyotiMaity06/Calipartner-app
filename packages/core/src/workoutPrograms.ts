@@ -1,20 +1,39 @@
 import type { CatalogExercise, GeneratedPlanDay } from './workoutRedesign.ts';
+import {
+  WORKOUT_PROGRAMS_DOCUMENT,
+  accentGridForProgram,
+  categoryForProgram,
+  expandProgramCalendar,
+  expandedSessionToPlanDay,
+  type ProgramPhase,
+  type StructuredWorkoutProgram,
+} from './workoutProgramCatalog.ts';
+
+export * from './workoutProgramCatalog.ts';
 
 export type WorkoutSetType = 'working' | 'warmup' | 'drop' | 'failure';
 
 export interface WorkoutProgramDefinition {
   id: string;
+  version: number;
   slug: string;
   title: string;
   subtitle: string;
+  tagline?: string;
   category: string;
+  level?: string;
+  goal_tags?: readonly string[];
+  equipment_options?: readonly string[];
   weeks_count: number;
   days_per_week: number;
   total_workouts: number;
   price_inr: number; // minor paise (19900 => ₹199)
-  price_usd: number; // minor cents (299 => $2.99)
+  price_usd: number; // minor cents (400 => $4.00)
   pro_discount_pct: number;
   store_product_id: string | null;
+  weekly_schedule?: readonly string[];
+  nutrition_note?: string;
+  phases?: readonly ProgramPhase[];
   accent_grid: number[];
   days: GeneratedPlanDay[];
 }
@@ -27,281 +46,40 @@ export const REBUILD_PACK_OFFER = Object.freeze({
   storeProductId: 'workout_rebuild_pack_3',
 });
 
-export const WORKOUT_PROGRAMS_SEED: readonly WorkoutProgramDefinition[] = [
-  {
-    id: 'abs-8w',
-    slug: '6-pack-abs-8-weeks',
-    title: '6-pack abs in 8 weeks',
-    subtitle: 'Core · 4 days a week',
-    category: 'Core',
-    weeks_count: 8,
-    days_per_week: 4,
-    total_workouts: 32,
-    price_inr: 19900,
-    price_usd: 299,
+export function toWorkoutProgramDefinition(p: StructuredWorkoutProgram): WorkoutProgramDefinition {
+  const calendar = expandProgramCalendar(p, '2026-01-05');
+  const firstWeekDays = calendar.sessions
+    .filter((s) => s.weekNumber === 1)
+    .map(expandedSessionToPlanDay);
+  const category = categoryForProgram(p);
+  return {
+    id: p.id,
+    version: p.version ?? 1,
+    slug: p.id,
+    title: p.title,
+    subtitle: `${category} · ${p.days_per_week} days a week`,
+    tagline: p.tagline,
+    category,
+    level: p.level,
+    goal_tags: p.goal_tags,
+    equipment_options: p.equipment_options,
+    weeks_count: p.duration_weeks,
+    days_per_week: p.days_per_week,
+    total_workouts: calendar.totalWorkouts,
+    price_inr: Math.round(p.price_inr * 100),
+    price_usd: Math.round(p.price_usd * 100),
     pro_discount_pct: 30,
-    store_product_id: 'program_abs_8w',
-    accent_grid: [1, 1, 0, 1, 0, 0],
-    days: [
-      {
-        weekday: 1,
-        is_rest: false,
-        name: 'Upper core & anti-extension',
-        about_minutes: 30,
-        exercises: [
-          {
-            id: 'ex-plank',
-            name: 'Plank',
-            primary_muscle: 'core',
-            equipment: 'bodyweight',
-            target_sets: 3,
-            target_reps: 45,
-            target_weight_kg: null,
-            rest_seconds: 60,
-            is_compound: false,
-          },
-          {
-            id: 'ex-cable-crunch',
-            name: 'Cable Crunch',
-            primary_muscle: 'core',
-            equipment: 'cable',
-            target_sets: 3,
-            target_reps: 15,
-            target_weight_kg: null,
-            rest_seconds: 60,
-            is_compound: false,
-          },
-          {
-            id: 'ex-hanging-knee-raise',
-            name: 'Hanging Knee Raise',
-            primary_muscle: 'core',
-            equipment: 'bodyweight',
-            target_sets: 3,
-            target_reps: 12,
-            target_weight_kg: null,
-            rest_seconds: 60,
-            is_compound: false,
-          },
-        ],
-      },
-      {
-        weekday: 3,
-        is_rest: false,
-        name: 'Obliques & rotational control',
-        about_minutes: 30,
-        exercises: [
-          {
-            id: 'ex-bicycle-crunch',
-            name: 'Bicycle Crunch',
-            primary_muscle: 'core',
-            equipment: 'bodyweight',
-            target_sets: 3,
-            target_reps: 20,
-            target_weight_kg: null,
-            rest_seconds: 45,
-            is_compound: false,
-          },
-          {
-            id: 'ex-pallof-press',
-            name: 'Pallof Press',
-            primary_muscle: 'core',
-            equipment: 'cable',
-            target_sets: 3,
-            target_reps: 12,
-            target_weight_kg: null,
-            rest_seconds: 60,
-            is_compound: false,
-          },
-          {
-            id: 'ex-side-plank',
-            name: 'Side Plank',
-            primary_muscle: 'core',
-            equipment: 'bodyweight',
-            target_sets: 3,
-            target_reps: 30,
-            target_weight_kg: null,
-            rest_seconds: 45,
-            is_compound: false,
-          },
-        ],
-      },
-    ],
-  },
-  {
-    id: 'posture-8w',
-    slug: 'fix-rounded-shoulders',
-    title: 'Fix rounded shoulders',
-    subtitle: 'Posture · 3 days a week',
-    category: 'Posture',
-    weeks_count: 8,
-    days_per_week: 3,
-    total_workouts: 24,
-    price_inr: 19900,
-    price_usd: 299,
-    pro_discount_pct: 30,
-    store_product_id: 'program_posture_8w',
-    accent_grid: [1, 0, 1, 1, 0, 1],
-    days: [
-      {
-        weekday: 1,
-        is_rest: false,
-        name: 'Scapular strength & rear delts',
-        about_minutes: 30,
-        exercises: [
-          {
-            id: 'ex-face-pull',
-            name: 'Face Pull',
-            primary_muscle: 'shoulders',
-            equipment: 'cable',
-            target_sets: 3,
-            target_reps: 15,
-            target_weight_kg: null,
-            rest_seconds: 60,
-            is_compound: false,
-          },
-          {
-            id: 'ex-lat-pulldown',
-            name: 'Lat Pulldown',
-            primary_muscle: 'back',
-            equipment: 'cable',
-            target_sets: 3,
-            target_reps: 12,
-            target_weight_kg: null,
-            rest_seconds: 90,
-            is_compound: true,
-          },
-          {
-            id: 'ex-dumbbell-row',
-            name: 'One-Arm Dumbbell Row',
-            primary_muscle: 'back',
-            equipment: 'dumbbell',
-            target_sets: 3,
-            target_reps: 10,
-            target_weight_kg: null,
-            rest_seconds: 90,
-            is_compound: true,
-          },
-        ],
-      },
-    ],
-  },
-  {
-    id: 'strength-foundations-8w',
-    slug: 'strength-foundations-8w',
-    title: 'Strength foundations',
-    subtitle: 'Full body · 3 days a week',
-    category: 'Strength',
-    weeks_count: 8,
-    days_per_week: 3,
-    total_workouts: 24,
-    price_inr: 24900,
-    price_usd: 399,
-    pro_discount_pct: 30,
-    store_product_id: 'program_strength_8w',
-    accent_grid: [1, 1, 1, 1, 0, 0],
-    days: [
-      {
-        weekday: 1,
-        is_rest: false,
-        name: 'Squat, Push & Pull A',
-        about_minutes: 45,
-        exercises: [
-          {
-            id: 'ex-bb-squat',
-            name: 'Barbell Squat',
-            primary_muscle: 'legs',
-            equipment: 'barbell',
-            target_sets: 3,
-            target_reps: 8,
-            target_weight_kg: null,
-            rest_seconds: 120,
-            is_compound: true,
-          },
-          {
-            id: 'ex-bb-bench-press',
-            name: 'Barbell Bench Press',
-            primary_muscle: 'chest',
-            equipment: 'barbell',
-            target_sets: 3,
-            target_reps: 8,
-            target_weight_kg: null,
-            rest_seconds: 90,
-            is_compound: true,
-          },
-          {
-            id: 'ex-barbell-row',
-            name: 'Barbell Row',
-            primary_muscle: 'back',
-            equipment: 'barbell',
-            target_sets: 3,
-            target_reps: 8,
-            target_weight_kg: null,
-            rest_seconds: 90,
-            is_compound: true,
-          },
-        ],
-      },
-    ],
-  },
-  {
-    id: 'hypertrophy-upper-6w',
-    slug: 'upper-body-sculpture-6w',
-    title: 'Upper body sculpture',
-    subtitle: 'Upper body · 4 days a week',
-    category: 'Hypertrophy',
-    weeks_count: 6,
-    days_per_week: 4,
-    total_workouts: 24,
-    price_inr: 24900,
-    price_usd: 399,
-    pro_discount_pct: 30,
-    store_product_id: 'program_upper_6w',
-    accent_grid: [0, 1, 1, 0, 1, 1],
-    days: [
-      {
-        weekday: 1,
-        is_rest: false,
-        name: 'Upper chest & shoulders',
-        about_minutes: 45,
-        exercises: [
-          {
-            id: 'ex-db-incline-press',
-            name: 'Incline Dumbbell Press',
-            primary_muscle: 'chest',
-            equipment: 'dumbbell',
-            target_sets: 4,
-            target_reps: 10,
-            target_weight_kg: null,
-            rest_seconds: 90,
-            is_compound: true,
-          },
-          {
-            id: 'ex-db-lateral-raise',
-            name: 'Dumbbell Lateral Raise',
-            primary_muscle: 'shoulders',
-            equipment: 'dumbbell',
-            target_sets: 4,
-            target_reps: 12,
-            target_weight_kg: null,
-            rest_seconds: 60,
-            is_compound: false,
-          },
-          {
-            id: 'ex-cable-tricep-pushdown',
-            name: 'Triceps Pushdown',
-            primary_muscle: 'arms',
-            equipment: 'cable',
-            target_sets: 3,
-            target_reps: 12,
-            target_weight_kg: null,
-            rest_seconds: 60,
-            is_compound: false,
-          },
-        ],
-      },
-    ],
-  },
-];
+    store_product_id: `program_${p.id.replace(/-/g, '_')}`,
+    weekly_schedule: p.weekly_schedule,
+    nutrition_note: p.nutrition_note,
+    phases: p.phases,
+    accent_grid: accentGridForProgram(p.id),
+    days: firstWeekDays,
+  };
+}
+
+export const WORKOUT_PROGRAMS_SEED: readonly WorkoutProgramDefinition[] =
+  WORKOUT_PROGRAMS_DOCUMENT.programs.map(toWorkoutProgramDefinition);
 
 /** Compute authoritative minor-unit price for a program given viewer Pro status & free slot. */
 export function calculateProgramPriceMinor(

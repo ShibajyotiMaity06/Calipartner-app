@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { FlatList, Linking, Platform, ScrollView, useWindowDimensions, View } from 'react-native';
+import { FlatList, Linking, Platform, useWindowDimensions, View } from 'react-native';
 import { useLocalSearchParams, useRouter, useScrollToTop, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, getTabBarHeight, space, TAB_BAR_INSET, Text, useTheme } from '@calipartner/ui';
@@ -25,16 +25,10 @@ import { FeedProfileOptions, PostActions, type PostAction } from './FeedActions'
 
 export function FeedTab() {
   const router = useRouter();
-  const { user, profile, isLoading } = useAuth();
+  const { user, isLoading } = useAuth();
   const [shared, setShared] = useState(false);
-  const initial = (profile?.nickname || profile?.username || user?.email || 'Y').slice(0, 1);
   return (
-    <FeedScreen
-      title={t('feed.title')}
-      onProfile={() => router.push('/(tabs)/me' as Href)}
-      profileInitial={initial}
-      testID="screen-feed"
-    >
+    <FeedScreen title={t('feed.title')} testID="screen-feed">
       {isLoading ? (
         <FeedStatus loading />
       ) : !user ? (
@@ -294,36 +288,42 @@ export function FeedPostScreen() {
       setError(feedErrorMessage(error));
     }
   };
+  if (isFeedId(postId) && !isLoading && !targets.loading && user && targets.currentGoalProfile) {
+    return <PostDetail key={user.id + postId} owner={user.id} id={postId} />;
+  }
+
   return (
     <FeedScreen title={t('feed.post')} back={back} testID="screen-feed-post">
       {!isFeedId(postId) ? (
         <FeedStatus empty={t('feed.missing')} />
-      ) : isLoading || (user && targets.loading) ? (
-        <FeedStatus loading />
-      ) : !user || !targets.currentGoalProfile ? (
+      ) : (
         <>
-          <FeedSignIn setup={!!user} onSignIn={() => void signIn(!!user)} />
-          {Platform.OS === 'web' && !user && (
-            <View style={styles.page}>
-              <Button
-                variant="tertiary"
-                label={t('feed.openApp')}
-                onPress={() => {
-                  void Linking.openURL('calipartner://feed/post/' + postId).catch(() =>
-                    setError(t('feed.openAppFailed')),
-                  );
-                }}
-              />
-            </View>
-          )}
-          {!!error && (
-            <Text accessibilityRole="alert" style={styles.status}>
-              {error}
-            </Text>
+          {isLoading || (user && targets.loading) ? (
+            <FeedStatus loading />
+          ) : (
+            <>
+              <FeedSignIn setup={!!user} onSignIn={() => void signIn(!!user)} />
+              {Platform.OS === 'web' && !user && (
+                <View style={styles.page}>
+                  <Button
+                    variant="tertiary"
+                    label={t('feed.openApp')}
+                    onPress={() => {
+                      void Linking.openURL('calipartner://feed/post/' + postId).catch(() =>
+                        setError(t('feed.openAppFailed')),
+                      );
+                    }}
+                  />
+                </View>
+              )}
+              {!!error && (
+                <Text accessibilityRole="alert" style={styles.status}>
+                  {error}
+                </Text>
+              )}
+            </>
           )}
         </>
-      ) : (
-        <PostDetail key={user.id + postId} owner={user.id} id={postId} />
       )}
     </FeedScreen>
   );

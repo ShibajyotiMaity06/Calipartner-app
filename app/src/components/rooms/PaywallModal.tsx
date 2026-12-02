@@ -1,33 +1,43 @@
-import { visualPrimitives } from '@calipartner/ui/tokens';
 import { useTheme as useAppearance } from '@calipartner/ui/theme';
-import { type as inputTypography } from '@calipartner/ui';
-import { type as typography } from '@calipartner/ui';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Platform,
   Linking,
   Modal,
+  Pressable,
   SafeAreaView,
   ScrollView,
   StyleSheet,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { PurchasesPackage } from 'react-native-purchases';
+import { Button, Card, controls, space, Text, useReducedMotion } from '@calipartner/ui';
 import {
-  Button,
-  Card,
-  controls,
-  radius,
-  space,
-  Text,
-  onboardingLayout,
-  useReducedMotion,
-} from '@calipartner/ui';
-import { t } from '@/i18n';
+  Badge,
+  Card as V1Card,
+  CheckIcon,
+  ChevronLeftIcon,
+  CloseIcon,
+  IconButton,
+  Radio as V1Radio,
+  ScreenTitle,
+  Text as V1Text,
+  borders as v1Borders,
+  colors as v1Colors,
+  fonts as v1Fonts,
+  layout as v1Layout,
+  radius as v1Radius,
+  space as v1Space,
+} from '@calipartner/ui/v1';
+import {
+  PAYWALL_V1_COMPARISON_ROWS,
+  PAYWALL_V1_DURATIONS,
+  type PaywallV1Duration,
+} from '@/components/onboarding/PaywallV1Step';
+import { getLocale, t } from '@/i18n';
 import { useAuth } from '@/contexts/AuthContext';
 import { openDodoPortal } from '@/services/dodoService';
 import {
@@ -41,6 +51,7 @@ import {
 import { generateClientUuid } from '@/services/foodService';
 import { findSubscriptionPackage } from '@/services/subscriptionPackages';
 import {
+  PRICING_PLANS,
   hasPlan,
   isCardlessPlusTrial,
   type CheckoutDuration,
@@ -48,7 +59,7 @@ import {
   type DodoCatalogProduct,
 } from '@calipartner/core';
 import { useBrowserModalBack } from '@/hooks/useBrowserModalBack';
-import { checkoutPrice, MAIN_PAYWALL_DURATIONS, PRO_BENEFITS } from './PaywallCheckout';
+import { checkoutPrice } from './PaywallCheckout';
 import { useSubscription } from '@/hooks/useSubscription';
 import { playClickSound, playSuccessSound } from '@/lib/sound';
 
@@ -77,26 +88,14 @@ export interface PaywallModalProps {
   checkoutCancelled?: boolean;
 }
 
-const COMING_SOON = [
-  'proPlan.voiceLogging',
-  'progressRefresh.coming',
-  'launch.measurements',
-  'launch.export',
-  'launch.matching',
-  'launch.seasons',
-  'launch.records',
-  'launch.collections',
-  'launch.weekly',
-] as const;
-const FREE_BENEFITS = ['proPlan.logs', 'proPlan.workoutCalendar', 'proPlan.pair'] as const;
-const COMPARISON_ROWS = [
-  ...FREE_BENEFITS.map((label) => ({ label, free: true, comingSoon: false })),
-  ...PRO_BENEFITS.map((label) => ({ label, free: false, comingSoon: false })),
-  ...(['launch.fasting', 'launch.recipes', 'launch.workouts', 'launch.priority'] as const).map(
-    (label) => ({ label, free: false, comingSoon: false }),
-  ),
-  { label: 'proPlan.voiceLogging' as const, free: false, comingSoon: true },
-];
+function formatMoney(amount: number, currency: string): string {
+  const locale = currency === 'INR' ? 'en-IN' : currency === 'USD' ? 'en-US' : getLocale();
+  return new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency,
+    ...(currency === 'INR' ? { maximumFractionDigits: 0 } : { maximumFractionDigits: 2 }),
+  }).format(amount);
+}
 
 const DEFAULT_FALLBACK_PRODUCTS: DodoCatalogProduct[] = [
   { key: 'pro_annual', currency: 'INR', amount: 2499, trialDays: 0 },
@@ -123,7 +122,7 @@ export function PaywallModal({
   const { colors: dark } = useAppearance();
   const styles = createStyles(dark);
 
-  const { session } = useAuth();
+  const { profile, session } = useAuth();
   const preparedCatalog =
     Platform.OS === 'web' ? getCachedWebCatalog(session?.access_token) : undefined;
   const reduceMotion = useReducedMotion();
@@ -140,7 +139,8 @@ export function PaywallModal({
   } = useSubscription();
 
   const selectedTier = checkoutReturn?.tier ?? 'pro';
-  const [selectedDuration, setSelectedDuration] = useState<RoomPeriod>(
+  const [viewMode, setViewMode] = useState<'compare' | 'all_plans'>('compare');
+  const [selectedDuration, setSelectedDuration] = useState<PaywallV1Duration>(
     checkoutReturn?.duration ?? preselectedDuration ?? 'annual',
   );
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
@@ -203,14 +203,9 @@ export function PaywallModal({
   }, [visible, preloadPrices, loadCatalog]);
 
   // Sub-modal states
-  const [showDiscountModal, setShowDiscountModal] = useState(false);
-  const [discountDismissed, setDiscountDismissed] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [showRestoreModal, setShowRestoreModal] = useState(false);
   const [restoreSuccess, setRestoreSuccess] = useState(false);
-  const [showPromoModal, setShowPromoModal] = useState(false);
-  const [promoCode, setPromoCode] = useState('');
-  const [promoMessage, setPromoMessage] = useState<string | null>(null);
 
   // A redirect is only a cue to poll our server; it never proves that payment succeeded.
   const returnedCheckoutId = checkoutReturn?.requestId ?? webRequest.current?.id;
@@ -256,25 +251,26 @@ export function PaywallModal({
     expectedWebSource,
   ]);
 
-  // Contextual Title (CaliPartner pricing, not room plan)
-  const contextualTitle = useMemo(() => {
-    if (trialExpired) return t('cardlessTrial.expiredTitle');
+  const detectedCurrency: 'INR' | 'USD' = useMemo(() => {
+    if (catalog[0]?.currency) return catalog[0].currency;
+    if (profile?.country && profile.country !== 'IN') return 'USD';
+    return getLocale().startsWith('en-US') ? 'USD' : 'INR';
+  }, [catalog, profile?.country]);
+
+  // Contextual Subtitle
+  const contextualSubtitle = useMemo(() => {
+    if (trialExpired) return t('cardlessTrial.expiredBody');
     switch (context) {
       case 'weekly_plan':
-        return t('fixNovember.lockedTitle');
+        return t('fixNovember.lockedBody');
       case 'room':
-        return roomPartnerName ? `Keep your room with ${roomPartnerName}` : 'Keep your room going';
-      case 'add_people':
-        return 'Add more people';
-      case 'coach':
-        return 'Unlock AI Coach';
-      case 'partner_finder':
-        return 'Find a workout partner';
+        return roomPartnerName
+          ? `Keep your room with ${roomPartnerName}. ${t('onboardingV1.paywallSubtitle')}`
+          : t('onboardingV1.paywallSubtitle');
       case 'keep_going':
-        return 'Keep your room going';
-      case 'general':
+        return `You'll become the plan holder. ${t('onboardingV1.paywallSubtitle')}`;
       default:
-        return t('proPlan.title');
+        return t('onboardingV1.paywallSubtitle');
     }
   }, [context, roomPartnerName, trialExpired]);
 
@@ -296,14 +292,55 @@ export function PaywallModal({
           undefined,
           findSubscriptionPackage(offerings, tier, duration),
         );
-  const mainDuration = selectedDuration === 'monthly' ? 'annual' : selectedDuration;
+
+  const getV1PlanQuote = (duration: PaywallV1Duration) => {
+    const meta =
+      PAYWALL_V1_DURATIONS.find((item) => item.id === duration) ?? PAYWALL_V1_DURATIONS[0]!;
+    const nativePkg =
+      Platform.OS !== 'web' ? findSubscriptionPackage(offerings, 'pro', duration) : null;
+    const webProd =
+      Platform.OS === 'web' ? catalog.find((item) => item.key === `pro_${duration}`) : undefined;
+    const checkoutQ = duration === 'monthly' ? null : quote('pro', duration as CheckoutDuration);
+    const fallbackPlan = detectedCurrency === 'INR' ? PRICING_PLANS.pro.inr : PRICING_PLANS.pro.usd;
+
+    const currency = webProd?.currency ?? nativePkg?.product.currencyCode ?? detectedCurrency;
+    const amount =
+      webProd?.amount ??
+      nativePkg?.product.price ??
+      (duration === 'monthly'
+        ? fallbackPlan.rawMonthly
+        : fallbackPlan.terms[duration as CheckoutDuration].amount);
+
+    const formattedTotal =
+      checkoutQ?.total ?? nativePkg?.product.priceString ?? formatMoney(amount, currency);
+    const monthlyRate = fallbackPlan.rawMonthly;
+    const regularForPeriod = monthlyRate * meta.months;
+    const perMonth = Math.round(amount / meta.months);
+    const formattedPerMonth = `${formatMoney(
+      currency === 'INR' ? perMonth : Math.round((amount / meta.months) * 100) / 100,
+      currency,
+    )} / month`;
+    const savePercent =
+      duration === 'monthly'
+        ? 0
+        : Math.max(0, Math.round(((regularForPeriod - amount) / regularForPeriod) * 100));
+
+    return {
+      ...meta,
+      currency,
+      amount,
+      formattedTotal,
+      formattedRegular: duration === 'annual' ? formatMoney(regularForPeriod, currency) : null,
+      formattedPerMonth,
+      savePercent,
+    };
+  };
+
+  const activeDuration: PaywallV1Duration = selectedDuration;
+  const selectedV1Quote = getV1PlanQuote(activeDuration);
   const managing = (hasActiveAccess && !cardlessActive) || requiresWebManagement;
   const requestClose = () => {
     if (completionPending || actionInFlight.current) return;
-    if (!hasActiveAccess && !discountDismissed && !completed.current) {
-      setShowDiscountModal(true);
-      return;
-    }
     onClose();
   };
   useBrowserModalBack(visible, requestClose, {
@@ -377,18 +414,28 @@ export function PaywallModal({
       }
 
       if (Platform.OS === 'web') {
+        if (duration === 'monthly') {
+          setStatusMessage(t('onboardingV1.paywallMonthlyStoreOnly'));
+          return;
+        }
         if (!catalog.length) {
           await loadCatalog();
           return;
         }
         const tier = 'pro';
-        if (duration === 'monthly' || !quote(tier, duration)) {
+        const webDuration = duration as CheckoutDuration;
+        if (!quote(tier, webDuration)) {
           setStatusMessage(t('fixes.priceUnavailable'));
           return;
         }
-        const key = `${tier}_${duration}`;
+        const key = `${tier}_${webDuration}`;
         if (webRequest.current?.key !== key) webRequest.current = { key, id: generateClientUuid() };
-        const result = await startWebCheckout(webProvider, tier, duration, webRequest.current.id);
+        const result = await startWebCheckout(
+          webProvider,
+          tier,
+          webDuration,
+          webRequest.current.id,
+        );
         if (result === 'pending') {
           setAwaitingEntitlement(true);
           setStatusMessage(t('fixes.paymentPending'));
@@ -403,7 +450,10 @@ export function PaywallModal({
         duration === selectedDuration
           ? matchedPackage
           : findSubscriptionPackage(offerings, 'pro', duration);
-      if (targetPackage && duration !== 'monthly' && quote('pro', duration)) {
+      const nativeCheckoutOk =
+        Boolean(targetPackage) &&
+        (duration === 'monthly' || Boolean(quote('pro', duration as CheckoutDuration)));
+      if (targetPackage && nativeCheckoutOk) {
         const success = await purchase(
           targetPackage,
           Boolean(isUpgrade),
@@ -476,13 +526,6 @@ export function PaywallModal({
     }
   };
 
-  const handleApplyPromoCode = () => {
-    const clean = promoCode.trim().toUpperCase();
-    if (!clean) return;
-
-    setPromoMessage(t('fixes.promoUnavailable'));
-  };
-
   const openUrl = (url: string) => {
     playClickSound();
     Linking.openURL(url).catch(() => {
@@ -498,7 +541,23 @@ export function PaywallModal({
         ? t('brandRepair.manage')
         : catalogError
           ? t('fixes.retryPrices')
-          : t('releaseUpdate.upgradeNow', { tier: t('proPlan.pro') });
+          : viewMode === 'all_plans'
+            ? t('onboardingV1.paywallAllContinuePeriod', {
+                price: selectedV1Quote.formattedTotal,
+                period: t(selectedV1Quote.periodKey),
+              })
+            : t('onboardingV1.paywallProCta');
+
+  const isCtaDisabled =
+    completionPending ||
+    actionLoading ||
+    (subscriptionLoading && !awaitingEntitlement) ||
+    (!managing &&
+      (catalogLoading ||
+        (!catalogError &&
+          !awaitingEntitlement &&
+          activeDuration !== 'monthly' &&
+          !quote('pro', activeDuration as CheckoutDuration))));
 
   return (
     <Modal
@@ -509,9 +568,9 @@ export function PaywallModal({
     >
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.container} testID="modal-paywall">
-          {/* Top Bar with Top-Left Close Button */}
+          {/* Top Bar (supports swipe-down dismiss) */}
           <View
-            style={styles.topBar}
+            style={styles.compareTopBar}
             testID="paywall-swipe-header"
             onTouchStart={(event) => {
               swipeStart.current = { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY };
@@ -527,65 +586,83 @@ export function PaywallModal({
                 requestClose();
             }}
           >
-            <Button
-              variant="tertiary"
-              fullWidth={false}
-              label={t('setup.closePremium')}
-              iconOnly
-              icon={
-                <Ionicons name="close-outline" color={dark.textHi} size={onboardingLayout.icon} />
-              }
-              onPress={requestClose}
-              disabled={completionPending}
-              accessibilityRole="button"
-              accessibilityLabel={t('setup.closePremium')}
-              style={styles.closeButton}
-              testID="btn-close-paywall"
-            />
-            <Text variant="heading" color={dark.textHi} style={styles.topBarTitle}>
-              {t('proPlan.title')}
-            </Text>
-            <View style={styles.closeButtonPlaceholder} />
+            {viewMode === 'all_plans' ? (
+              <IconButton
+                icon={<ChevronLeftIcon size={18} color={v1Colors.textHi} />}
+                size={44}
+                onPress={() => {
+                  setViewMode('compare');
+                  setStatusMessage(null);
+                }}
+                disabled={completionPending || actionLoading}
+                accessibilityLabel={t('onboarding.back')}
+                testID="btn-all-plans-back"
+              />
+            ) : (
+              <Badge variant="outlinePro" label={t('onboardingV1.paywallColPro')} />
+            )}
+
+            <View style={styles.topRightCluster}>
+              <TouchableOpacity
+                onPress={handleRestore}
+                accessibilityRole="button"
+                disabled={completionPending}
+                style={styles.restoreButton}
+                testID="btn-restore-purchases"
+              >
+                <V1Text variant="meta" color="textMid">
+                  {t('onboardingV1.paywallRestore')}
+                </V1Text>
+              </TouchableOpacity>
+              <IconButton
+                icon={<CloseIcon size={16} color={v1Colors.textHi} />}
+                size={44}
+                onPress={requestClose}
+                disabled={completionPending}
+                accessibilityLabel={t('setup.closePremium')}
+                testID="btn-close-paywall"
+              />
+            </View>
           </View>
 
           <ScrollView
+            style={styles.flexOne}
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
           >
-            {/* Header Titles */}
-            <View style={styles.headerBlock}>
-              <Text
-                variant="title1"
-                color={dark.textHi}
-                style={styles.titleText}
+            {viewMode === 'all_plans' ? (
+              <ScreenTitle
+                eyebrow={t('onboardingV1.paywallAllEyebrow')}
+                title={t('onboardingV1.paywallAllTitle')}
+                accentWord={t('onboardingV1.paywallAllAccent')}
+                subtitle={t('onboardingV1.paywallAllSubtitle')}
+                spacingBottom={v1Space.xl}
+                testID="all-plans-header"
+              />
+            ) : (
+              <ScreenTitle
+                title={
+                  trialExpired ? t('cardlessTrial.expiredTitle') : t('onboardingV1.paywallTitle')
+                }
+                accentWord={trialExpired ? undefined : t('onboardingV1.paywallAccent')}
+                subtitle={contextualSubtitle}
+                spacingBottom={v1Space.xl}
                 testID="text-paywall-title"
-              >
-                {contextualTitle}
-              </Text>
-              {context === 'keep_going' && (
-                <Text variant="body" color={dark.apricot} style={styles.keepGoingSubtitle}>
-                  {"You'll become the plan holder."}
-                </Text>
-              )}
-              {context === 'weekly_plan' && (
-                <Text variant="bodyS" color={dark.textHi}>
-                  {t('fixNovember.lockedBody')}
-                </Text>
-              )}
-            </View>
+              />
+            )}
 
             {/* Status / Error Banner if any */}
             {(statusMessage || subError || catalogError) && (
-              <Card elevation="s2" style={styles.statusBanner} testID="banner-paywall-status">
-                <Text
-                  variant="bodyS"
-                  color={dark.textHi}
+              <View style={styles.statusBanner} testID="banner-paywall-status">
+                <V1Text
+                  variant="meta"
+                  color="textHi"
                   accessibilityRole="alert"
                   accessibilityLiveRegion="polite"
                 >
                   {statusMessage ?? subError ?? catalogError}
-                </Text>
-              </Card>
+                </V1Text>
+              </View>
             )}
 
             {management && Platform.OS === 'web' && (
@@ -623,165 +700,180 @@ export function PaywallModal({
               </Card>
             )}
 
-            {/* Billing term selection */}
-            <View style={styles.durationToggleContainer} accessibilityRole="radiogroup">
-              {MAIN_PAYWALL_DURATIONS.map((duration) => (
-                <TouchableOpacity
-                  key={duration}
-                  onPress={() => setSelectedDuration(duration)}
-                  disabled={actionLoading || awaitingEntitlement}
-                  style={[
-                    styles.durationToggleItem,
-                    mainDuration === duration && styles.durationToggleSelected,
-                  ]}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: mainDuration === duration }}
-                  accessibilityLabel={t(`releaseUpdate.${duration}`)}
-                  testID={`toggle-duration-${duration}`}
-                >
-                  <Text variant="label">{t(`releaseUpdate.${duration}`)}</Text>
-                  <Text variant="micro" tabular>
-                    {quote('pro', duration)?.total}
-                  </Text>
-                  {duration === 'annual' && (
-                    <Text variant="micro" color={dark.actionInk}>
-                      {t('releaseUpdate.bestValue')}
-                    </Text>
-                  )}
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            {/* Symmetry 2-Column Minimal Comparison Table */}
-            <View style={styles.tableContainer}>
-              <View style={styles.tableHeaderRow}>
-                <View style={styles.featureCol} />
-                <View style={styles.checkCol}>
-                  <Text variant="label" color={dark.textMid} style={styles.colHeaderText}>
-                    {t('proPlan.free')}
-                  </Text>
-                </View>
-                <View style={styles.checkCol}>
-                  <Text variant="label" color={dark.apricot} style={styles.colHeaderText}>
-                    {t('proPlan.pro')}
-                  </Text>
-                </View>
-              </View>
-
-              {COMPARISON_ROWS.map((row) => {
-                const label = t(row.label);
-                return (
-                  <View key={row.label} style={styles.tableRow}>
-                    <View style={styles.featureCol}>
-                      <Text variant="bodyS" color={dark.textHi} style={styles.featureRowText}>
-                        {label}
-                      </Text>
-                    </View>
-                    <View style={styles.checkCol}>
-                      {row.free ? (
-                        <Ionicons name="checkmark" size={18} color={dark.textMid} />
-                      ) : (
-                        <Text color={dark.textLo} style={styles.dashText}>
-                          —
-                        </Text>
-                      )}
-                    </View>
-                    <View style={styles.checkCol}>
-                      {row.comingSoon ? (
-                        <View style={styles.comingSoonPill}>
-                          <Text
-                            variant="micro"
-                            color={dark.apricot}
-                            style={styles.comingSoonPillText}
-                          >
-                            {t('launch.soon')}
-                          </Text>
+            {viewMode === 'all_plans' ? (
+              <>
+                <View style={styles.planCardsList} accessibilityRole="radiogroup">
+                  {PAYWALL_V1_DURATIONS.map((plan) => {
+                    const q = getV1PlanQuote(plan.id);
+                    const selected = activeDuration === plan.id;
+                    return (
+                      <Pressable
+                        key={plan.id}
+                        onPress={() => {
+                          setSelectedDuration(plan.id);
+                          setStatusMessage(null);
+                        }}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected }}
+                        testID={`plan-option-${plan.id}`}
+                        style={[styles.planOptionCard, selected ? styles.planOptionSelected : null]}
+                      >
+                        <V1Radio selected={selected} />
+                        <View style={styles.planOptionMiddle}>
+                          <View style={styles.planOptionTitleRow}>
+                            <V1Text variant="rowTitle" color="textHi">
+                              {t(plan.titleKey)}
+                            </V1Text>
+                            {plan.id === 'annual' ? <Badge variant="bestValue" mini /> : null}
+                          </View>
+                          <V1Text variant="meta" color="textLo" tabular>
+                            {plan.id === 'monthly'
+                              ? t('onboardingV1.paywallBilledMonthly')
+                              : t('onboardingV1.paywallSavePercent', {
+                                  perMonth: q.formattedPerMonth,
+                                  percent: q.savePercent,
+                                })}
+                          </V1Text>
                         </View>
+                        <V1Text
+                          variant="numM"
+                          color="textHi"
+                          tabular
+                          testID={`plan-price-${plan.id}`}
+                        >
+                          {q.formattedTotal}
+                        </V1Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <V1Text variant="meta" color="textLo" style={styles.allPlansFootNote}>
+                  {t('onboardingV1.paywallAllFooterNote')}
+                </V1Text>
+              </>
+            ) : (
+              <View style={styles.tableWrapper}>
+                <View style={styles.proHighlightColumn} pointerEvents="none" />
+
+                <View style={styles.tableHeaderRow}>
+                  <View style={styles.featureCol}>
+                    <V1Text variant="meta" color="textLo">
+                      {t('onboardingV1.paywallColIncluded')}
+                    </V1Text>
+                  </View>
+                  <View style={styles.freeCol}>
+                    <V1Text variant="meta" color="textLo" style={styles.centerText}>
+                      {t('onboardingV1.paywallColFree')}
+                    </V1Text>
+                  </View>
+                  <View style={styles.proCol}>
+                    <Badge variant="pro" label={t('onboardingV1.paywallColPro')} mini />
+                  </View>
+                </View>
+
+                {PAYWALL_V1_COMPARISON_ROWS.map((row, idx) => (
+                  <View
+                    key={row.id}
+                    style={[
+                      styles.tableRow,
+                      idx < PAYWALL_V1_COMPARISON_ROWS.length - 1 ? styles.tableRowDivider : null,
+                    ]}
+                  >
+                    <View style={styles.featureCol}>
+                      <View style={styles.featureTitleWrap}>
+                        <V1Text variant="rowTitle" color="textHi" style={styles.featureText}>
+                          {t(row.labelKey)}
+                        </V1Text>
+                        {row.isNew ? <Badge variant="new" mini /> : null}
+                      </View>
+                    </View>
+                    <View style={styles.freeCol}>
+                      <V1Text variant="meta" color="textLo" style={styles.centerText}>
+                        {row.freeValue ? t(row.freeValue) : '—'}
+                      </V1Text>
+                    </View>
+                    <View style={styles.proCol}>
+                      {row.proValue ? (
+                        <V1Text variant="label" color="apricot" style={styles.proValueText}>
+                          {t(row.proValue)}
+                        </V1Text>
                       ) : (
-                        <Ionicons name="checkmark" size={18} color={dark.apricot} />
+                        <View style={styles.proCheckDot}>
+                          <CheckIcon size={12} color={v1Colors.onBrand} strokeWidth={2.8} />
+                        </View>
                       )}
                     </View>
                   </View>
-                );
-              })}
-            </View>
-
-            {/* Subtle Coming Soon for future roadmap */}
-            <View testID="paywall-coming-soon" style={styles.comingSoonWrap}>
-              <Text variant="label" color={dark.textMid} style={styles.comingSoonTitle}>
-                {t('launch.soon')}
-              </Text>
-              <Text variant="micro" color={dark.textLo} style={styles.comingSoonItems}>
-                {COMING_SOON.map((f) => t(f)).join(' · ')}
-              </Text>
-            </View>
-
-            {/* Promo Code Trigger */}
-            <Button
-              variant="secondary"
-              fullWidth={false}
-              label="Have a partner promo code? Enter code"
-              onPress={() => setShowPromoModal(true)}
-              style={styles.promoTrigger}
-              accessibilityRole="button"
-              accessibilityLabel="Have a partner promo code?"
-              testID="btn-promo-code"
-            />
+                ))}
+              </View>
+            )}
           </ScrollView>
 
-          {/* Primary CTA Block */}
+          {/* Bottom Dock matching Screenshot 2 */}
           <View style={styles.ctaBottomBar}>
-            <Text
-              variant="micro"
-              color={dark.textMid}
-              style={styles.renewalSentence}
-              testID="text-renewal-sentence"
-            >
-              {catalogLoading && !managing && (
-                <Text
-                  testID="paywall-pro-price-placeholder"
-                  variant="micro"
-                  accessibilityLiveRegion="polite"
-                >
-                  {t('fixes.loadingPrices')}{' '}
-                </Text>
-              )}
-              {quote('pro', mainDuration) && !managing
-                ? t('releaseUpdate.charged', { total: quote('pro', mainDuration)!.total }) +
-                  ' · ' +
-                  quote('pro', mainDuration)!.equivalent +
-                  '. '
-                : ''}
-              {t('proPlan.tax')}
-            </Text>
+            {viewMode === 'compare' && !managing ? (
+              <V1Card
+                variant="highlight"
+                style={styles.summaryOfferCard}
+                testID="paywall-selected-offer"
+              >
+                <V1Radio selected />
+                <View style={styles.summaryOfferMiddle}>
+                  <View style={styles.planOptionTitleRow}>
+                    <V1Text variant="rowTitle" color="textHi">
+                      {t(selectedV1Quote.titleKey)}
+                    </V1Text>
+                    {activeDuration === 'annual' ? <Badge variant="bestValue" mini /> : null}
+                  </View>
+                  <V1Text variant="meta" color="textLo" tabular>
+                    {activeDuration === 'monthly'
+                      ? t('onboardingV1.paywallBilledMonthly')
+                      : t('onboardingV1.paywallSavePercent', {
+                          perMonth: selectedV1Quote.formattedPerMonth,
+                          percent: selectedV1Quote.savePercent,
+                        })}
+                  </V1Text>
+                </View>
+                <View style={styles.priceRightCol}>
+                  {selectedV1Quote.formattedRegular ? (
+                    <V1Text variant="micro" color="textOff" tabular style={styles.strikePrice}>
+                      {selectedV1Quote.formattedRegular}
+                    </V1Text>
+                  ) : null}
+                  {catalogLoading ? (
+                    <Text
+                      testID="paywall-pro-price-placeholder"
+                      variant="micro"
+                      accessibilityLiveRegion="polite"
+                    >
+                      {t('fixes.loadingPrices')}
+                    </Text>
+                  ) : (
+                    <V1Text variant="numM" color="textHi" tabular testID="paywall-selected-price">
+                      {selectedV1Quote.formattedTotal}
+                    </V1Text>
+                  )}
+                </View>
+              </V1Card>
+            ) : catalogLoading && !managing ? (
+              <Text
+                testID="paywall-pro-price-placeholder"
+                variant="micro"
+                accessibilityLiveRegion="polite"
+                style={styles.renewalSentence}
+              >
+                {t('fixes.loadingPrices')}
+              </Text>
+            ) : null}
+
             <Button
               variant="primary"
               label={primaryCtaLabel}
               onPress={() => void handlePurchase()}
-              disabled={
-                completionPending ||
-                actionLoading ||
-                (subscriptionLoading && !awaitingEntitlement) ||
-                (!managing &&
-                  (catalogLoading ||
-                    (!catalogError && !awaitingEntitlement && !quote('pro', mainDuration))))
-              }
+              disabled={isCtaDisabled}
               testID="btn-paywall-cta"
               style={styles.ctaButton}
             />
-            {(trialExpired || onContinueFree) && (
-              <>
-                {trialExpired && <Text variant="bodyS">{t('cardlessTrial.expiredBody')}</Text>}
-                <Button
-                  variant="secondary"
-                  label={t('cardlessTrial.continueFree')}
-                  onPress={onContinueFree ?? onClose}
-                  disabled={completionPending}
-                  loading={completionPending}
-                  testID={onContinueFree ? 'continue-free-onboarding' : 'continue-free-after-trial'}
-                />
-              </>
-            )}
 
             {awaitingEntitlement ? (
               <Button
@@ -796,44 +888,89 @@ export function PaywallModal({
               />
             ) : null}
 
-            {/* Footer Links */}
+            {viewMode === 'compare' ? (
+              <View style={styles.dualLinksRow}>
+                <Pressable
+                  onPress={() => {
+                    setStatusMessage(null);
+                    setViewMode('all_plans');
+                  }}
+                  disabled={actionLoading}
+                  accessibilityRole="button"
+                  style={styles.dualLinkHit}
+                  testID="btn-see-other-plans"
+                >
+                  <V1Text variant="meta" color="textMid">
+                    {t('onboardingV1.paywallSeeOtherPlans')}
+                  </V1Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={onContinueFree ?? onClose}
+                  disabled={completionPending || actionLoading}
+                  accessibilityRole="button"
+                  style={styles.dualLinkHit}
+                  testID={
+                    onContinueFree
+                      ? 'continue-free-onboarding'
+                      : trialExpired
+                        ? 'continue-free-after-trial'
+                        : 'continue-free-paywall'
+                  }
+                >
+                  <V1Text variant="meta" color="textMid">
+                    {t('onboardingV1.paywallContinueFree')}
+                  </V1Text>
+                </Pressable>
+              </View>
+            ) : (
+              <View style={styles.centeredSecondary}>
+                <Pressable
+                  onPress={onContinueFree ?? onClose}
+                  disabled={completionPending || actionLoading}
+                  accessibilityRole="button"
+                  style={styles.dualLinkHit}
+                  testID={
+                    onContinueFree
+                      ? 'continue-free-onboarding'
+                      : trialExpired
+                        ? 'continue-free-after-trial'
+                        : 'continue-free-paywall'
+                  }
+                >
+                  <V1Text variant="meta" color="textMid">
+                    {t('onboardingV1.paywallContinueFree')}
+                  </V1Text>
+                </Pressable>
+              </View>
+            )}
+
             <View style={styles.footerLinksRow}>
-              <TouchableOpacity
-                onPress={handleRestore}
-                accessibilityRole="button"
-                disabled={completionPending}
-                style={styles.footerLink}
-                testID="btn-restore-purchases"
-              >
-                <Text variant="micro" color={dark.textLo}>
-                  {t('releaseUpdate.restorePurchases')}
-                </Text>
-              </TouchableOpacity>
-              <Text variant="micro" color={dark.hairlineLit}>
-                •
-              </Text>
+              <V1Text variant="micro" color="textLo" style={styles.renewalSentence}>
+                {t(selectedV1Quote.renewalKey)} · {t('proPlan.tax')}
+              </V1Text>
               <TouchableOpacity
                 onPress={() => openUrl('https://app.calipartner.site/terms')}
                 accessibilityRole="link"
                 style={styles.footerLink}
                 testID="link-paywall-terms"
               >
-                <Text variant="micro" color={dark.textLo}>
+                <V1Text variant="micro" color="textLo">
                   Terms
-                </Text>
+                </V1Text>
               </TouchableOpacity>
-              <Text variant="micro" color={dark.hairlineLit}>
+              <V1Text variant="micro" color="textOff">
                 •
-              </Text>
+              </V1Text>
               <TouchableOpacity
                 onPress={() => openUrl('https://app.calipartner.site/privacy')}
                 accessibilityRole="link"
                 style={styles.footerLink}
                 testID="link-paywall-privacy"
               >
-                <Text variant="micro" color={dark.textLo}>
+                <V1Text variant="micro" color="textLo">
                   Privacy
-                </Text>
+                </V1Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -903,493 +1040,207 @@ export function PaywallModal({
               </Card>
             </View>
           </Modal>
-
-          {/* O10 Partner Promo Code Modal */}
-          <Modal
-            visible={showPromoModal}
-            transparent
-            animationType={reduceMotion ? 'none' : 'fade'}
-            onRequestClose={() => setShowPromoModal(false)}
-          >
-            <View style={styles.modalBackdrop}>
-              <Card elevation="s1" style={styles.promoModalCard} testID="modal-promo-code">
-                <Text variant="heading" color={dark.textHi} style={styles.promoTitle}>
-                  Partner Promo Code
-                </Text>
-                <Text variant="bodyS" color={dark.textMid} style={styles.promoSubtitle}>
-                  Enter a partner collaboration code for 50% off your first year.
-                </Text>
-
-                <TextInput
-                  value={promoCode}
-                  onChangeText={setPromoCode}
-                  placeholder="e.g. PARTNER50"
-                  placeholderTextColor={dark.textLo}
-                  autoCapitalize="characters"
-                  style={[styles.promoInput, { fontFamily: inputTypography.body.fontFamily }]}
-                  testID="input-promo-code"
-                />
-
-                {promoMessage && (
-                  <Text variant="micro" color={dark.apricot} style={styles.promoFeedback}>
-                    {promoMessage}
-                  </Text>
-                )}
-
-                <Button
-                  variant="primary"
-                  label="Apply Code"
-                  onPress={handleApplyPromoCode}
-                  testID="btn-apply-promo"
-                  style={styles.applyBtn}
-                />
-                <Button
-                  variant="cancel"
-                  label={t('common.cancel')}
-                  onPress={() => {
-                    setShowPromoModal(false);
-                    setPromoCode('');
-                    setPromoMessage(null);
-                  }}
-                  testID="btn-cancel-promo"
-                />
-              </Card>
-            </View>
-          </Modal>
-
-          {/* Exit-Intent Discount Modal: 3 Months Pro Offer */}
-          <Modal
-            visible={showDiscountModal}
-            transparent
-            animationType={reduceMotion ? 'none' : 'fade'}
-            onRequestClose={() => {
-              setShowDiscountModal(false);
-              setDiscountDismissed(true);
-              onClose();
-            }}
-          >
-            <View style={styles.modalBackdrop}>
-              <Card elevation="s2" style={styles.discountModalCard} testID="modal-discount-offer">
-                <View style={styles.discountBadge}>
-                  <Text variant="micro" color={dark.onBrand} style={styles.discountBadgeText}>
-                    {t('discountOffer.badge')}
-                  </Text>
-                </View>
-                <Text variant="heading" color={dark.textHi} style={styles.discountTitle}>
-                  {t('discountOffer.title')}
-                </Text>
-                <Text variant="bodyS" color={dark.textMid} style={styles.discountSubtitle}>
-                  {t('discountOffer.subtitle')}
-                </Text>
-
-                <View style={styles.discountPriceBox}>
-                  <Text variant="title1" color={dark.apricot} tabular>
-                    {quote('pro', 'quarterly')?.total ?? '₹899'}
-                  </Text>
-                  <Text variant="label" color={dark.textMid}>
-                    {t('discountOffer.monthlyHint', {
-                      amount: quote('pro', 'quarterly')?.equivalent ?? '₹299 / mo',
-                    })}
-                  </Text>
-                </View>
-
-                <Button
-                  variant="primary"
-                  label={t('discountOffer.claim', {
-                    price: quote('pro', 'quarterly')?.total ?? '₹899',
-                  })}
-                  onPress={() => {
-                    setShowDiscountModal(false);
-                    setDiscountDismissed(true);
-                    void handlePurchase('quarterly');
-                  }}
-                  testID="btn-claim-discount"
-                  style={styles.discountCtaBtn}
-                />
-                <Button
-                  variant="cancel"
-                  label={t('discountOffer.decline')}
-                  onPress={() => {
-                    setShowDiscountModal(false);
-                    setDiscountDismissed(true);
-                    onClose();
-                  }}
-                  testID="btn-decline-discount"
-                />
-              </Card>
-            </View>
-          </Modal>
         </View>
       </SafeAreaView>
     </Modal>
   );
 }
 
+const PRO_COL_WIDTH = 72;
+
 const createStyles = (dark: ReturnType<typeof useAppearance>['colors']) =>
   StyleSheet.create({
     safeArea: {
       flex: 1,
-      backgroundColor: dark.bg0,
+      backgroundColor: v1Colors.bg0,
     },
     container: {
       flex: 1,
-      backgroundColor: dark.bg0,
+      backgroundColor: v1Colors.bg0,
     },
-    topBar: {
-      height: 56,
+    flexOne: {
+      flex: 1,
+    },
+    compareTopBar: {
+      paddingHorizontal: v1Layout.screenPaddingX,
+      paddingTop: v1Space.md,
+      minHeight: v1Layout.minTouchTarget,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      paddingHorizontal: space[4],
-      borderBottomWidth: 1,
-      borderBottomColor: dark.hairline,
     },
-    topBarTitle: {
-      fontWeight: '700',
-    },
-    closeButton: {
-      width: onboardingLayout.touch,
-      minHeight: onboardingLayout.touch,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    closeButtonPlaceholder: {
-      width: 44,
-    },
-    scrollContent: {
-      paddingHorizontal: space[4],
-      paddingTop: space[4],
-      paddingBottom: space[6],
-    },
-    badgeWrapper: {
-      alignItems: 'center',
-      marginBottom: space[3],
-    },
-    brandBadge: {
-      paddingHorizontal: space[3],
-      paddingVertical: space[1],
-      borderRadius: radius.full,
-      borderWidth: 1,
-      borderColor: dark.hairline,
-      backgroundColor: dark.s1,
+    topRightCluster: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: space[2],
+      gap: v1Space.sm,
     },
-    brandBadgeText: {
-      letterSpacing: 1.5,
-      fontWeight: '700',
+    restoreButton: {
+      minHeight: v1Layout.minTouchTarget,
+      justifyContent: 'center',
+      paddingHorizontal: v1Space.xs,
     },
-    headerBlock: {
-      marginBottom: space[4],
-      alignItems: 'center',
-    },
-    titleText: {
-      marginBottom: space[1],
-      fontWeight: '700',
-      textAlign: 'center',
-    },
-    keepGoingSubtitle: {
-      marginBottom: space[1],
-      textAlign: 'center',
+    scrollContent: {
+      paddingHorizontal: v1Layout.screenPaddingX,
+      paddingTop: v1Space.md,
+      paddingBottom: v1Space.xl,
     },
     statusBanner: {
       padding: space[3],
       marginBottom: space[3],
       backgroundColor: dark.s2,
+      borderRadius: v1Radius.card,
     },
-    tierSelectorRow: {
-      flexDirection: 'row',
-      gap: space[2],
-      marginBottom: space[3],
+    tableWrapper: {
+      position: 'relative',
     },
-    tierTab: {
-      flex: 1,
-      paddingVertical: space[2],
-      paddingHorizontal: space[3],
-      borderRadius: radius.control,
-      backgroundColor: dark.s1,
-      borderWidth: 1,
-      borderColor: dark.hairline,
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 2,
-    },
-    tierTabSelected: {
-      borderColor: dark.apricot,
-      backgroundColor: dark.s2,
-    },
-    tierTabText: {
-      letterSpacing: 1,
-      fontWeight: '700',
-    },
-    tableContainer: {
-      marginTop: space[3],
-      marginBottom: space[3],
-      borderTopWidth: 1,
-      borderTopColor: dark.hairline,
+    proHighlightColumn: {
+      position: 'absolute',
+      top: 0,
+      bottom: 0,
+      right: 0,
+      width: PRO_COL_WIDTH,
+      backgroundColor: v1Colors.s1,
+      borderRadius: v1Radius.control,
+      borderWidth: v1Borders.width,
+      borderColor: v1Colors.hairlineLit,
     },
     tableHeaderRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingVertical: space[2],
-      borderBottomWidth: 1,
-      borderBottomColor: dark.hairline,
-    },
-    colHeaderText: {
-      letterSpacing: 1,
-      fontWeight: '700',
-      textAlign: 'center',
+      paddingVertical: v1Space.md,
     },
     tableRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingVertical: space[3],
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: dark.hairline,
+      paddingVertical: v1Space.sm + 2,
+      minHeight: 40,
+    },
+    tableRowDivider: {
+      borderBottomWidth: v1Borders.width,
+      borderBottomColor: v1Colors.s2,
     },
     featureCol: {
       flex: 1,
-      paddingRight: space[2],
+      paddingRight: v1Space.sm,
     },
-    featureRowText: {
-      fontSize: 14,
-      lineHeight: 20,
+    featureTitleWrap: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: v1Space.xs + 2,
+      flexWrap: 'wrap',
     },
-    checkCol: {
+    featureText: {
+      fontFamily: v1Fonts.medium,
+      fontSize: 13,
+      lineHeight: 18,
+    },
+    freeCol: {
       width: 56,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    dashText: {
-      fontSize: 16,
+    proCol: {
+      width: PRO_COL_WIDTH,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
-    muchMoreText: {
+    centerText: {
       textAlign: 'center',
-      marginVertical: space[5],
-      fontStyle: 'italic',
-      letterSpacing: 0.5,
+      fontSize: 12,
     },
-    comingSoonWrap: {
-      backgroundColor: dark.s1,
-      padding: space[3],
-      borderRadius: radius.control,
-      marginBottom: space[4],
-      gap: space[1],
+    proValueText: {
+      fontFamily: v1Fonts.bold,
+      fontSize: 12,
+      textAlign: 'center',
     },
-    comingSoonTitle: {
-      letterSpacing: 0.5,
-      fontWeight: '700',
+    proCheckDot: {
+      width: 20,
+      height: 20,
+      borderRadius: v1Radius.full,
+      backgroundColor: v1Colors.apricot,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
-    comingSoonItems: {
-      lineHeight: 18,
+    planCardsList: {
+      gap: v1Space.md,
     },
-    sectionWrap: {
-      marginBottom: space[4],
-    },
-    sectionHeading: {
-      marginBottom: space[2],
-      fontWeight: '700',
-    },
-    durationToggleContainer: {
+    planOptionCard: {
       flexDirection: 'row',
-      backgroundColor: dark.s2,
-      borderRadius: radius.control,
-      padding: 3,
+      alignItems: 'center',
+      gap: v1Space.md,
+      backgroundColor: v1Colors.s1,
+      borderWidth: v1Borders.width,
+      borderColor: v1Colors.hairline,
+      borderRadius: v1Radius.optionCard,
+      paddingVertical: v1Space.lg,
+      paddingHorizontal: v1Space.lg,
     },
-    durationToggleItem: {
+    planOptionSelected: {
+      backgroundColor: v1Colors.s2,
+      borderWidth: v1Borders.selectedWidth,
+      borderColor: v1Colors.apricot,
+    },
+    planOptionMiddle: {
       flex: 1,
-      minHeight: 44,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: radius.control - 2,
-    },
-    durationToggleSelected: {
-      backgroundColor: dark.s3,
-      borderWidth: 1,
-      borderColor: dark.hairlineLit,
-    },
-    durationLabelWithChip: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: space[2],
-    },
-    quietChip: {
-      backgroundColor: dark.s1,
-      paddingHorizontal: 8,
-      paddingVertical: 2,
-      borderRadius: radius.full,
-      borderWidth: 0.5,
-      borderColor: dark.teal,
-    },
-    planCardsStack: {
-      gap: space[3],
-    },
-    planCard: {
-      width: '100%',
-      padding: space[4],
-      backgroundColor: dark.s1,
-      borderRadius: radius.card,
-      borderWidth: 1.5,
-      borderColor: dark.hairline,
-    },
-    planCardSelected: {
-      borderColor: dark.apricot,
-      backgroundColor: dark.s2,
-    },
-    planCardTopRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      marginBottom: space[2],
-    },
-    planRadioRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space[3],
-    },
-    radioCircle: {
-      width: 22,
-      height: 22,
-      borderRadius: visualPrimitives.radii[11],
-      borderWidth: 2,
-      borderColor: dark.hairlineLit,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    radioCircleActive: {
-      borderColor: dark.apricot,
-    },
-    radioDot: {
-      width: 10,
-      height: 10,
-      borderRadius: visualPrimitives.radii[5],
-      backgroundColor: dark.apricot,
-    },
-    planNameText: {
-      fontWeight: '800',
-      fontFamily: typography.body.fontFamily,
-      fontSize: 18,
-    },
-    trialBadge: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-      backgroundColor: dark.s3,
-      paddingHorizontal: space[2],
-      paddingVertical: 3,
-      borderRadius: radius.full,
-      borderWidth: 1,
-      borderColor: dark.apricot,
-    },
-    aiBadge: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-      backgroundColor: dark.s3,
-      paddingHorizontal: space[2],
-      paddingVertical: 3,
-      borderRadius: radius.full,
-      borderWidth: 1,
-      borderColor: dark.teal,
-    },
-    planSummaryText: {
-      lineHeight: 18,
-      marginBottom: space[2],
-    },
-    priceDivider: {
-      height: 1,
-      backgroundColor: dark.hairline,
-      marginVertical: space[2],
-    },
-    priceContainer: {
       gap: 2,
     },
-    priceMainRow: {
+    planOptionTitleRow: {
       flexDirection: 'row',
-      alignItems: 'baseline',
-      gap: space[2],
-    },
-    priceHighlight: {
-      fontWeight: '700',
-    },
-    usdText: {
-      fontVariant: ['tabular-nums'],
-    },
-    monthlyEquiv: {
-      fontWeight: '600',
-    },
-    trialSubNote: {
-      marginTop: 2,
-    },
-    whatYouGetCard: {
-      padding: space[4],
-      marginBottom: space[4],
-      backgroundColor: dark.s1,
-      borderRadius: radius.card,
-      borderWidth: 1,
-      borderColor: dark.hairline,
-    },
-    featuresHeaderRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
       alignItems: 'center',
-      marginBottom: space[3],
+      gap: v1Space.sm,
+      flexWrap: 'wrap',
     },
-    whatYouGetHeader: {
-      fontWeight: '700',
+    allPlansFootNote: {
+      textAlign: 'center',
+      marginTop: v1Space.xl,
     },
-    badgeQuiet: {
-      backgroundColor: dark.s2,
-      paddingHorizontal: space[2],
-      paddingVertical: 2,
-      borderRadius: radius.full,
-    },
-    comingSoonPill: {
-      backgroundColor: dark.s2,
-      paddingHorizontal: space[2],
-      paddingVertical: 2,
-      borderRadius: radius.full,
-      alignSelf: 'center',
-    },
-    comingSoonPillText: {
-      fontWeight: '600',
-      fontSize: 10,
-    },
-    whatYouGetItem: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      marginBottom: space[2],
-      gap: space[2],
-    },
-    checkIcon: {
-      marginTop: 2,
-    },
-    featureItemText: {
-      flex: 1,
-      lineHeight: 19,
-    },
-    promoTrigger: {
-      minHeight: 44,
+    centeredSecondary: {
       alignItems: 'center',
-      justifyContent: 'center',
-      marginVertical: space[2],
     },
     ctaBottomBar: {
-      padding: space[4],
-      borderTopWidth: 1,
-      borderTopColor: dark.hairline,
-      backgroundColor: dark.bg0,
+      paddingHorizontal: v1Layout.screenPaddingX,
+      paddingTop: v1Space.md,
+      paddingBottom: v1Space.md,
+      borderTopWidth: v1Borders.width,
+      borderTopColor: v1Colors.s2,
+      backgroundColor: v1Colors.bg0,
+      gap: v1Space.sm,
+    },
+    summaryOfferCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: v1Space.md,
+      paddingVertical: v1Space.md,
+      paddingHorizontal: v1Space.lg,
+    },
+    summaryOfferMiddle: {
+      flex: 1,
+      gap: 2,
+    },
+    priceRightCol: {
+      alignItems: 'flex-end',
+    },
+    strikePrice: {
+      textDecorationLine: 'line-through',
+      fontSize: 11,
     },
     ctaButton: {
       width: '100%',
-      marginBottom: space[2],
+    },
+    dualLinksRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: v1Space.xs,
+    },
+    dualLinkHit: {
+      minHeight: v1Layout.minTouchTarget,
+      justifyContent: 'center',
+      paddingHorizontal: v1Space.xs,
     },
     renewalSentence: {
       textAlign: 'center',
-      marginBottom: space[3],
-      lineHeight: 18,
+      fontSize: 11,
     },
     footerLinksRow: {
       flexDirection: 'row',
@@ -1424,11 +1275,6 @@ const createStyles = (dark: ReturnType<typeof useAppearance>['colors']) =>
       marginBottom: space[2],
       textAlign: 'center',
     },
-    successSubtitle: {
-      marginBottom: space[5],
-      textAlign: 'center',
-      lineHeight: 22,
-    },
     successDoneBtn: {
       width: '100%',
     },
@@ -1446,69 +1292,6 @@ const createStyles = (dark: ReturnType<typeof useAppearance>['colors']) =>
       textAlign: 'center',
     },
     resultCloseBtn: {
-      width: '100%',
-    },
-    promoModalCard: {
-      width: '100%',
-      maxWidth: 360,
-      padding: space[4],
-    },
-    promoTitle: {
-      marginBottom: space[1],
-    },
-    promoSubtitle: {
-      marginBottom: space[3],
-    },
-    promoInput: {
-      backgroundColor: dark.s2,
-      borderWidth: 1,
-      borderColor: dark.hairline,
-      borderRadius: radius.control,
-      height: 48,
-      paddingHorizontal: space[3],
-      color: dark.textHi,
-      fontFamily: typography.body.fontFamily,
-      fontSize: 16,
-      marginBottom: space[3],
-    },
-    promoFeedback: {
-      marginBottom: space[3],
-    },
-    applyBtn: {
-      width: '100%',
-      marginBottom: space[2],
-    },
-    discountModalCard: {
-      width: '100%',
-      maxWidth: 380,
-      padding: space[5],
-      alignItems: 'center',
-      gap: space[3],
-    },
-    discountBadge: {
-      paddingHorizontal: space[3],
-      paddingVertical: space[1],
-      borderRadius: radius.full,
-      backgroundColor: dark.apricot,
-    },
-    discountBadgeText: {
-      letterSpacing: 1.5,
-      fontWeight: '700',
-    },
-    discountTitle: {
-      textAlign: 'center',
-      fontWeight: '700',
-    },
-    discountSubtitle: {
-      textAlign: 'center',
-      lineHeight: 20,
-    },
-    discountPriceBox: {
-      alignItems: 'center',
-      paddingVertical: space[2],
-      gap: space[1],
-    },
-    discountCtaBtn: {
       width: '100%',
     },
   });

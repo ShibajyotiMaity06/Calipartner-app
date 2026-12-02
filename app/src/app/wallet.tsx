@@ -1,34 +1,29 @@
-import { CoinAmount } from '@/components/avatar/CoinAmount';
-import { useCoinCatalog } from '@/hooks/useCoinCatalog';
-import { WebCCPacks } from '@/components/avatar/WebCCPacks';
-import React, { useRef, useState } from 'react';
-import { Platform, ScrollView, StyleSheet, View } from 'react-native';
+// CaliCash hidden from UI for now (keep code commented out)
+// import { CoinAmount } from '@/components/avatar/CoinAmount';
+// import { useCoinCatalog } from '@/hooks/useCoinCatalog';
+// import { WebCCPacks } from '@/components/avatar/WebCCPacks';
+import React from 'react';
+import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import {
-  Button,
-  CoinIcon,
-  Skeleton,
-  Text,
-  space,
-  useTheme,
-  radius,
-  avatarLayout,
-} from '@calipartner/ui';
-import type { PurchasesPackage } from 'react-native-purchases';
-import { buyCaliCashPack, useCaliCash } from '@/hooks/useCaliCash';
-import { useNetworkStatus } from '@/hooks/useNetworkStatus';
-import { t, type TranslationKey, getLocale } from '@/i18n';
+import { Button, Text, space, useTheme } from '@calipartner/ui';
+// import type { PurchasesPackage } from 'react-native-purchases';
+// import { buyCaliCashPack, useCaliCash } from '@/hooks/useCaliCash';
+// import { useNetworkStatus } from '@/hooks/useNetworkStatus';
+import { t } from '@/i18n';
+/*
 const reasons: Record<string, TranslationKey> = {
   pack_purchase: 'avatar.packReason',
   pack_refund: 'avatar.refundReason',
   cosmetics: 'avatar.purchaseReason',
 };
+*/
 export default function WalletScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
+  /*
   const { state, refresh } = useCaliCash();
   const { packages, loading, refresh: reloadCatalog } = useCoinCatalog();
-  const { colors } = useTheme();
   const { isOnline } = useNetworkStatus();
   const [error, setError] = useState(false);
   const [pending, setPending] = useState(false);
@@ -55,6 +50,7 @@ export default function WalletScreen() {
       setBuying(null);
     }
   };
+  */
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg0 }]}>
       <View style={styles.header}>
@@ -65,15 +61,13 @@ export default function WalletScreen() {
           onPress={() => router.back()}
           testID="wallet-back-button"
         />
-        <Text variant="heading">{t('avatar.wallet')}</Text>
         <View style={styles.headerSpacer} />
       </View>
+      {/* CaliCash wallet UI hidden for now (keep code commented out)
       <ScrollView contentContainerStyle={styles.scrollContent}>
         {state ? (
           <>
-            <View
-              style={[styles.card, { backgroundColor: colors.s1, borderColor: colors.hairline }]}
-            >
+            <View style={[styles.card, { backgroundColor: colors.s1, borderColor: colors.hairline }]}>
               <Text>{t('avatar.total')}</Text>
               <CoinAmount large amount={state.balances.earned + state.balances.purchased} />
               <Text tabular>
@@ -84,9 +78,7 @@ export default function WalletScreen() {
               </Text>
             </View>
             <Text variant="heading">{t('avatar.buyCC')}</Text>
-            {isOnline === false ? (
-              <Text accessibilityRole="alert">{t('avatar.offline')}</Text>
-            ) : null}
+            {isOnline === false ? <Text accessibilityRole="alert">{t('avatar.offline')}</Text> : null}
             {Platform.OS === 'web' ? (
               <WebCCPacks />
             ) : loading && !packages.length ? (
@@ -111,8 +103,7 @@ export default function WalletScreen() {
                   loading={buying === pkg.identifier}
                   label={t('avatar.packBuy', {
                     amount:
-                      state.packs.find((p) => p.store_product_id === pkg.product.identifier)?.cc ??
-                      0,
+                      state.packs.find((p) => p.store_product_id === pkg.product.identifier)?.cc ?? 0,
                     price: pkg.product.priceString,
                   })}
                   onPress={() => void buy(pkg)}
@@ -121,9 +112,7 @@ export default function WalletScreen() {
               ))
             )}
             {error ? <Text accessibilityRole="alert">{t('avatar.purchaseError')}</Text> : null}
-            {pending ? (
-              <Text accessibilityLiveRegion="polite">{t('avatar.packPending')}</Text>
-            ) : null}
+            {pending ? <Text accessibilityLiveRegion="polite">{t('avatar.packPending')}</Text> : null}
             <Text variant="heading">{t('avatar.history')}</Text>
             {state.ledger.length === 0 ? (
               <Text>{t('avatar.emptyHistory')}</Text>
@@ -144,6 +133,10 @@ export default function WalletScreen() {
           </>
         ) : null}
       </ScrollView>
+      */}
+      <View style={styles.scrollContent}>
+        <Text color={colors.textMid}>{t('common.back')}</Text>
+      </View>
     </SafeAreaView>
   );
 }
@@ -158,18 +151,4 @@ const styles = StyleSheet.create({
   },
   headerSpacer: { width: 64 },
   scrollContent: { padding: space[4], gap: space[3] },
-  card: {
-    padding: space[4],
-    borderRadius: radius.card,
-    borderWidth: avatarLayout.borderWidth,
-    gap: space[2],
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[3],
-    paddingVertical: space[3],
-    borderBottomWidth: avatarLayout.borderWidth,
-  },
-  flex: { flex: 1 },
 });

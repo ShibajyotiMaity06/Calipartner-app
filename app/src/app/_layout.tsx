@@ -256,10 +256,7 @@ function AppearanceStack() {
       screenOptions={({ route }) => ({
         // Main tabs and avatar pages integrate the same controls alongside their own title.
         // Authentication, onboarding and actual conversations keep their focused layout.
-        headerShown:
-          /^(profile\/|notifications\/|recipes\/|fasting$|weekly-plan$|plan-review$|paywall$)/.test(
-            route.name,
-          ),
+        headerShown: /^(weekly-plan$|plan-review$)$/.test(route.name),
         header: () => (
           <View
             style={{

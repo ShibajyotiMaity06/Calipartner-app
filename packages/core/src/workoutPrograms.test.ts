@@ -1,25 +1,144 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   EXERCISE_CATALOG,
   REBUILD_PACK_OFFER,
+  WORKOUT_PROGRAMS_DOCUMENT,
   WORKOUT_PROGRAMS_SEED,
   calculateProgramPriceMinor,
   computeWorkoutCompleteStats,
+  expandProgramCalendar,
+  expandedSessionToPlanDay,
   formatMinorCurrency,
   inferMusclesForDayName,
+  parseProgressionRule,
   suggestExercisesForFocus,
 } from './index';
 
-describe('workoutPrograms pure helpers', () => {
+describe('workoutPrograms pure helpers & calendar expansion', () => {
+  it('matches packages/core/src/workout_programs.json exactly', () => {
+    const dir = dirname(fileURLToPath(import.meta.url));
+    const diskJson = JSON.parse(readFileSync(join(dir, 'workout_programs.json'), 'utf8'));
+    expect(WORKOUT_PROGRAMS_DOCUMENT).toEqual(diskJson);
+    expect(WORKOUT_PROGRAMS_SEED).toHaveLength(3);
+    expect(WORKOUT_PROGRAMS_SEED.map((p) => p.id)).toEqual([
+      'abs-8-week',
+      'boulder-shoulders-12-week',
+      'lean-16-week',
+    ]);
+    expect(WORKOUT_PROGRAMS_SEED[0]!.price_inr).toBe(19900);
+    expect(WORKOUT_PROGRAMS_SEED[0]!.price_usd).toBe(400);
+  });
+
   it('computes free, Pro discounted, and Pro free-slot program prices accurately', () => {
     expect(calculateProgramPriceMinor(19900, false, 30, false)).toBe(19900);
     expect(calculateProgramPriceMinor(19900, true, 30, true)).toBe(0);
     expect(calculateProgramPriceMinor(19900, true, 30, false)).toBe(13930);
+    expect(calculateProgramPriceMinor(400, false, 30, false)).toBe(400);
+    expect(calculateProgramPriceMinor(400, true, 30, true)).toBe(0);
+    expect(calculateProgramPriceMinor(400, true, 30, false)).toBe(280);
     expect(REBUILD_PACK_OFFER.rebuildsCount).toBe(3);
+  });
+
+  it('expands abs-8-week across 8 weeks with set/hold, rep/hold, and rest-drop progressions', () => {
+    const abs = WORKOUT_PROGRAMS_DOCUMENT.programs[0]!;
+    const cal = expandProgramCalendar(abs, '2026-12-07');
+    expect(cal.totalWeeks).toBe(8);
+    expect(cal.totalDays).toBe(56);
+    expect(cal.totalWorkouts).toBe(32);
+
+    const w1d1 = cal.sessions.find((s) => s.sessionKey === 'w1-d1')!;
+    const w2d1 = cal.sessions.find((s) => s.sessionKey === 'w2-d1')!;
+    expect(w1d1.date).toBe('2026-12-07');
+    expect(w2d1.date).toBe('2026-12-14');
+    // Foundation Week 2 adds 1 set and +5s to every hold
+    expect(w1d1.exercises[1]!.sets).toBe(3);
+    expect(w1d1.exercises[1]!.duration_sec).toBe(30);
+    expect(w2d1.exercises[1]!.sets).toBe(4);
+    expect(w2d1.exercises[1]!.duration_sec).toBe(35);
+
+    // Build phase Week 4 (+1 week in Build phase) adds 1 rep / +3s hold
+    const w3d1 = cal.sessions.find((s) => s.sessionKey === 'w3-d1')!;
+    const w4d1 = cal.sessions.find((s) => s.sessionKey === 'w4-d1')!;
+    expect(w3d1.exercises[0]!.reps).toBe('12 per side');
+    expect(w4d1.exercises[0]!.reps).toBe('13 per side');
+    expect(w4d1.exercises[1]!.duration_sec).toBe(43);
+
+    // Define phase Week 8 (-10s rest from Week 6, AMRAP finisher test note)
+    const w8d1 = cal.sessions.find((s) => s.sessionKey === 'w8-d1')!;
+    expect(w8d1.exercises[0]!.rest_sec).toBe(20);
+    expect(w8d1.progressionSummary).toContain('AMRAP finisher');
+  });
+
+  it('expands boulder-shoulders-12-week and lean-16-week including compound jumps and deload weeks', () => {
+    const boulder = WORKOUT_PROGRAMS_DOCUMENT.programs[1]!;
+    const boulderCal = expandProgramCalendar(boulder, '2026-12-07');
+    expect(boulderCal.totalWeeks).toBe(12);
+    expect(boulderCal.totalWorkouts).toBe(60);
+
+    const w3Push = boulderCal.sessions.find((s) => s.sessionKey === 'w3-d1')!;
+    expect(w3Push.exercises[0]!.weight_delta_kg).toBe(5); // +2.5 kg * 2 weeks in Foundation
+    const w6Push = boulderCal.sessions.find((s) => s.sessionKey === 'w6-d1')!;
+    expect(w6Push.exercises[0]!.sets).toBe(6); // 5 base + 1 main-lift set in week 6
+    const w12Push = boulderCal.sessions.find((s) => s.sessionKey === 'w12-d1')!;
+    expect(w12Push.isDeload).toBe(true);
+    expect(w12Push.exercises[0]!.sets).toBe(4); // round(5 * 0.7) = 4
+
+    const lean = WORKOUT_PROGRAMS_DOCUMENT.programs[2]!;
+    const leanCal = expandProgramCalendar(lean, '2026-12-07');
+    expect(leanCal.totalWeeks).toBe(16);
+    expect(leanCal.totalWorkouts).toBe(80);
+    const w3Cardio = leanCal.sessions.find((s) => s.sessionKey === 'w3-d6')!;
+    expect(w3Cardio.durationMin).toBe(35); // Base cardio 30 + 5 in week 3
+    const w7Circuit = leanCal.sessions.find((s) => s.sessionKey === 'w7-d3')!;
+    expect(w7Circuit.exercises[0]!.rounds).toBe(5); // 4 base + 1 round every 2 weeks (week 7 = +1)
+    const w16Cardio = leanCal.sessions.find((s) => s.sessionKey === 'w16-d6')!;
+    expect(w16Cardio.isDeload).toBe(true);
+    expect(w16Cardio.exercises[0]!.duration_min).toBe(24); // round(40 * 0.6) = 24
+
+    // Converts expanded session to active workout plan day
+    const planDay = expandedSessionToPlanDay(w3Push);
+    expect(planDay.is_rest).toBe(false);
+    expect(planDay.exercises.length).toBe(5);
+  });
+
+  it('preserves user enrollment calendar stability via pinned program_snapshot when catalog updates to v2', () => {
+    const absV1 = WORKOUT_PROGRAMS_DOCUMENT.programs[0]!;
+    const pinnedCalV1 = expandProgramCalendar(absV1, '2026-12-07');
+    const simulatedV2 = {
+      ...absV1,
+      version: 2,
+      duration_weeks: 10,
+      weekly_schedule: ['Day B', 'Day A', 'Rest', 'Day B', 'Day A', 'Rest', 'Rest'],
+    };
+    const liveCalV2 = expandProgramCalendar(simulatedV2, '2026-12-07');
+    expect(pinnedCalV1.programVersion).toBe(1);
+    expect(pinnedCalV1.totalWeeks).toBe(8);
+    expect(liveCalV2.programVersion).toBe(2);
+    expect(liveCalV2.totalWeeks).toBe(10);
+    // Expanding from user's pinned snapshot continues using v1 layout cleanly
+    expect(expandProgramCalendar(absV1, '2026-12-07').sessions[0]!.scheduleSlot).toBe('Day A');
+    expect(liveCalV2.sessions[0]!.scheduleSlot).toBe('Day B');
+  });
+
+  it('parses progression_rule strings and falls back safely on unknown rules', () => {
+    expect(
+      parseProgressionRule('Add 2.5 kg to the top set of each compound lift every week.'),
+    ).toMatchObject({ kind: 'linear', compound_weight_step_kg: 2.5, every_n_weeks: 1 });
+    expect(parseProgressionRule('Week 12 is a deload: cut all sets by 30 percent.')).toMatchObject({
+      kind: 'peak_deload',
+      deload_week: 12,
+    });
+    expect(parseProgressionRule('Train by feel and stop two reps shy of failure.')).toEqual({
+      kind: 'none',
+    });
   });
 
   it('formats INR and USD minor units cleanly', () => {
     expect(formatMinorCurrency(19900, 'INR')).toBe('₹199');
+    expect(formatMinorCurrency(400, 'USD')).toBe('$4');
     expect(formatMinorCurrency(299, 'USD')).toBe('$2.99');
     expect(formatMinorCurrency(0, 'INR')).toBe('₹0');
   });
@@ -72,6 +191,5 @@ describe('workoutPrograms pure helpers', () => {
         previousWeightKg: 60,
       },
     ]);
-    expect(WORKOUT_PROGRAMS_SEED.length).toBeGreaterThanOrEqual(4);
   });
 });

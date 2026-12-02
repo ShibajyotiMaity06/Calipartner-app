@@ -627,6 +627,7 @@ export interface RoomPrivacySettings {
   share_workout_details: boolean;
   share_calories_macros: boolean;
   share_meals: 'never' | 'per_meal' | 'always';
+  share_height?: boolean;
   share_weight_number: boolean;
   share_weight_progress: boolean;
   share_fasting: boolean;

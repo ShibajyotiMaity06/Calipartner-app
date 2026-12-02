@@ -96,10 +96,10 @@ export interface TodayHeaderV1Props {
   selectedDate: string;
   userName: string;
   isPro: boolean;
-  coinBalance: number | null;
+  coinBalance?: number | null;
   onSearchPress?: () => void;
   onUpgradePress: () => void;
-  onCoinPress: () => void;
+  onCoinPress?: () => void;
   onProfilePress: () => void;
 }
 
@@ -107,10 +107,10 @@ export function TodayHeaderV1({
   selectedDate,
   userName,
   isPro,
-  coinBalance,
+  coinBalance: _coinBalance,
   onSearchPress,
   onUpgradePress,
-  onCoinPress,
+  onCoinPress: _onCoinPress,
   onProfilePress,
 }: TodayHeaderV1Props): React.JSX.Element {
   const cleanInitial = (userName.trim().slice(0, 1) || 'P').toUpperCase();
@@ -169,6 +169,7 @@ export function TodayHeaderV1({
         </Text>
 
         <View style={styles.headerActions}>
+          {/* CaliCash hidden from UI for now
           {coinBalance != null ? (
             <Pressable
               onPress={onCoinPress}
@@ -185,6 +186,7 @@ export function TodayHeaderV1({
               </Text>
             </Pressable>
           ) : null}
+          */}
 
           <Pressable
             onPress={onProfilePress}

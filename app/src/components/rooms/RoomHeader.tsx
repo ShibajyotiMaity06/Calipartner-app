@@ -4,7 +4,6 @@ import { setStringAsync } from 'expo-clipboard';
 import { Avatar, Button, Sheet, Text, homeLayout } from '@calipartner/ui';
 import {
   BellIcon,
-  ChatBubbleIcon,
   ChevronDownIcon,
   ChevronLeftIcon,
   CloseIcon,
@@ -59,15 +58,15 @@ export function RoomHeader({
   currentUserId,
   pendingRequestsCount,
   activeSegment,
-  chatUnreadCount = 0,
+  chatUnreadCount: _chatUnreadCount = 0,
   typingText,
   collapsed = false,
   onSelectSegment,
   onOpenInbox,
   onOpenSettings,
   onOpenPrivacy,
-  onOpenProfile,
-  profileInitial,
+  onOpenProfile: _onOpenProfile,
+  profileInitial: _profileInitial,
   onOpenSwitcher,
   onBack,
   onSwitchRoom,
@@ -211,7 +210,7 @@ export function RoomHeader({
               {currentRoom ? (
                 <View style={localStyles.subMetaRow}>
                   <V1Text variant="meta" color="textLo" style={localStyles.flexShrink}>
-                    {t('squadV1.membersCount', { count: currentRoom.member_count })} · {sponsorText}
+                    {sponsorText}
                   </V1Text>
                   <Pressable
                     onPress={() => void copy()}
@@ -231,16 +230,6 @@ export function RoomHeader({
             <View style={localStyles.iconGroup}>
               <View style={localStyles.badgeAnchor}>
                 <IconButton
-                  icon={<ChatBubbleIcon size={18} color={colors.textHi} />}
-                  accessibilityLabel={t('squadDesign.chat')}
-                  onPress={() => onSelectSegment('chat')}
-                  testID="btn-room-open-chat"
-                />
-                {chatUnreadCount > 0 ? <View style={localStyles.dotBadge} /> : null}
-              </View>
-
-              <View style={localStyles.badgeAnchor}>
-                <IconButton
                   icon={<BellIcon size={18} color={colors.textHi} />}
                   accessibilityLabel={t('rooms.inboxModal.title')}
                   onPress={onOpenInbox}
@@ -255,24 +244,6 @@ export function RoomHeader({
                 onPress={() => setPanel('actions')}
                 testID="btn-room-options"
               />
-
-              {onOpenProfile ? (
-                <Pressable
-                  onPress={onOpenProfile}
-                  hitSlop={4}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('tabs.me')}
-                  style={({ pressed }) => [
-                    localStyles.profileAvatarBtn,
-                    pressed ? localStyles.pressedOpacity : null,
-                  ]}
-                  testID="btn-room-profile-avatar"
-                >
-                  <V1Text variant="buttonS" color="onBrand">
-                    {(profileInitial?.trim().slice(0, 1) || 'Y').toUpperCase()}
-                  </V1Text>
-                </Pressable>
-              ) : null}
             </View>
           </View>
 
