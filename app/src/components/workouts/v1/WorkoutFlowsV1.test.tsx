@@ -133,8 +133,10 @@ vi.mock('@calipartner/ui/v1', async () => {
       testID?: string;
     }) => React.createElement('SecondaryButton', { onPress, testID }, title),
     Segmented: 'Segmented',
+    ShareUploadIcon: 'ShareUploadIcon',
     Sheet: ({ visible, children, ...rest }: Record<string, unknown>) =>
       visible ? React.createElement('Sheet', rest, children as React.ReactNode) : null,
+    SparkIcon: 'SparkIcon',
     Text: ({ children, ...rest }: Record<string, unknown>) =>
       React.createElement('Text', rest, children as React.ReactNode),
     TrophyIcon: 'TrophyIcon',

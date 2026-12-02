@@ -2,12 +2,14 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { calculateProgramPriceMinor, formatMinorCurrency } from '@calipartner/core';
 import {
+  Badge,
   Card,
   CheckIcon,
   CloseIcon,
   LinkButton,
   PrimaryButton,
   Sheet,
+  SparkIcon,
   Text,
   borders,
   colors,
@@ -105,6 +107,14 @@ export function UnlockProgramSheetV1({
 
   const canClaimFree = isPro && (catalog?.free_program_available ?? freeProgramAvailable);
   const formattedPrice = formatMinorCurrency(effectiveMinor, currency);
+  const formattedBasePrice = formatMinorCurrency(baseMinor, currency);
+  const discountedAfterFreeMinor = calculateProgramPriceMinor(
+    baseMinor,
+    true,
+    program.pro_discount_pct,
+    false,
+  );
+  const formattedAfterFreePrice = formatMinorCurrency(discountedAfterFreeMinor, currency);
 
   const handleUnlock = async () => {
     if (busy) return;
@@ -187,14 +197,31 @@ export function UnlockProgramSheetV1({
         <View style={styles.priceBlock}>
           <View style={styles.priceRow}>
             <Text variant="displayL" color="textHi" tabular testID="unlock-program-price">
-              {canClaimFree ? t('workoutsV1.proBadge') : formattedPrice}
+              {canClaimFree ? t('workoutsV1.unlockFreeBadge') : formattedPrice}
             </Text>
-            <Text variant="meta" color="textLo" style={styles.priceUnit}>
-              {canClaimFree ? t('youV1.freeProgramAvailable') : t('workoutsV1.oneTimeLabel')}
-            </Text>
+            {canClaimFree || (isPro && effectiveMinor < baseMinor) ? (
+              <>
+                <Text variant="meta" color="textLo" tabular style={styles.strikePrice}>
+                  {formattedBasePrice}
+                </Text>
+                <Badge
+                  variant="pro"
+                  label={
+                    canClaimFree
+                      ? t('workoutsV1.proBadge')
+                      : t('workoutsV1.proDiscountBadge', { pct: program.pro_discount_pct })
+                  }
+                  mini
+                />
+              </>
+            ) : (
+              <Text variant="meta" color="textLo" style={styles.priceUnit}>
+                {t('workoutsV1.oneTimeLabel')}
+              </Text>
+            )}
           </View>
           <Text variant="meta" color="textMid">
-            {t('workoutsV1.lifetimeYours')}
+            {canClaimFree ? t('workoutsV1.unlockFreeSub') : t('workoutsV1.lifetimeYours')}
           </Text>
         </View>
 
@@ -215,8 +242,19 @@ export function UnlockProgramSheetV1({
           ))}
         </View>
 
-        {!isPro ? (
+        {canClaimFree ? (
           <Card variant="inner" style={styles.proPromoCard}>
+            <SparkIcon size={16} color={colors.apricot} />
+            <Text variant="meta" color="textMid" style={styles.flexOne}>
+              {t('workoutsV1.proAfterFreeNote', {
+                pct: program.pro_discount_pct,
+                price: formattedAfterFreePrice,
+              })}
+            </Text>
+          </Card>
+        ) : !isPro ? (
+          <Card variant="inner" style={styles.proPromoCard}>
+            <SparkIcon size={16} color={colors.apricot} />
             <Text variant="meta" color="textMid" style={styles.flexOne}>
               {t('workoutsV1.proProgramPromo')}
             </Text>
@@ -320,6 +358,9 @@ const styles = StyleSheet.create({
   },
   priceUnit: {
     paddingBottom: space.xs,
+  },
+  strikePrice: {
+    textDecorationLine: 'line-through',
   },
   bullets: {
     gap: space.sm,

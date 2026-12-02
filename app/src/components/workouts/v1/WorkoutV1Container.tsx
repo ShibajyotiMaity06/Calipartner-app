@@ -59,6 +59,7 @@ import { BuildingPlanV1Screen } from './BuildingPlanV1Screen';
 import { BuildPlanV1Screen, type GoalLabelKey } from './BuildPlanV1Screen';
 import { MyProgramV1Screen } from './MyProgramV1Screen';
 import { ProgramDetailV1Modal } from './ProgramDetailV1Modal';
+import { ProgramUnlockedV1Screen } from './ProgramUnlockedV1Screen';
 import { RebuildSheetV1 } from './RebuildSheetV1';
 import { UnlockProgramSheetV1 } from './UnlockProgramSheetV1';
 import { WorkoutCompleteV1Screen } from './WorkoutCompleteV1Screen';
@@ -84,6 +85,7 @@ type V1ScreenName =
   | 'building_plan'
   | 'your_plan'
   | 'settings'
+  | 'program_unlocked'
   | 'my_program';
 
 type BuildMode = 'initial' | 'retry' | 'credit_rebuild' | 'cooldown_rebuild';
@@ -180,6 +182,9 @@ export function WorkoutV1Container({
     null,
   );
   const [detailProgram, setDetailProgram] = useState<WorkoutProgramWithUnlock | null>(null);
+  const [unlockedCelebrationProgram, setUnlockedCelebrationProgram] =
+    useState<WorkoutProgramWithUnlock | null>(null);
+  const [myProgramInitialSchedule, setMyProgramInitialSchedule] = useState(false);
   const [activeProgramId, setActiveProgramId] = useState<string | null>(null);
   const [programActionBusy, setProgramActionBusy] = useState(false);
   const [activeProgramSession, setActiveProgramSession] = useState<{
@@ -266,6 +271,8 @@ export function WorkoutV1Container({
     setSelectedDayPreview(null);
     setUnlockProgramTarget(null);
     setDetailProgram(null);
+    setUnlockedCelebrationProgram(null);
+    setMyProgramInitialSchedule(false);
     setActiveProgramSession(null);
     setProgramActionBusy(false);
     setRebuildSheetOpen(false);
@@ -320,7 +327,11 @@ export function WorkoutV1Container({
     setDetailProgram(program);
   };
 
-  const handleOpenOrEnrollProgram = async (program: WorkoutProgramWithUnlock) => {
+  const handleOpenOrEnrollProgram = async (
+    program: WorkoutProgramWithUnlock,
+    openSchedule = false,
+  ) => {
+    setMyProgramInitialSchedule(openSchedule);
     const existing = programEnrollments[program.id];
     if (existing) {
       setActiveProgramId(program.id);
@@ -635,10 +646,28 @@ export function WorkoutV1Container({
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <View style={styles.root} testID={testID}>
-        {screen === 'my_program' && activeProgramId && programEnrollments[activeProgramId] ? (
+        {screen === 'program_unlocked' && unlockedCelebrationProgram ? (
+          <ProgramUnlockedV1Screen
+            program={unlockedCelebrationProgram}
+            userFirstName={userFirstName}
+            busy={programActionBusy}
+            onStartWeekOne={() => {
+              const target = unlockedCelebrationProgram;
+              setUnlockedCelebrationProgram(null);
+              void handleOpenOrEnrollProgram(target, false);
+            }}
+            onSeeSchedule={() => {
+              const target = unlockedCelebrationProgram;
+              setUnlockedCelebrationProgram(null);
+              void handleOpenOrEnrollProgram(target, true);
+            }}
+          />
+        ) : screen === 'my_program' && activeProgramId && programEnrollments[activeProgramId] ? (
           <MyProgramV1Screen
+            key={`${activeProgramId}-${String(myProgramInitialSchedule)}`}
             enrollment={programEnrollments[activeProgramId]!}
             completing={programActionBusy}
+            initialScheduleOpen={myProgramInitialSchedule}
             onStartSession={(planDay, session) => {
               const currentEnr = programEnrollments[activeProgramId];
               const isFinal =
@@ -1021,8 +1050,20 @@ export function WorkoutV1Container({
             if (justUnlocked) {
               const unlockedCopy: WorkoutProgramWithUnlock = { ...justUnlocked, unlocked: true };
               setPrograms((prev) => prev.map((p) => (p.id === unlockedCopy.id ? unlockedCopy : p)));
+              setUnlockedCelebrationProgram(unlockedCopy);
+              setScreen('program_unlocked');
               void (async () => {
-                await handleOpenOrEnrollProgram(unlockedCopy);
+                try {
+                  const enrolled = await startProgramEnrollment(
+                    unlockedCopy,
+                    effectiveDate,
+                    user?.id,
+                  );
+                  setProgramEnrollments((prev) => ({ ...prev, [unlockedCopy.id]: enrolled }));
+                  setActiveProgramId(unlockedCopy.id);
+                } catch {
+                  // Retry handled gracefully when tapping Start week 1
+                }
                 await loadAll();
               })();
               return;

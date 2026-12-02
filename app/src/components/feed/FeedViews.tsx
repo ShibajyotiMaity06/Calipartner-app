@@ -23,42 +23,7 @@ import {
 } from './FeedPrimitives';
 import { FeedProfileOptions, PostActions, type PostAction } from './FeedActions';
 
-export function FeedTab() {
-  const router = useRouter();
-  const { user, isLoading } = useAuth();
-  const [shared, setShared] = useState(false);
-  return (
-    <FeedScreen title={t('feed.title')} testID="screen-feed">
-      {isLoading ? (
-        <FeedStatus loading />
-      ) : !user ? (
-        <FeedSignIn onSignIn={() => router.push('/auth/sign-in?mode=signin')} />
-      ) : (
-        <>
-          <View style={[styles.header, styles.wrap]}>
-            <FeedAction
-              icon="globe-outline"
-              label={t('feed.all')}
-              text={t('feed.all')}
-              selected={!shared}
-              onPress={() => setShared(false)}
-              testID="feed-all"
-            />
-            <FeedAction
-              icon="paper-plane-outline"
-              label={t('feed.shared')}
-              text={t('feed.shared')}
-              selected={shared}
-              onPress={() => setShared(true)}
-              testID="feed-shared"
-            />
-          </View>
-          <FeedList key={user.id + String(shared)} owner={user.id} shared={shared} />
-        </>
-      )}
-    </FeedScreen>
-  );
-}
+export { FeedTabV1 as FeedTab } from './FeedTabV1';
 
 function FeedList({
   owner,

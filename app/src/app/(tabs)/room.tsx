@@ -78,6 +78,7 @@ export default function RoomScreen() {
     tab?: string;
     chat?: string;
     mention?: string;
+    prefill?: string;
     returnTo?: string;
   }>();
 
@@ -161,9 +162,12 @@ export default function RoomScreen() {
   useEffect(() => {
     if (params.tab === 'chat' && roomId) {
       setSegment('chat');
-      router.setParams({ tab: undefined });
+      if (params.prefill) {
+        setChatPrefill(params.prefill);
+      }
+      router.setParams({ tab: undefined, prefill: undefined });
     }
-  }, [params.tab, roomId, router]);
+  }, [params.tab, params.prefill, roomId, router]);
 
   useBrowserModalBack(
     modal !== null || report !== null || block !== null || activeMemberSheet !== null,
@@ -247,17 +251,6 @@ export default function RoomScreen() {
     members.find((member) => member.user_id === rightId && member.user_id !== left?.user_id) ??
     members.find((member) => member.user_id !== left?.user_id);
   const managementMembers = useMemo(() => snapshot?.members ?? [], [snapshot?.members]);
-
-  const openPerson = (memberId: string) => {
-    if (roomId) {
-      router.push(
-        ('/squad/person?room=' +
-          encodeURIComponent(roomId) +
-          '&member=' +
-          encodeURIComponent(memberId)) as Href,
-      );
-    }
-  };
 
   const openComparePair = (targetLeftId: string, targetRightId: string) => {
     if (!room) return;
@@ -400,7 +393,7 @@ export default function RoomScreen() {
             <View style={localStyles.stack}>
               <SquadLeaderboardV1
                 members={members}
-                onPressMember={(member) => openPerson(member.user_id)}
+                onPressMember={(member) => setActiveMemberSheet(member)}
               />
               <RoomProgressView roomId={room.id} />
             </View>

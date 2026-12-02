@@ -14,9 +14,11 @@ import {
   Card,
   CheckIcon,
   ChevronLeftIcon,
-  LinkButton,
+  CloseIcon,
+  MoreDotsIcon,
   PrimaryButton,
   SecondaryButton,
+  Sheet,
   Text,
   borders,
   colors,
@@ -25,13 +27,25 @@ import {
   space,
 } from '@calipartner/ui/v1';
 import { t } from '@/i18n';
+import { ProgramGridGraphic } from './ProgramGridGraphic';
+
+const WEEKDAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as const;
+const WEEKDAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
 
 export interface MyProgramV1ScreenProps {
   enrollment: ProgramEnrollment;
   completing?: boolean;
+  initialScheduleOpen?: boolean;
   onStartSession: (planDay: GeneratedPlanDay, session: ExpandedProgramSession) => void;
   onMarkComplete: (session: ExpandedProgramSession, allFinished: boolean) => Promise<void>;
   onBack: () => void;
+}
+
+function splitHeadlineAccent(title: string): { lead: string; accent: string | null } {
+  const parts = title.trim().split(/\s+/);
+  if (parts.length < 2) return { lead: title, accent: null };
+  const accent = parts.pop() ?? null;
+  return { lead: `${parts.join(' ')} `, accent };
 }
 
 function formatExercisePrescription(ex: ExpandedProgramExercise): string {
@@ -56,6 +70,7 @@ function formatExercisePrescription(ex: ExpandedProgramExercise): string {
 export function MyProgramV1Screen({
   enrollment,
   completing = false,
+  initialScheduleOpen = false,
   onStartSession,
   onMarkComplete,
   onBack,
@@ -87,11 +102,14 @@ export function MyProgramV1Screen({
     nextPendingSession?.weekNumber ?? enrollment.current_week ?? 1,
   );
   const [selectedSessionKey, setSelectedSessionKey] = useState<string | null>(null);
+  const [scheduleSheetOpen, setScheduleSheetOpen] = useState(initialScheduleOpen);
 
   const weekSessions = useMemo(
     () => calendar.sessions.filter((s) => s.weekNumber === selectedWeek),
     [calendar.sessions, selectedWeek],
   );
+
+  const weekWorkouts = useMemo(() => weekSessions.filter((s) => !s.isRest), [weekSessions]);
 
   const activeSession: ExpandedProgramSession | null = useMemo(() => {
     if (selectedSessionKey) {
@@ -116,6 +134,15 @@ export function MyProgramV1Screen({
       ).length
     : 0;
 
+  const workoutsLeftInWeek = weekWorkouts.filter((s) => !completedSet.has(s.sessionKey)).length;
+  const currentPhaseName =
+    activeSession?.phaseName ??
+    weekSessions[0]?.phaseName ??
+    enrollment.program_snapshot.phases[0]?.name ??
+    'Foundation';
+
+  const { lead: titleLead, accent: titleAccent } = splitHeadlineAccent(calendar.title);
+
   return (
     <SafeAreaView style={styles.safeArea} testID="screen-my-program-v1">
       <View style={styles.headerRow}>
@@ -129,39 +156,91 @@ export function MyProgramV1Screen({
         >
           <ChevronLeftIcon size={20} color={colors.textHi} />
         </Pressable>
+
         <Text variant="rowTitle" color="textHi" accessibilityRole="header">
           {t('workoutsV1.myProgramTitle')}
         </Text>
-        <Badge
-          variant="outlinePro"
-          label={t('workoutsV1.myProgramVersionTag', {
-            version: enrollment.program_version,
-            week: activeSession?.weekNumber ?? selectedWeek,
-            total: calendar.totalWeeks,
-          })}
-          mini
-        />
+
+        <Pressable
+          onPress={() => setScheduleSheetOpen(true)}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={t('workoutsV1.myProgramScheduleSheetTitle')}
+          style={({ pressed }) => [styles.circleBtn, pressed ? styles.pressedBg : null]}
+          testID="my-program-options-btn"
+        >
+          <MoreDotsIcon size={18} color={colors.textHi} />
+        </Pressable>
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        {/* Hero Progress Card (50 · My program top card) */}
         <Card style={styles.progressCard}>
-          <View style={styles.progressHeader}>
-            <Text variant="titleM" color="textHi" style={styles.flexOne} testID="my-program-title">
-              {calendar.title}
+          <View style={styles.heroHeaderRow}>
+            <View style={styles.flexOne}>
+              <Text variant="eyebrow" color="textLo">
+                {t('workoutsV1.myProgramYoursEyebrow')}
+              </Text>
+              <Text
+                variant="title"
+                color="textHi"
+                testID="my-program-title"
+                style={styles.heroTitle}
+              >
+                {titleLead}
+                {titleAccent ? (
+                  <Text variant="title" italic color="apricot">
+                    {titleAccent}
+                  </Text>
+                ) : null}
+              </Text>
+            </View>
+            <ProgramGridGraphic
+              cells={
+                enrollment.program_snapshot.id === 'boulder-shoulders-12-week'
+                  ? [1, 1, 1, 0, 1, 1]
+                  : enrollment.program_snapshot.id === 'lean-16-week'
+                    ? [1, 0, 1, 1, 0, 1]
+                    : [1, 1, 0, 1, 1, 1]
+              }
+              size="sm"
+            />
+          </View>
+
+          <View style={styles.weekBarsRow}>
+            {Array.from({ length: calendar.totalWeeks }, (_, idx) => {
+              const wk = idx + 1;
+              const filled = wk <= selectedWeek;
+              return (
+                <Pressable
+                  key={wk}
+                  onPress={() => {
+                    setSelectedWeek(wk);
+                    setSelectedSessionKey(null);
+                  }}
+                  style={[styles.weekBarSeg, filled ? styles.weekBarSegFilled : null]}
+                  accessibilityRole="tab"
+                  accessibilityLabel={t('workoutsV1.myProgramWeekLabel', { week: wk })}
+                  testID={`my-program-week-${wk}`}
+                />
+              );
+            })}
+          </View>
+
+          <View style={styles.progressMetaRow}>
+            <Text variant="meta" color="textMid" tabular>
+              {t('workoutsV1.myProgramWeekOf', {
+                week: selectedWeek,
+                total: calendar.totalWeeks,
+              })}
             </Text>
-            <Text variant="numM" color="apricot" tabular testID="my-program-pct">
+            <Text variant="meta" color="textLo">
+              {t('workoutsV1.myProgramPhaseSuffix', { phase: currentPhaseName })}
+            </Text>
+            <Text variant="meta" color="apricot" tabular testID="my-program-pct">
               {`${progressPct}%`}
             </Text>
           </View>
-          <View style={styles.trackBg}>
-            <View style={[styles.trackFill, { width: `${progressPct}%` }]} />
-          </View>
-          <Text variant="meta" color="textLo" tabular testID="my-program-progress-meta">
-            {t('workoutsV1.myProgramProgressMeta', {
-              done: completedCount,
-              total: totalCount,
-            })}
-          </Text>
         </Card>
 
         {enrollment.status === 'completed' || completedCount >= totalCount ? (
@@ -181,77 +260,17 @@ export function MyProgramV1Screen({
           </Card>
         ) : null}
 
-        {/* Week Selector Strip */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.weekStrip}
-        >
-          {Array.from({ length: calendar.totalWeeks }, (_, i) => i + 1).map((wk) => {
-            const active = wk === selectedWeek;
-            return (
-              <Pressable
-                key={wk}
-                onPress={() => {
-                  setSelectedWeek(wk);
-                  setSelectedSessionKey(null);
-                }}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: active }}
-                style={[styles.weekChip, active ? styles.weekChipActive : null]}
-                testID={`my-program-week-${wk}`}
-              >
-                <Text variant="meta" color={active ? 'onBrand' : 'textMid'} tabular>
-                  {t('workoutsV1.myProgramWeekLabel', { week: wk })}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-
-        {/* Sessions in Selected Week */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.weekStrip}
-        >
-          {weekSessions.map((session) => {
-            const selected = activeSession?.sessionKey === session.sessionKey;
-            const done = completedSet.has(session.sessionKey);
-            return (
-              <Pressable
-                key={session.sessionKey}
-                onPress={() => setSelectedSessionKey(session.sessionKey)}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                style={[
-                  styles.dayPill,
-                  selected ? styles.dayPillSelected : null,
-                  done ? styles.dayPillDone : null,
-                ]}
-                testID={`my-program-day-${session.sessionKey}`}
-              >
-                <Text variant="micro" color={selected ? 'apricot' : 'textLo'} tabular>
-                  {`Day ${session.dayOfWeek}`}
-                </Text>
-                <Text variant="meta" color={session.isRest ? 'textLo' : 'textHi'} numberOfLines={1}>
-                  {session.isRest ? t('workoutsV1.myProgramRestDay') : session.scheduleSlot}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-
-        {/* Active / Today's Session Card */}
+        {/* Active / Today's Session Highlight Card */}
         {activeSession ? (
           <Card variant="highlight" style={styles.sessionCard} testID="my-program-today-session">
             <View style={styles.sessionTopRow}>
-              <Text variant="eyebrow" color="textLo">
-                {activeSession.progressionSummary.toUpperCase()}
+              <Text variant="eyebrow" color="apricot">
+                {t('workoutsV1.myProgramTodayMeta', {
+                  week: activeSession.weekNumber,
+                  day: activeSession.dayOfWeek,
+                })}
               </Text>
-              <Text variant="meta" color="textLo" tabular>
-                {activeSession.date}
-              </Text>
+              {activeSession.isDeload ? <Badge variant="outlinePro" label="Deload" mini /> : null}
             </View>
 
             <View style={styles.sessionTitleRow}>
@@ -263,7 +282,6 @@ export function MyProgramV1Screen({
               >
                 {activeSession.dayLabel}
               </Text>
-              {activeSession.isDeload ? <Badge variant="outlinePro" label="Deload" mini /> : null}
               {!activeSession.isRest ? (
                 <Text variant="meta" color="textMid" tabular>
                   {`${activeSession.durationMin} min`}
@@ -271,58 +289,20 @@ export function MyProgramV1Screen({
               ) : null}
             </View>
 
-            <View style={styles.ruleCard}>
-              <Text variant="eyebrow" color="apricot">
-                {t('workoutsV1.myProgramPhaseRule')}
+            {!activeSession.isRest ? (
+              <Text variant="meta" color="textMid" tabular>
+                {`${activeSession.exercises.length} exercises · Home or gym version`}
               </Text>
-              <Text variant="meta" color="textMid">
-                {activeSession.progressionRule}
-              </Text>
-            </View>
-
-            {activeSession.isRest ? (
+            ) : (
               <Text variant="body" color="textMid">
                 {t('workoutsV1.restDayBody')}
               </Text>
-            ) : (
-              <View style={styles.exerciseList}>
-                {activeSession.exercises.map((ex, idx) => (
-                  <View
-                    key={`${ex.name}-${idx}`}
-                    style={[
-                      styles.exerciseRow,
-                      idx < activeSession.exercises.length - 1 ? styles.exerciseDivider : null,
-                    ]}
-                  >
-                    <View style={styles.flexOne}>
-                      <Text variant="rowTitle" color="textHi">
-                        {ex.name}
-                      </Text>
-                      <Text variant="meta" color="textLo" tabular>
-                        {formatExercisePrescription(ex)}
-                      </Text>
-                      {ex.notes ? (
-                        <Text variant="micro" color="textLo">
-                          {ex.notes}
-                        </Text>
-                      ) : null}
-                    </View>
-                    {ex.progression_note ? (
-                      <View style={styles.deltaPill}>
-                        <Text variant="micro" color="apricot">
-                          {ex.progression_note}
-                        </Text>
-                      </View>
-                    ) : null}
-                  </View>
-                ))}
-              </View>
             )}
 
             {!activeSession.isRest ? (
               <View style={styles.sessionActions}>
                 <PrimaryButton
-                  title={t('workoutsV1.myProgramStartToday')}
+                  title={t('workoutsV1.myProgramStartWorkoutBtn')}
                   showArrow
                   onPress={() =>
                     onStartSession(expandedSessionToPlanDay(activeSession), activeSession)
@@ -348,19 +328,206 @@ export function MyProgramV1Screen({
                   />
                 )}
               </View>
-            ) : nextPendingSession ? (
-              <LinkButton
-                title={`${t('workoutsV1.myProgramStartToday')} · ${nextPendingSession.dayLabel}`}
-                variant="accent"
-                onPress={() => {
-                  setSelectedWeek(nextPendingSession.weekNumber);
-                  setSelectedSessionKey(nextPendingSession.sessionKey);
-                }}
-              />
             ) : null}
           </Card>
         ) : null}
+
+        {/* 7-Day Week Progress Dots Strip */}
+        <Card style={styles.weekDotsCard}>
+          <View style={styles.weekDotsRow}>
+            {weekSessions.slice(0, 7).map((session, idx) => {
+              const done = completedSet.has(session.sessionKey);
+              const selected = activeSession?.sessionKey === session.sessionKey;
+              const letter = WEEKDAY_LETTERS[idx] ?? String(idx + 1);
+              return (
+                <Pressable
+                  key={session.sessionKey}
+                  onPress={() => setSelectedSessionKey(session.sessionKey)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${WEEKDAY_NAMES[idx] ?? `Day ${idx + 1}`}: ${session.dayLabel}`}
+                  testID={`my-program-day-${session.sessionKey}`}
+                  style={[
+                    styles.dayDotCircle,
+                    done
+                      ? styles.dayDotDone
+                      : selected && !session.isRest
+                        ? styles.dayDotActive
+                        : !session.isRest
+                          ? styles.dayDotUpcoming
+                          : styles.dayDotRest,
+                  ]}
+                >
+                  {done ? (
+                    <CheckIcon size={13} color={colors.onBrand} strokeWidth={2.6} />
+                  ) : (
+                    <Text
+                      variant="label"
+                      color={
+                        selected && !session.isRest
+                          ? 'textHi'
+                          : session.isRest
+                            ? 'textOff'
+                            : 'textMid'
+                      }
+                    >
+                      {letter}
+                    </Text>
+                  )}
+                </Pressable>
+              );
+            })}
+          </View>
+          <Text variant="meta" color="textLo" style={styles.weekDotsSub} tabular>
+            {t('workoutsV1.myProgramWorkoutsLeft', { count: workoutsLeftInWeek })}
+          </Text>
+        </Card>
+
+        {/* THIS WEEK Checklist Rows */}
+        <View style={styles.thisWeekSection}>
+          <Text variant="eyebrow" color="textLo">
+            {t('workoutsV1.myProgramThisWeekHeading')}
+          </Text>
+          {weekWorkouts.map((session, idx) => {
+            const done = completedSet.has(session.sessionKey);
+            const isNext = nextPendingSession?.sessionKey === session.sessionKey;
+            const rightLabel = done
+              ? t('workoutsV1.myProgramDoneLabel')
+              : isNext
+                ? t('workoutsV1.myProgramTodayLabel')
+                : (WEEKDAY_NAMES[session.dayOfWeek - 1] ?? `Day ${session.dayOfWeek}`);
+
+            return (
+              <Pressable
+                key={session.sessionKey}
+                onPress={() => setSelectedSessionKey(session.sessionKey)}
+                accessibilityRole="button"
+                style={[
+                  styles.weekWorkoutRow,
+                  idx < weekWorkouts.length - 1 ? styles.weekWorkoutDivider : null,
+                ]}
+              >
+                <View style={[styles.rowCircle, done ? styles.rowCircleDone : null]}>
+                  {done ? <CheckIcon size={12} color={colors.onBrand} strokeWidth={2.6} /> : null}
+                </View>
+                <Text variant="rowTitle" color="textHi">
+                  {session.dayLabel}
+                </Text>
+                <Text variant="meta" color="textLo" style={styles.flexOne}>
+                  {`Day ${idx + 1}`}
+                </Text>
+                <Text variant="meta" color={isNext ? 'apricot' : 'textLo'}>
+                  {rightLabel}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {/* Selected Session Exercises & Phase Rule */}
+        {activeSession && !activeSession.isRest ? (
+          <Card style={styles.exercisesCard}>
+            <Text variant="eyebrow" color="apricot">
+              {t('workoutsV1.myProgramPhaseRule')}
+            </Text>
+            <Text variant="meta" color="textMid">
+              {activeSession.progressionRule}
+            </Text>
+            <View style={styles.exerciseList}>
+              {activeSession.exercises.map((ex, idx) => (
+                <View
+                  key={`${ex.name}-${idx}`}
+                  style={[
+                    styles.exerciseRow,
+                    idx < activeSession.exercises.length - 1 ? styles.exerciseDivider : null,
+                  ]}
+                >
+                  <View style={styles.flexOne}>
+                    <Text variant="rowTitle" color="textHi">
+                      {ex.name}
+                    </Text>
+                    <Text variant="meta" color="textLo" tabular>
+                      {formatExercisePrescription(ex)}
+                    </Text>
+                    {ex.notes ? (
+                      <Text variant="micro" color="textLo">
+                        {ex.notes}
+                      </Text>
+                    ) : null}
+                  </View>
+                  {ex.progression_note ? (
+                    <View style={styles.deltaPill}>
+                      <Text variant="micro" color="apricot">
+                        {ex.progression_note}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+              ))}
+            </View>
+          </Card>
+        ) : null}
       </ScrollView>
+
+      {/* Schedule & Weeks Picker Sheet */}
+      <Sheet
+        visible={scheduleSheetOpen}
+        onClose={() => setScheduleSheetOpen(false)}
+        accessibilityLabel={t('workoutsV1.myProgramScheduleSheetTitle')}
+        testID="my-program-schedule-sheet"
+      >
+        <View style={styles.scheduleSheetRoot}>
+          <View style={styles.scheduleSheetHeader}>
+            <Text variant="titleS" color="textHi">
+              {t('workoutsV1.myProgramScheduleSheetTitle')}
+            </Text>
+            <Pressable
+              onPress={() => setScheduleSheetOpen(false)}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={t('common.cancel')}
+              style={styles.circleBtn}
+            >
+              <CloseIcon size={18} color={colors.textHi} />
+            </Pressable>
+          </View>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.weekChipsRow}
+          >
+            {Array.from({ length: calendar.totalWeeks }, (_, i) => i + 1).map((wk) => {
+              const active = wk === selectedWeek;
+              return (
+                <Pressable
+                  key={wk}
+                  onPress={() => {
+                    setSelectedWeek(wk);
+                    setSelectedSessionKey(null);
+                    setScheduleSheetOpen(false);
+                  }}
+                  style={[styles.weekChip, active ? styles.weekChipActive : null]}
+                >
+                  <Text variant="meta" color={active ? 'onBrand' : 'textMid'} tabular>
+                    {t('workoutsV1.myProgramWeekLabel', { week: wk })}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+
+          {enrollment.program_snapshot.phases.map((phase) => (
+            <Card key={`${phase.name}-${phase.weeks}`} variant="inner" style={styles.phaseRuleItem}>
+              <Text variant="rowTitle" color="textHi">
+                {`${phase.name} · Weeks ${phase.weeks}`}
+              </Text>
+              <Text variant="meta" color="textMid">
+                {phase.progression_rule}
+              </Text>
+            </Card>
+          ))}
+        </View>
+      </Sheet>
     </SafeAreaView>
   );
 }
@@ -392,34 +559,46 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: layout.screenPaddingX,
-    paddingBottom: space.xl,
+    paddingBottom: space.xxl,
     gap: space.lg,
   },
   progressCard: {
     padding: space.lg,
-    gap: space.sm,
+    gap: space.md,
   },
-  progressHeader: {
+  heroHeaderRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
+    alignItems: 'flex-start',
+    gap: space.md,
   },
   flexOne: {
     flex: 1,
   },
-  trackBg: {
-    height: 6,
+  heroTitle: {
+    marginTop: space.xs,
+  },
+  weekBarsRow: {
+    flexDirection: 'row',
+    gap: space.xs,
+  },
+  weekBarSeg: {
+    flex: 1,
+    height: 4,
     borderRadius: radius.full,
     backgroundColor: colors.s3,
-    overflow: 'hidden',
   },
-  trackFill: {
-    height: '100%',
-    borderRadius: radius.full,
+  weekBarSegFilled: {
     backgroundColor: colors.apricot,
   },
+  progressMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.sm,
+  },
   completedCard: {
-    padding: space.lg,
+    padding: space.md,
+    borderColor: colors.apricot,
   },
   completedRow: {
     flexDirection: 'row',
@@ -434,45 +613,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  weekStrip: {
-    gap: space.sm,
-  },
-  weekChip: {
-    minHeight: layout.minTouchTarget,
-    paddingHorizontal: space.md,
-    borderRadius: radius.full,
-    backgroundColor: colors.s1,
-    borderWidth: borders.width,
-    borderColor: colors.hairline,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  weekChipActive: {
-    backgroundColor: colors.apricot,
-    borderColor: colors.apricot,
-  },
-  dayPill: {
-    minWidth: 108,
-    minHeight: layout.minTouchTarget,
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
-    borderRadius: radius.control,
-    backgroundColor: colors.s1,
-    borderWidth: borders.width,
-    borderColor: colors.hairline,
-    gap: 2,
-    justifyContent: 'center',
-  },
-  dayPillSelected: {
-    backgroundColor: colors.s2,
-    borderColor: colors.apricot,
-  },
-  dayPillDone: {
-    borderColor: colors.hairlineLit,
-  },
   sessionCard: {
     padding: space.lg,
-    gap: space.md,
+    gap: space.sm,
+    borderColor: colors.hairlineLit,
   },
   sessionTopRow: {
     flexDirection: 'row',
@@ -485,13 +629,82 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.sm,
   },
-  ruleCard: {
+  sessionActions: {
+    gap: space.sm,
+    marginTop: space.sm,
+  },
+  completedBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.xs,
+    paddingVertical: space.sm,
+  },
+  weekDotsCard: {
+    padding: space.lg,
+    gap: space.md,
+  },
+  weekDotsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  dayDotCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dayDotDone: {
+    backgroundColor: colors.apricot,
+  },
+  dayDotActive: {
     backgroundColor: colors.s2,
-    borderRadius: radius.control,
+    borderWidth: borders.width,
+    borderColor: colors.apricot,
+  },
+  dayDotUpcoming: {
+    backgroundColor: colors.s2,
     borderWidth: borders.width,
     borderColor: colors.hairline,
-    padding: space.md,
+  },
+  dayDotRest: {
+    backgroundColor: colors.bg0,
+  },
+  weekDotsSub: {
+    textAlign: 'center',
+  },
+  thisWeekSection: {
     gap: space.xs,
+  },
+  weekWorkoutRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingVertical: space.md,
+    minHeight: layout.minTouchTarget,
+  },
+  weekWorkoutDivider: {
+    borderBottomWidth: borders.width,
+    borderBottomColor: colors.hairline,
+  },
+  rowCircle: {
+    width: 22,
+    height: 22,
+    borderRadius: radius.full,
+    borderWidth: borders.width,
+    borderColor: colors.hairlineLit,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rowCircleDone: {
+    backgroundColor: colors.apricot,
+    borderColor: colors.apricot,
+  },
+  exercisesCard: {
+    padding: space.lg,
+    gap: space.md,
   },
   exerciseList: {
     gap: space.xs,
@@ -515,15 +728,34 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.sm,
     paddingVertical: space.xs,
   },
-  sessionActions: {
-    gap: space.sm,
-    marginTop: space.xs,
+  scheduleSheetRoot: {
+    paddingHorizontal: layout.sheetPaddingX,
+    paddingBottom: space.xl,
+    gap: space.md,
   },
-  completedBadgeRow: {
-    minHeight: layout.minTouchTarget,
+  scheduleSheetHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'space-between',
+  },
+  weekChipsRow: {
+    gap: space.sm,
+    paddingVertical: space.xs,
+  },
+  weekChip: {
+    borderRadius: radius.full,
+    backgroundColor: colors.s1,
+    borderWidth: borders.width,
+    borderColor: colors.hairline,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+  },
+  weekChipActive: {
+    backgroundColor: colors.apricot,
+    borderColor: colors.apricot,
+  },
+  phaseRuleItem: {
+    padding: space.md,
     gap: space.xs,
   },
 });

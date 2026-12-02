@@ -263,7 +263,8 @@ it('shows only the top three on Overview and all 20 on Leaderboard without a pai
   );
   expect(rows()).toHaveLength(20);
   await act(async () => rows()[19]!.props.onPress());
-  expect(state.push).toHaveBeenLastCalledWith('/squad/person?room=room&member=peer19');
+  expect(tree.root.findAllByProps({ testID: 'squad-member-sheet' })).toHaveLength(1);
+  expect(state.push).not.toHaveBeenCalledWith(expect.stringContaining('/squad/person'));
 });
 it('allows either of exactly two comparison slots to select another member', async () => {
   state.count = 3;

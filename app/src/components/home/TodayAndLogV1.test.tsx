@@ -58,6 +58,10 @@ const mocks = vi.hoisted(() => ({
 vi.mock('react-native', () => ({
   View: 'View',
   Modal: 'Modal',
+  Platform: {
+    OS: 'web',
+    select: (x: Record<string, unknown>) => x?.default ?? x?.web,
+  },
   ScrollView: 'ScrollView',
   Pressable: 'Pressable',
   StyleSheet: {
@@ -65,6 +69,10 @@ vi.mock('react-native', () => ({
     flatten: (val: unknown) =>
       Array.isArray(val) ? Object.assign({}, ...val.flat(Infinity).filter(Boolean)) : val,
   },
+}));
+
+vi.mock('expo-clipboard', () => ({
+  setStringAsync: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock('expo-router', () => ({
@@ -101,23 +109,31 @@ vi.mock('@calipartner/ui/v1', async () => {
     FeedImageIcon: 'FeedImageIcon',
     HistoryClockIcon: 'HistoryClockIcon',
     IconButton: 'IconButton',
+    InfoCircleIcon: 'InfoCircleIcon',
     LinkButton: 'LinkButton',
     LockIcon: 'LockIcon',
     MoonIcon: 'MoonIcon',
     PlusIcon: 'PlusIcon',
     PrimaryButton: 'PrimaryButton',
+    ProgressBar: 'ProgressBar',
     PulseIcon: 'PulseIcon',
     Ring: ({ children, ...rest }: Record<string, unknown>) =>
       React.createElement('Ring', rest, children as React.ReactNode),
     ScaleIcon: 'ScaleIcon',
     SearchIcon: 'SearchIcon',
+    SecondaryButton: 'SecondaryButton',
+    Segmented: 'Segmented',
     SettingsIcon: 'SettingsIcon',
-    Sheet: ({ children, ...rest }: Record<string, unknown>) =>
-      React.createElement('Sheet', rest, children as React.ReactNode),
+    Sheet: ({ visible, children, ...rest }: Record<string, unknown>) =>
+      visible === false ? null : React.createElement('Sheet', rest, children as React.ReactNode),
+    SlidersIcon: 'SlidersIcon',
     SunIcon: 'SunIcon',
+    SwapIcon: 'SwapIcon',
     Text: ({ children, ...rest }: Record<string, unknown>) =>
       React.createElement('Text', rest, children as React.ReactNode),
     TimerIcon: 'TimerIcon',
+    UsersIcon: 'UsersIcon',
+    UtensilsIcon: 'UtensilsIcon',
   };
 });
 
@@ -136,6 +152,11 @@ vi.mock('@/hooks/useSquad', () => ({
   }),
   useSquadMentions: () => ({
     data: { mentions: [mocks.latestMention] },
+    loading: false,
+    error: null,
+  }),
+  useSquadDetails: () => ({
+    data: null,
     loading: false,
     error: null,
   }),
@@ -345,6 +366,9 @@ describe('Screens 26–28 Design System v1 Today & Log sheet', () => {
     // Squad card renders member ring for Priya (84%) and lock icon for hidden Jack (score: null)
     expect(byId('today-squad-card')).toBeTruthy();
     expect(tree.root.findAllByType('LockIcon' as React.ElementType)).toHaveLength(1);
+    await act(async () => byId('today-squad-member-u2').props.onPress());
+    expect(byId('squad-member-sheet')).toBeTruthy();
+    expect(mocks.routerPush).not.toHaveBeenCalledWith(expect.stringContaining('/squad/person'));
     await act(async () => byId('today-squad-invite').props.onPress());
     expect(mocks.routerPush).toHaveBeenCalledWith('/friends');
 

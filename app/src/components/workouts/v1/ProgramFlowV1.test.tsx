@@ -24,6 +24,10 @@ vi.mock('react-native', () => ({
   ActivityIndicator: 'ActivityIndicator',
   Modal: ({ visible, children, ...rest }: Record<string, unknown>) =>
     visible ? React.createElement('Modal', rest, children as React.ReactNode) : null,
+  Platform: {
+    OS: 'web',
+    select: (opts: Record<string, unknown>) => opts?.default ?? opts?.web,
+  },
   Pressable: ({ children, ...rest }: Record<string, unknown>) =>
     React.createElement(
       'Pressable',
@@ -31,6 +35,7 @@ vi.mock('react-native', () => ({
       typeof children === 'function' ? children({ pressed: false }) : (children as React.ReactNode),
     ),
   ScrollView: 'ScrollView',
+  Share: { share: vi.fn().mockResolvedValue(undefined) },
   FlatList: ({
     data,
     renderItem,
@@ -55,6 +60,10 @@ vi.mock('react-native', () => ({
   Switch: 'Switch',
   TextInput: 'TextInput',
   View: 'View',
+}));
+
+vi.mock('expo-clipboard', () => ({
+  setStringAsync: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock('react-native-safe-area-context', () => ({
@@ -195,6 +204,7 @@ vi.mock('@calipartner/ui/v1', async () => {
     Segmented: ({ children, ...rest }: Record<string, unknown>) =>
       React.createElement('Segmented', rest, children as React.ReactNode),
     SettingsIcon: 'SettingsIcon',
+    ShareUploadIcon: 'ShareUploadIcon',
     Sheet: ({ visible, children, ...rest }: Record<string, unknown>) =>
       visible ? React.createElement('Sheet', rest, children as React.ReactNode) : null,
     SlidersIcon: 'SlidersIcon',
@@ -346,7 +356,8 @@ describe('Workout Programs browse -> detail -> unlock -> My Program flow (v1)', 
     expect(tree!.root.findByProps({ testID: 'screen-program-detail-v1' })).toBeDefined();
     expect(tree!.root.findByProps({ testID: 'program-detail-price' })).toBeDefined();
     const dump = JSON.stringify(tree!.toJSON());
-    expect(dump).toContain(absStructured.title);
+    expect(dump).toContain('6-Pack Abs in 8');
+    expect(dump).toContain('Weeks');
     expect(dump).toContain('$4');
     expect(dump).toContain(`Weeks ${absStructured.phases[0]!.weeks}`);
     expect(dump).toContain(`Weeks ${absStructured.phases[absStructured.phases.length - 1]!.weeks}`);
@@ -433,7 +444,12 @@ describe('Workout Programs browse -> detail -> unlock -> My Program flow (v1)', 
     await flushAsync();
 
     await act(async () => {
-      tree!.root.findByProps({ testID: 'workout-program-card-abs-8-week' }).props.onPress();
+      tree!.root.findByProps({ testID: 'workout-programs-see-all' }).props.onPress();
+    });
+    expect(tree!.root.findByProps({ testID: 'screen-programs-browse-v1' })).toBeDefined();
+
+    await act(async () => {
+      tree!.root.findByProps({ testID: 'sheet-program-item-abs-8-week' }).props.onPress();
     });
     expect(tree!.root.findByProps({ testID: 'screen-program-detail-v1' })).toBeDefined();
 
@@ -449,6 +465,13 @@ describe('Workout Programs browse -> detail -> unlock -> My Program flow (v1)', 
 
     expect(mocks.claimProFreeProgram).toHaveBeenCalledWith('abs-8-week');
     expect(mocks.startProgramEnrollment).toHaveBeenCalledTimes(1);
+    expect(tree!.root.findByProps({ testID: 'screen-program-unlocked-v1' })).toBeDefined();
+
+    await act(async () => {
+      tree!.root.findAllByProps({ testID: 'program-unlocked-start-btn' })[0]!.props.onPress();
+    });
+    await flushAsync();
+
     expect(tree!.root.findByProps({ testID: 'screen-my-program-v1' })).toBeDefined();
     expect(tree!.root.findByProps({ testID: 'my-program-pct' }).props.children).toBe('0%');
 

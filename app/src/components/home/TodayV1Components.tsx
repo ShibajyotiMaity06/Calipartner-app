@@ -37,6 +37,7 @@ import {
   space,
 } from '@calipartner/ui/v1';
 import { FastingTimerModal } from '@/components/fasting/FastingTimerModal';
+import { SquadMemberSheetV1 } from '@/components/rooms/SquadV1Components';
 import { WorkoutHubModal } from '@/components/workouts/WorkoutHubModal';
 import { useAuth } from '@/contexts/AuthContext';
 import { useFasting } from '@/hooks/useFasting';
@@ -474,6 +475,7 @@ export function TodaySquadCardV1({
 }: TodaySquadCardV1Props): React.JSX.Element {
   const router = useRouter();
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [activeMember, setActiveMember] = useState<RankedSquadMember | null>(null);
   const safeIndex = Math.min(selectedIndex, Math.max(0, rooms.length - 1));
   const room = rooms[safeIndex] ?? null;
 
@@ -597,18 +599,13 @@ export function TodaySquadCardV1({
           return (
             <Pressable
               key={member.user_id}
-              onPress={() =>
-                router.push(
-                  `/squad/person?room=${encodeURIComponent(room.id)}&member=${encodeURIComponent(
-                    member.user_id,
-                  )}` as Href,
-                )
-              }
+              onPress={() => setActiveMember(member)}
               accessibilityRole="button"
               accessibilityLabel={
                 pct != null ? `${label}, ${Math.round(pct)}%` : `${label}, locked`
               }
               style={styles.memberCol}
+              testID={`today-squad-member-${member.user_id}`}
             >
               <AvatarRing
                 initial={member.nickname || label}
@@ -669,6 +666,40 @@ export function TodaySquadCardV1({
           </Text>
         )}
       </Pressable>
+
+      <SquadMemberSheetV1
+        visible={Boolean(activeMember)}
+        roomId={room.id}
+        member={activeMember}
+        onClose={() => setActiveMember(null)}
+        onCompare={(member) => {
+          setActiveMember(null);
+          const selfOrOther =
+            members.find((m) => m.is_self && m.user_id !== member.user_id) ??
+            members.find((m) => m.user_id !== member.user_id);
+          if (selfOrOther) {
+            router.push(
+              `/squad/compare?room=${encodeURIComponent(room.id)}&left=${encodeURIComponent(
+                selfOrOther.user_id,
+              )}&right=${encodeURIComponent(member.user_id)}` as Href,
+            );
+          } else {
+            router.push({ pathname: '/(tabs)/room', params: { room: room.id } });
+          }
+        }}
+        onMessage={(member) => {
+          setActiveMember(null);
+          const handle = member.username ? `@${member.username} ` : '';
+          router.push({
+            pathname: '/(tabs)/room',
+            params: {
+              room: room.id,
+              tab: 'chat',
+              ...(handle ? { prefill: handle } : {}),
+            },
+          });
+        }}
+      />
     </Card>
   );
 }

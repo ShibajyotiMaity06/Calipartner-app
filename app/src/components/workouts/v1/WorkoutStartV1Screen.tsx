@@ -8,11 +8,9 @@ import {
   CheckIcon,
   ChevronLeftIcon,
   Chip,
-  CloseIcon,
   LinkButton,
   PrimaryButton,
   SecondaryButton,
-  Sheet,
   Text,
   borders,
   colors,
@@ -25,6 +23,7 @@ import type { ActiveWorkoutSession } from '@/services/workoutRedesignService';
 import type { WorkoutProgramWithUnlock } from '@/services/workoutCommerceService';
 import type { GoalLabelKey } from './BuildPlanV1Screen';
 import { ProgramGridGraphic } from './ProgramGridGraphic';
+import { ProgramsBrowseV1Modal } from './ProgramsBrowseV1Modal';
 
 export interface WorkoutStartV1ScreenProps {
   loading: boolean;
@@ -361,61 +360,16 @@ export function WorkoutStartV1Screen({
         </View>
       </ScrollView>
 
-      {/* Programs Drawer (See all) */}
-      <Sheet
+      {/* 47 · Programs full browse screen */}
+      <ProgramsBrowseV1Modal
         visible={seeAllProgramsOpen}
+        programs={programs}
+        onSelectProgram={(prog) => {
+          onSetSeeAllProgramsOpen(false);
+          onPressProgram(prog);
+        }}
         onClose={() => onSetSeeAllProgramsOpen(false)}
-        accessibilityLabel={t('workoutsV1.programsAllTitle')}
-        testID="sheet-programs-all"
-      >
-        <View style={styles.sheetRoot}>
-          <View style={styles.sheetHeader}>
-            <Text variant="titleM" color="textHi">
-              {t('workoutsV1.programsAllTitle')}
-            </Text>
-            <Pressable
-              onPress={() => onSetSeeAllProgramsOpen(false)}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel={t('common.cancel')}
-              style={styles.sheetCloseBtn}
-            >
-              <CloseIcon size={18} color={colors.textHi} />
-            </Pressable>
-          </View>
-
-          <ScrollView style={styles.sheetList} contentContainerStyle={styles.sheetListContent}>
-            {programs.map((prog) => (
-              <Pressable
-                key={prog.id}
-                onPress={() => {
-                  onSetSeeAllProgramsOpen(false);
-                  onPressProgram(prog);
-                }}
-                style={({ pressed }) => [styles.sheetProgCard, pressed ? styles.pressedBg : null]}
-                testID={`sheet-program-item-${prog.id}`}
-              >
-                <View style={styles.sheetGridTile}>
-                  <ProgramGridGraphic cells={prog.accent_grid} size="sm" />
-                </View>
-                <View style={styles.flexOne}>
-                  <Text variant="rowTitle" color="textHi">
-                    {prog.title}
-                  </Text>
-                  <Text variant="meta" color="textLo">
-                    {`${prog.weeks_count} weeks · ${prog.subtitle}`}
-                  </Text>
-                </View>
-                {prog.unlocked ? (
-                  <Text variant="meta" color="apricot">
-                    {t('workoutsV1.startWorkout')}
-                  </Text>
-                ) : null}
-              </Pressable>
-            ))}
-          </ScrollView>
-        </View>
-      </Sheet>
+      />
     </SafeAreaView>
   );
 }
@@ -540,49 +494,5 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.xs,
-  },
-  sheetRoot: {
-    paddingHorizontal: layout.sheetPaddingX,
-    paddingBottom: space.xl,
-    gap: space.md,
-  },
-  sheetHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  sheetCloseBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.full,
-    backgroundColor: colors.s2,
-    borderWidth: borders.width,
-    borderColor: colors.hairline,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sheetList: {
-    maxHeight: 420,
-  },
-  sheetListContent: {
-    gap: space.sm,
-  },
-  sheetProgCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    backgroundColor: colors.s2,
-    borderRadius: radius.card,
-    padding: space.md,
-    borderWidth: borders.width,
-    borderColor: colors.hairline,
-  },
-  sheetGridTile: {
-    width: 46,
-    height: 46,
-    borderRadius: radius.iconTile,
-    backgroundColor: colors.s3,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 });

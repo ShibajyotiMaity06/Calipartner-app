@@ -522,11 +522,11 @@ export function SquadMemberSheetV1({
         <View style={styles.memberIdentity}>
           <AvatarRing
             initial={name.slice(0, 1).toUpperCase()}
-            size={76}
+            size={84}
             progress={pct / 100}
             isSelf={!member.is_self}
           />
-          <Text variant="titleM" color="textHi" style={styles.memberTitle}>
+          <Text variant="title" color="textHi" style={styles.memberTitle}>
             {name}
           </Text>
           <Text variant="meta" color="textLo">
@@ -612,12 +612,18 @@ export function SquadMemberSheetV1({
           ) : null}
         </View>
 
-        <View style={styles.privacyBanner}>
-          <LockIcon size={14} color={colors.textLo} />
-          <Text variant="meta" color="textLo" style={styles.flexOne}>
-            {t('squadV1.memberHiddenNote', { name })}
-          </Text>
-        </View>
+        {!member.is_self && (member.height_cm == null || member.weight_kg == null) ? (
+          <View style={styles.privacyBanner}>
+            <LockIcon size={14} color={colors.textLo} />
+            <Text variant="meta" color="textLo" style={styles.flexOne}>
+              {member.height_cm == null && member.weight_kg == null
+                ? t('squadV1.memberHiddenNote', { name })
+                : member.weight_kg == null
+                  ? t('squadV1.memberWeightHiddenNote', { name })
+                  : t('squadV1.memberHeightHiddenNote', { name })}
+            </Text>
+          </View>
+        ) : null}
 
         <View style={styles.memberActionsRow}>
           {!member.is_self ? (
