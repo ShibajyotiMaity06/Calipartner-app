@@ -108,7 +108,8 @@ const query = new URLSearchParams(location.search);
 const fragment = new URLSearchParams(location.hash.slice(1));
 if (
   host === 'app.calipartner.site' ||
-  host.endsWith('.vercel.app') ||
+  host.endsWith('.workers.dev') ||
+  host.endsWith('.pages.dev') ||
   host === 'localhost' ||
   host === '127.0.0.1' ||
   query.has('code') ||

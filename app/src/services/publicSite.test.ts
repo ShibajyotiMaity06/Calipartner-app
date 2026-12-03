@@ -11,7 +11,7 @@ import {
 } from '../../../scripts/build-public-site.mts';
 import { pages } from '../../../scripts/site/pages';
 import listing from '../../../scripts/site/store-listing.json';
-import routing from '../../../vercel.json';
+import { handleCloudflareRequest } from '../../../scripts/cloudflare-worker.ts';
 import { publicSite as copy } from '../i18n/publicSite';
 
 let temp: string | undefined;
@@ -106,7 +106,8 @@ it.each([
   ['?utm_source=search', '', undefined, undefined],
   ['?utm_source=search', '', 'www.calipartner.site', undefined],
   ['', '', 'app.calipartner.site', '/launch'],
-  ['?tab=today', '', 'preview-123.vercel.app', '/launch?tab=today'],
+  ['?tab=today', '', 'preview-123.workers.dev', '/launch?tab=today'],
+  ['?tab=today', '', 'preview-123.pages.dev', '/launch?tab=today'],
 ])(
   'preserves OAuth returns while launching app hosts directly into the Expo shell: %s %s',
   (search, hash, hostname, expected) => {
@@ -156,5 +157,60 @@ it('builds actual static HTML, a separate private app shell, sitemap and share i
   );
   await buildPublicSite(temp, {});
   expect(await readFile(path.join(temp, 'app-shell.html'), 'utf8')).toContain('/bundle.js');
-  expect(routing.routes.at(-1)?.status).toBe(404);
+
+  const fakeAssets = {
+    fetch: async (req: Request) => {
+      const { pathname } = new URL(req.url);
+      if (
+        pathname === '/index.html' ||
+        pathname === '/app-shell.html' ||
+        pathname === '/pricing.html' ||
+        pathname === '/404.html' ||
+        pathname === '/robots.txt'
+      ) {
+        return new Response(`asset:${pathname}`, { status: 200 });
+      }
+      return new Response('missing', { status: 404 });
+    },
+  };
+
+  const homeRes = await handleCloudflareRequest(new Request('https://www.calipartner.site/'), {
+    ASSETS: fakeAssets,
+  });
+  expect(await homeRes.text()).toBe('asset:/index.html');
+  expect(homeRes.headers.get('Referrer-Policy')).toBe('strict-origin-when-cross-origin');
+  expect(homeRes.headers.get('X-Content-Type-Options')).toBe('nosniff');
+
+  const appHostRes = await handleCloudflareRequest(new Request('https://app.calipartner.site/'), {
+    ASSETS: fakeAssets,
+  });
+  expect(await appHostRes.text()).toBe('asset:/app-shell.html');
+  expect(appHostRes.headers.get('Cache-Control')).toBe('no-store');
+  expect(appHostRes.headers.get('X-Robots-Tag')).toBe('noindex, nofollow');
+
+  const redirectRes = await handleCloudflareRequest(
+    new Request('https://www.calipartner.site/pricing.html'),
+    { ASSETS: fakeAssets },
+  );
+  expect(redirectRes.status).toBe(301);
+  expect(redirectRes.headers.get('Location')).toBe('/pricing');
+
+  const pricingRes = await handleCloudflareRequest(
+    new Request('https://www.calipartner.site/pricing'),
+    { ASSETS: fakeAssets },
+  );
+  expect(await pricingRes.text()).toBe('asset:/pricing.html');
+
+  const spaRes = await handleCloudflareRequest(new Request('https://www.calipartner.site/today'), {
+    ASSETS: fakeAssets,
+  });
+  expect(await spaRes.text()).toBe('asset:/app-shell.html');
+  expect(spaRes.headers.get('X-Robots-Tag')).toBe('noindex, nofollow');
+
+  const notFoundRes = await handleCloudflareRequest(
+    new Request('https://www.calipartner.site/does-not-exist'),
+    { ASSETS: fakeAssets },
+  );
+  expect(notFoundRes.status).toBe(404);
+  expect(await notFoundRes.text()).toBe('asset:/404.html');
 }, 20000);

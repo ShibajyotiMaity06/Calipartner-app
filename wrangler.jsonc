@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "calipartner-web",
+  "compatibility_date": "2026-11-01",
+  "main": "scripts/cloudflare-worker.ts",
+  "build": {
+    "command": "npm run build:web",
+  },
+  "assets": {
+    "directory": "app/dist",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "not_found_handling": "none",
+    "run_worker_first": true,
+  },
+}
