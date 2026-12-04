@@ -52,7 +52,10 @@ export async function runRoomTests(db) {
   let free, plus;
   await test('Free users cannot create rooms without trial or Pro; 7-day trial hosts one room', async () => {
     await user(1);
-    await fails('select public.create_room_v3($1,$2)', /HOSTED_ROOM_LIMIT/, [rid(1), 'Blocked Free']);
+    await fails('select public.create_room_v3($1,$2)', /HOSTED_ROOM_LIMIT/, [
+      rid(1),
+      'Blocked Free',
+    ]);
     await plan(1, 'plus', 'trial', new Date(Date.now() + 7 * 86400000).toISOString());
     free = await create(1, 1);
     assert.equal(free.room_id, rid(1));
