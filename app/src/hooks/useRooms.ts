@@ -4,9 +4,15 @@ import { generateClientUuid } from '@/services/foodService';
 import { getSupabase } from '@/lib/supabase';
 import {
   createRoom as apiCreateRoom,
+  createTrialSquad as apiCreateTrialSquad,
+  declineOwnershipTransfer as apiDeclineOwnershipTransfer,
   joinRoomByCode as apiJoinRoomByCode,
   leaveRoom as apiLeaveRoom,
   listUserRooms,
+  lookupRoomByCode as apiLookupRoomByCode,
+  nudgeHostToResume as apiNudgeHostToResume,
+  requestOwnershipTransfer as apiRequestOwnershipTransfer,
+  takeOwnershipByCode as apiTakeOwnershipByCode,
 } from '@/services/roomService';
 import { parseRoomError, RoomServiceError, type RoomSummary } from '@/types/rooms';
 import { squadNameEvents } from '@/services/squadNameService';
@@ -109,6 +115,94 @@ export function useRooms() {
     [refresh],
   );
 
+  const createTrialSquad = useCallback(
+    async (name: string, friendIds?: string[]) => {
+      setError(null);
+      try {
+        const supabase = getSupabase();
+        const result = await apiCreateTrialSquad(supabase, name, {
+          friendIds,
+        });
+        invalidateReadCache('rooms');
+        invalidateReadCache('room-snapshot:');
+        invalidateReadCache('squad');
+        await refresh();
+        return result;
+      } catch (err: unknown) {
+        const serviceErr = err instanceof RoomServiceError ? err : parseRoomError(err);
+        setError(serviceErr);
+        throw serviceErr;
+      }
+    },
+    [refresh],
+  );
+
+  const lookupRoomByCode = useCallback(async (code: string) => {
+    const supabase = getSupabase();
+    return apiLookupRoomByCode(supabase, code);
+  }, []);
+
+  const takeOwnershipByCode = useCallback(
+    async (code: string) => {
+      setError(null);
+      try {
+        const supabase = getSupabase();
+        const result = await apiTakeOwnershipByCode(supabase, code);
+        invalidateReadCache('rooms');
+        invalidateReadCache('room-snapshot:');
+        invalidateReadCache('squad');
+        await refresh();
+        return result;
+      } catch (err: unknown) {
+        const serviceErr = err instanceof RoomServiceError ? err : parseRoomError(err);
+        setError(serviceErr);
+        throw serviceErr;
+      }
+    },
+    [refresh],
+  );
+
+  const requestOwnershipTransfer = useCallback(
+    async (roomId: string, targetUserId: string) => {
+      setError(null);
+      try {
+        const supabase = getSupabase();
+        const result = await apiRequestOwnershipTransfer(supabase, roomId, targetUserId);
+        invalidateReadCache('rooms');
+        await refresh();
+        return result;
+      } catch (err: unknown) {
+        const serviceErr = err instanceof RoomServiceError ? err : parseRoomError(err);
+        setError(serviceErr);
+        throw serviceErr;
+      }
+    },
+    [refresh],
+  );
+
+  const declineOwnershipTransfer = useCallback(
+    async (roomId: string) => {
+      setError(null);
+      try {
+        const supabase = getSupabase();
+        const result = await apiDeclineOwnershipTransfer(supabase, roomId);
+        invalidateReadCache('rooms');
+        await refresh();
+        return result;
+      } catch (err: unknown) {
+        const serviceErr = err instanceof RoomServiceError ? err : parseRoomError(err);
+        setError(serviceErr);
+        throw serviceErr;
+      }
+    },
+    [refresh],
+  );
+
+  const nudgeHostToResume = useCallback(async (roomId: string) => {
+    const supabase = getSupabase();
+    return apiNudgeHostToResume(supabase, roomId);
+  }, []);
+
   const leaveRoom = useCallback(
     async (roomId: string) => {
       setError(null);
@@ -135,6 +229,12 @@ export function useRooms() {
     error,
     refresh,
     createRoom,
+    createTrialSquad,
+    lookupRoomByCode,
+    takeOwnershipByCode,
+    requestOwnershipTransfer,
+    declineOwnershipTransfer,
+    nudgeHostToResume,
     joinByCode,
     leaveRoom,
   };

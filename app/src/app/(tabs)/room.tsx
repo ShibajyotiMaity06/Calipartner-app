@@ -18,7 +18,12 @@ import {
   layout as v1Layout,
   space as v1Space,
 } from '@calipartner/ui/v1';
-import { roomCap, type RankedSquadMember, type RoomMemberSnapshot } from '@calipartner/core';
+import {
+  evaluateTrialDayProgress,
+  roomCap,
+  type RankedSquadMember,
+  type RoomMemberSnapshot,
+} from '@calipartner/core';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRooms } from '@/hooks/useRooms';
 import { useRoomSnapshot } from '@/hooks/useRoomSnapshot';
@@ -45,7 +50,17 @@ import {
   type RoomSegment,
 } from '@/components/rooms';
 import { SquadConnectModal } from '@/components/rooms/SquadConnectModal';
+import {
+  SquadTrialCardV1,
+  TakeOverSquadSheetV1,
+  TransferOwnershipModalV1,
+  TrialEndingSheetV1,
+} from '@/components/rooms/SquadTrialModalsV1';
 import { SquadVisibilityModal } from '@/components/rooms/SquadVisibilityModal';
+import {
+  dismissTrialEndingUntilTomorrow,
+  hasDismissedTrialEndingToday,
+} from '@/services/softPromptService';
 import {
   SquadActivitySectionV1,
   SquadChatCardV1,
@@ -58,7 +73,17 @@ import {
 import { t } from '@/i18n';
 
 type ModalName =
-  'connect' | 'join' | 'settings' | 'privacy' | 'invite' | 'inbox' | 'paywall' | 'switcher' | null;
+  | 'connect'
+  | 'join'
+  | 'settings'
+  | 'privacy'
+  | 'invite'
+  | 'inbox'
+  | 'paywall'
+  | 'switcher'
+  | 'transfer'
+  | 'takeover'
+  | null;
 
 const STICKY_HEADER_SCROLL_Y = 72;
 
@@ -111,9 +136,45 @@ export default function RoomScreen() {
   const [scrolledHeader, setScrolledHeader] = useState(false);
   const [report, setReport] = useState<RoomMemberSnapshot | null>(null);
   const [block, setBlock] = useState<RoomMemberSnapshot | null>(null);
+  const [takeoverTarget, setTakeoverTarget] = useState<{
+    roomId?: string;
+    code?: string;
+    name: string;
+  } | null>(null);
+  const [showTrialEndingSheet, setShowTrialEndingSheet] = useState(false);
 
   const segments = useRef<RoomSegment[]>([]);
   const entryFromHome = useRef(false);
+
+  const trialProgress = useMemo(
+    () =>
+      room?.host_on_trial
+        ? evaluateTrialDayProgress(room.host_trial_started_at, room.host_trial_ends_at)
+        : null,
+    [room?.host_on_trial, room?.host_trial_started_at, room?.host_trial_ends_at],
+  );
+
+  useEffect(() => {
+    if (
+      !visible ||
+      !user?.id ||
+      !room ||
+      room.role !== 'host' ||
+      !trialProgress?.shouldPromptEndingSoon
+    ) {
+      setShowTrialEndingSheet(false);
+      return;
+    }
+    let cancelled = false;
+    void hasDismissedTrialEndingToday(user.id, room.id).then((dismissed) => {
+      if (!cancelled && !dismissed) {
+        setShowTrialEndingSheet(true);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [visible, user?.id, room, trialProgress?.shouldPromptEndingSoon]);
 
   const closeEntry = () => {
     const returnHome = entryFromHome.current;
@@ -370,9 +431,41 @@ export default function RoomScreen() {
                 onPress={() => setModal('connect')}
                 testID="open-squad-connect-modal"
               />
+              <Button
+                variant="secondary"
+                label={t('squadTrialV1.createSheet.footerHasCode')}
+                onPress={() => setModal('join')}
+                testID="open-squad-join-code-modal"
+              />
             </View>
           ) : locked ? (
-            <LockedRoomPausedState onKeepRoomGoing={() => setModal('paywall')} />
+            <LockedRoomPausedState
+              room={room}
+              currentUserId={user?.id}
+              onKeepRoomGoing={() => {
+                setTakeoverTarget({ roomId: room.id, name: room.name });
+                setModal('paywall');
+              }}
+              onTransferOwnership={() => setModal('transfer')}
+              onTakeOverSquad={() => {
+                setTakeoverTarget({ roomId: room.id, name: room.name });
+                setModal('takeover');
+              }}
+              onAskOwnerToResume={async () => {
+                await roomsHook.nudgeHostToResume(room.id);
+              }}
+              onAcceptTransferWithPro={() => {
+                setTakeoverTarget({ roomId: room.id, name: room.name });
+                setModal('paywall');
+              }}
+              onDeclineTransfer={async () => {
+                await roomsHook.declineOwnershipTransfer(room.id);
+              }}
+              onLeaveRoom={async () => {
+                await roomsHook.leaveRoom(room.id);
+                router.setParams({ room: undefined, mention: undefined });
+              }}
+            />
           ) : waiting ? (
             <DormantWaitingState roomCode={room.code} />
           ) : squad.error ? (
@@ -399,6 +492,16 @@ export default function RoomScreen() {
             </View>
           ) : (
             <View style={localStyles.stack}>
+              <SquadTrialCardV1
+                room={room}
+                isOwner={room.role === 'host'}
+                onGoPro={() => {
+                  setTakeoverTarget({ roomId: room.id, name: room.name });
+                  setModal('paywall');
+                }}
+                onTransfer={() => setModal('transfer')}
+              />
+
               <SquadChatCardV1
                 latestMessage={squad.data?.latest_message}
                 unreadCount={canChat ? preview.unreadCount : 0}
@@ -504,6 +607,13 @@ export default function RoomScreen() {
             router.push('/friends' as Href);
           }}
           onOpenPaywall={() => setModal('paywall')}
+          onStartTrialSquad={async (name, ids) => {
+            const result = await roomsHook.createTrialSquad(name, ids);
+            entryFromHome.current = false;
+            router.setParams({ room: result.room_id, mention: undefined, returnTo: undefined });
+            setModal(null);
+            return result;
+          }}
           onCreateSquad={async (name, ids) => {
             const result = await roomsHook.createRoom(name, ids);
             entryFromHome.current = false;
@@ -518,6 +628,16 @@ export default function RoomScreen() {
         <JoinByCodeModal
           visible
           onClose={closeEntry}
+          onLookupCode={roomsHook.lookupRoomByCode}
+          onTakeOverPausedCode={(code, squadName) => {
+            setTakeoverTarget({ code, name: squadName || code });
+            setModal('takeover');
+          }}
+          onOpenExistingRoom={(id) => {
+            entryFromHome.current = false;
+            router.setParams({ room: id, mention: undefined, returnTo: undefined });
+          }}
+          onStartOwn={() => setModal('connect')}
           onJoinByCode={async (code) => {
             const result = await roomsHook.joinByCode(code);
             if (result?.room_id) {
@@ -584,14 +704,70 @@ export default function RoomScreen() {
           onSendInvitation={requests.sendInvitation}
         />
       )}
+      {modal === 'transfer' && room && (
+        <TransferOwnershipModalV1
+          visible
+          roomName={room.name}
+          members={managementMembers}
+          currentUserId={user?.id ?? ''}
+          onClose={() => setModal(null)}
+          onSendRequest={async (targetUserId) => {
+            await roomsHook.requestOwnershipTransfer(room.id, targetUserId);
+          }}
+        />
+      )}
+      {modal === 'takeover' && takeoverTarget && (
+        <TakeOverSquadSheetV1
+          visible
+          squadName={takeoverTarget.name}
+          onClose={() => {
+            setModal(null);
+            setTakeoverTarget(null);
+          }}
+          onGoProAndTakeOver={() => {
+            setModal('paywall');
+          }}
+        />
+      )}
+      {showTrialEndingSheet && room && trialProgress && (
+        <TrialEndingSheetV1
+          visible
+          roomName={room.name}
+          memberCount={room.member_count}
+          endsAtIso={trialProgress.endsAtIso}
+          daysRemaining={trialProgress.daysRemaining}
+          isOwner={room.role === 'host'}
+          onGoPro={() => {
+            setShowTrialEndingSheet(false);
+            setTakeoverTarget({ roomId: room.id, name: room.name });
+            setModal('paywall');
+          }}
+          onTransfer={() => {
+            setShowTrialEndingSheet(false);
+            setModal('transfer');
+          }}
+          onRemindTomorrow={() => {
+            if (user?.id) {
+              void dismissTrialEndingUntilTomorrow(user.id, room.id);
+            }
+            setShowTrialEndingSheet(false);
+          }}
+          onClose={() => setShowTrialEndingSheet(false)}
+        />
+      )}
       {modal === 'paywall' && (
         <PaywallModal
           visible
-          context={locked ? 'keep_going' : 'room'}
-          sponsorRoomId={locked ? (roomId ?? undefined) : undefined}
-          onClose={() => setModal(null)}
+          context={locked || takeoverTarget ? 'keep_going' : 'room'}
+          sponsorRoomId={takeoverTarget?.roomId ?? (locked ? (roomId ?? undefined) : undefined)}
+          sponsorRoomCode={takeoverTarget?.code}
+          onClose={() => {
+            setModal(null);
+            setTakeoverTarget(null);
+          }}
           onSuccess={() => {
             setModal(null);
+            setTakeoverTarget(null);
             void refresh();
           }}
         />

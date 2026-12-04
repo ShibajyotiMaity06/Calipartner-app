@@ -14,7 +14,8 @@ describe('Individual subscription security boundaries', () => {
     expect(isFeatureAllowed('shared_workouts', 'free')).toBe(false);
     expect(isFeatureAllowed('room_chat', 'plus')).toBe(true);
     expect(isFeatureAllowed('shared_workouts', 'plus')).toBe(true);
-    expect(isFeatureAllowed('create_room', 'free')).toBe(true);
+    expect(isFeatureAllowed('create_room', 'free')).toBe(false);
+    expect(isFeatureAllowed('create_room', 'free', { hasActiveTrial: true })).toBe(true);
     expect(isFeatureAllowed('join_room', 'free')).toBe(true);
   });
   it('never grants Pro media or monthly reviews to a Plus trial', () => {

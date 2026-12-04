@@ -335,10 +335,12 @@ describe('Phase 10 Core: Paywall Triggers & Trial Banners (CaliPartner Pricing P
     expect(isFeatureAllowed('open_to_partner', 'free')).toBe(true);
     expect(getRequiredTierForFeature('food_search')).toBe('free');
 
-    // Plus features
-    expect(isFeatureAllowed('create_room', 'free')).toBe(true);
+    // Squad creation requires trial or paid Plus/Pro (Free can only join active squads by code)
+    expect(isFeatureAllowed('create_room', 'free')).toBe(false);
+    expect(isFeatureAllowed('create_room', 'free', { hasActiveTrial: true })).toBe(true);
     expect(isFeatureAllowed('create_room', 'plus')).toBe(true);
     expect(isFeatureAllowed('create_room', 'pro')).toBe(true);
+    expect(isFeatureAllowed('join_room', 'free')).toBe(true);
     expect(isFeatureAllowed('fasting_tracker', 'free')).toBe(false);
     expect(isFeatureAllowed('fasting_tracker', 'plus')).toBe(true);
     expect(isFeatureAllowed('partner_finder_browse', 'free')).toBe(false);

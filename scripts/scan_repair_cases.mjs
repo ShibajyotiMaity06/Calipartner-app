@@ -71,6 +71,10 @@ export async function runScanRepairTests(db) {
     assert.equal(result.rows[0].valid, expected);
   }
   console.log('PASS Nutrition JSON validates units and bounds while preserving unknown values');
+  await db.query(
+    "insert into public.entitlements(user_id,tier,status,period_end) values($1,'pro','paid',now()+interval '1 year') on conflict(user_id) do update set tier='pro',status='paid',period_end=excluded.period_end",
+    [uid(1)],
+  );
   await user(1);
   await db.query('select public.send_friend_request($1,$2,$3)', [uid(1), id(1), uid(5)]);
   await user(5);

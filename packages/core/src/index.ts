@@ -61,3 +61,4 @@ export * from './workoutRedesign.ts';
 export * from './workoutPrograms.ts';
 export * from './cardio.ts';
 export * from './partnerFinder.ts';
+export * from './softPrompts.ts';

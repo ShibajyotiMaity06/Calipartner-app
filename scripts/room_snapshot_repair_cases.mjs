@@ -14,6 +14,10 @@ export async function runSnapshotRepairTests(db) {
       "insert into public.profiles(id,username,nickname,date_of_birth,sex,height_cm,timezone) values($1,'snapshot_repair','Snapshot repair','1995-01-01','male',175,'UTC')",
       [uid],
     );
+    await db.query(
+      "insert into public.entitlements(user_id,tier,status,period_end) values($1,'pro','paid',now()+interval '1 year') on conflict(user_id) do update set tier='pro',status='paid',period_end=excluded.period_end",
+      [uid],
+    );
     await db.query("select set_config('request.jwt.claims',$1,false)", [
       JSON.stringify({ sub: uid, role: 'authenticated' }),
     ]);

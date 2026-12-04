@@ -20,8 +20,10 @@ import { characterSetup } from './characterSetup';
 import { squadDesign } from './squadDesign';
 import { repairMessages } from './repairs';
 import { feed } from './feed';
+import { squadTrialV1 } from './squadTrialV1';
 export const en = {
   feed,
+  squadTrialV1,
   discountOffer: {
     badge: 'SPECIAL OFFER',
     title: 'Wait! Special 3-Month Offer',

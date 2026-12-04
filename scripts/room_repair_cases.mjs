@@ -18,22 +18,34 @@ export async function runRoomRepairTests(db) {
     'utf8',
   );
   await admin();
-  for (let i = 1; i <= 5; i++) {
-    await db.query('insert into auth.users(id,email) values($1,$2)', [
-      uid(i),
-      `room_repair_${i}@example.com`,
-    ]);
-    await db.query(
-      "insert into public.profiles(id,username,nickname,date_of_birth,sex,height_cm,timezone) values($1,$2,'Room repair','1995-01-01','male',175,'UTC')",
-      [uid(i), `room_repair_${i}`],
-    );
-  }
-  await user(1);
+  const rejects = async (fn, pattern) => {
+    await db.exec('savepoint repair_denied');
+    await assert.rejects(fn, pattern);
+    await db.exec('rollback to savepoint repair_denied');
+  };
+  await db.exec('begin');
+  try {
+    for (let i = 1; i <= 5; i++) {
+      await db.query('insert into auth.users(id,email) values($1,$2)', [
+        uid(i),
+        `room_repair_${i}@example.com`,
+      ]);
+      await db.query(
+        "insert into public.profiles(id,username,nickname,date_of_birth,sex,height_cm,timezone) values($1,$2,'Room repair','1995-01-01','male',175,'UTC')",
+        [uid(i), `room_repair_${i}`],
+      );
+      await db.query(
+        "insert into public.entitlements(user_id,tier,status,period_end) values($1,'plus','trial',now()+interval '7 days')",
+        [uid(i)],
+      );
+    }
+    await db.exec(migration);
+    await user(1);
   await scalar('select public.create_room_v3($1,$2)', [id(1), 'Abandoned']);
   await admin();
   await db.query("update public.room_members set status='left' where room_id=$1", [id(1)]);
   await user(1);
-  await assert.rejects(
+  await rejects(
     () => scalar('select public.create_room_v3($1,$2)', [id(2), 'Replacement']),
     /HOSTED_ROOM_LIMIT/,
   );
@@ -57,7 +69,7 @@ export async function runRoomRepairTests(db) {
     [id(2), uid(2)],
   );
   await user(3);
-  await assert.rejects(
+  await rejects(
     () => scalar('select public.respond_to_request($1,true,null)', [invitation]),
     /NOT_AUTHORIZED/,
   );
@@ -100,20 +112,20 @@ export async function runRoomRepairTests(db) {
   );
   await user(4);
   const cancelled = await scalar('select id from public.room_requests where room_id=$1', [id(4)]);
-  await assert.rejects(
+  await rejects(
     () => scalar("select public.respond_to_request($1,'accept')", [cancelled]),
     /REQUEST_NOT_FOUND/,
   );
   console.log('PASS Last-member exit archives room, cancels invitations and restores Free slot');
   await user(5);
-  await assert.rejects(
+  await rejects(
     () => scalar('select public.get_room_workout_shares($1)', [id(3)]),
     /NOT_ROOM_MEMBER/,
   );
-  await assert.rejects(() => scalar('select public.leave_room($1)', [id(3)]), /NOT_ROOM_MEMBER/);
+  await rejects(() => scalar('select public.leave_room($1)', [id(3)]), /NOT_ROOM_MEMBER/);
   await admin();
   await db.exec('set role anon');
-  await assert.rejects(
+  await rejects(
     () => scalar('select public.get_room_workout_shares($1)', [id(3)]),
     /permission denied/,
   );
@@ -132,4 +144,8 @@ export async function runRoomRepairTests(db) {
   );
   await admin();
   console.log('Room repair database tests: 5 passed, 0 failed');
+  } finally {
+    await admin();
+    await db.exec('rollback');
+  }
 }

@@ -30,6 +30,10 @@ export async function runSquadRenameTests(db) {
         [id(n), `rename${n}`],
       );
     }
+    await db.query(
+      "insert into public.entitlements(user_id,tier,status,period_end) values($1,'pro','paid',now()+interval '1 year'),($2,'pro','paid',now()+interval '1 year') on conflict(user_id) do update set tier='pro',status='paid',period_end=excluded.period_end",
+      [id(1), id(2)],
+    );
     await user(1);
     const room = await rpc('create_room_v3($1,$2)', [id(10), 'Original squad']);
     await user(2);

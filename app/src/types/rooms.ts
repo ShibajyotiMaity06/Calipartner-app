@@ -32,6 +32,8 @@ export type RoomErrorCode =
   | 'ROOM_DORMANT'
   | 'ROOM_ARCHIVED'
   | 'ROOM_NOT_FOUND'
+  | 'ROOM_ALREADY_ACTIVE'
+  | 'TRANSFER_NOT_FOUND'
   | 'NUDGE_LIMIT_REACHED'
   | 'INVALID_ROOM_NAME'
   | 'HOST_ONLY_INVITE'
@@ -92,6 +94,8 @@ export function parseRoomError(err: unknown): RoomServiceError {
     'RATE_LIMITED',
     'ROOM_LOCKED',
     'ROOM_FULL',
+    'ROOM_ALREADY_ACTIVE',
+    'TRANSFER_NOT_FOUND',
   ];
 
   for (const code of recognizedCodes) {
@@ -131,6 +135,26 @@ export interface RoomSummary {
   plan_holder_name?: string | null;
   pinned_goal?: string | null;
   member_cap?: number;
+  locked_at?: string | null;
+  host_trial_started_at?: string | null;
+  host_trial_ends_at?: string | null;
+  host_on_trial?: boolean;
+  host_lapsed_reason?: 'trial' | 'pro' | null;
+  pending_transfer_to_me?: boolean;
+  pending_transfer_from_name?: string | null;
+  pending_transfer_to_name?: string | null;
+}
+
+export interface RoomCodeLookupPreview {
+  found: boolean;
+  room_id?: string;
+  name?: string;
+  state?: RoomState;
+  member_count?: number;
+  owner_name?: string | null;
+  is_frozen?: boolean;
+  is_member?: boolean;
+  can_join?: boolean;
 }
 
 export interface UserSummary {

@@ -62,6 +62,8 @@ import { useBrowserModalBack } from '@/hooks/useBrowserModalBack';
 import { checkoutPrice } from './PaywallCheckout';
 import { useSubscription } from '@/hooks/useSubscription';
 import { playClickSound, playSuccessSound } from '@/lib/sound';
+import { getSupabase } from '@/lib/supabase';
+import { takeOwnershipByCode } from '@/services/roomService';
 
 export type RoomSizeBracket = '2-5' | '6-20' | '21-50' | 'plus' | 'pro' | 'basic';
 export type PlanDuration = CheckoutDuration;
@@ -82,6 +84,7 @@ export interface PaywallModalProps {
   preselectedTier?: PlanTier;
   preselectedDuration?: CheckoutDuration;
   sponsorRoomId?: string;
+  sponsorRoomCode?: string;
   isUpgrade?: boolean;
   onSuccess?: () => void;
   checkoutReturn?: { tier: 'plus' | 'pro'; duration: RoomPeriod; requestId: string };
@@ -113,6 +116,7 @@ export function PaywallModal({
   roomPartnerName,
   preselectedDuration,
   sponsorRoomId,
+  sponsorRoomCode,
   isUpgrade,
   onSuccess,
   checkoutReturn,
@@ -373,15 +377,26 @@ export function PaywallModal({
           setStatusMessage(t('setup.takeoverCheck'));
           return;
         }
+        if (sponsorRoomCode) {
+          await takeOwnershipByCode(getSupabase(), sponsorRoomCode);
+        }
         setAwaitingEntitlement(false);
         playSuccessSound();
         completed.current = true;
         setShowSuccessModal(true);
         return;
       }
-      if (sponsorRoomId && hasActiveAccess) {
-        const success = await sponsor(sponsorRoomId);
-        if (success) {
+      if ((sponsorRoomId || sponsorRoomCode) && hasActiveAccess && !cardlessActive) {
+        if (sponsorRoomId) {
+          const success = await sponsor(sponsorRoomId);
+          if (success) {
+            playSuccessSound();
+            completed.current = true;
+            setShowSuccessModal(true);
+            return;
+          }
+        } else if (sponsorRoomCode) {
+          await takeOwnershipByCode(getSupabase(), sponsorRoomCode);
           playSuccessSound();
           completed.current = true;
           setShowSuccessModal(true);
@@ -470,6 +485,9 @@ export function PaywallModal({
             setStatusMessage(t('setup.subscriptionPending'));
             return;
           }
+          if (sponsorRoomCode) {
+            await takeOwnershipByCode(getSupabase(), sponsorRoomCode);
+          }
           playSuccessSound();
           completed.current = true;
           setShowSuccessModal(true);
@@ -537,7 +555,7 @@ export function PaywallModal({
     ? t('fixes.checkPayment')
     : actionLoading
       ? t('fixes.connectingPayment')
-      : managing && !sponsorRoomId
+      : managing && !sponsorRoomId && !sponsorRoomCode
         ? t('brandRepair.manage')
         : catalogError
           ? t('fixes.retryPrices')

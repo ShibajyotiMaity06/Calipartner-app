@@ -195,6 +195,28 @@ vi.mock('@/hooks/useTrackingPreferences', () => ({
   }),
 }));
 
+vi.mock('@/hooks/useSubscription', () => ({
+  useSubscription: () => ({
+    entitlement: null,
+    isTrial: false,
+    hasActiveAccess: !state.locked,
+    refresh: state.refresh,
+  }),
+}));
+
+vi.mock('@/components/home/SoftPromptV1', () => ({
+  LockedFeatureSheetV1: ({ visible, memberName }: { visible: boolean; memberName?: string }) =>
+    visible ? React.createElement('View', { testID: 'sheet-locked-feature', memberName }) : null,
+}));
+
+vi.mock('@/services/plusTrialService', () => ({
+  claimPlusTrial: vi.fn().mockResolvedValue({ active: true }),
+}));
+
+vi.mock('@/services/foodService', () => ({
+  generateClientUuid: () => 'test-uuid',
+}));
+
 vi.mock('@/hooks/useSquad', () => ({
   useSquadCompare: () => ({
     data: {
@@ -259,7 +281,7 @@ describe('CompareScreen Design System v1', () => {
     await act(async () => {
       tree!.root.findByProps({ testID: 'btn-compare-unlock-pro' }).props.onPress();
     });
-    expect(state.push).toHaveBeenCalledWith('/paywall');
+    expect(tree!.root.findByProps({ testID: 'sheet-locked-feature' })).toBeDefined();
 
     await act(async () => {
       tree!.root.findByProps({ testID: 'compare-range-segmented' }).props.onChange('today');

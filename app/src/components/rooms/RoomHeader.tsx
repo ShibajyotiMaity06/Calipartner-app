@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { setStringAsync } from 'expo-clipboard';
 import { Avatar, Button, Sheet, Text, homeLayout } from '@calipartner/ui';
 import {
+  Badge,
   BellIcon,
   ChevronDownIcon,
   ChevronLeftIcon,
@@ -202,7 +203,14 @@ export function RoomHeader({
                   </V1Text>
                   <ChevronDownIcon size={18} color={colors.textMid} />
                 </Pressable>
-                {currentRoom && activeSegment === 'today' ? (
+                {currentRoom?.state === 'locked' ? (
+                  <Badge
+                    label={t('squadTrialV1.paused.badge')}
+                    variant="outlinePro"
+                    testID="badge-room-paused"
+                  />
+                ) : null}
+                {currentRoom && activeSegment === 'today' && currentRoom.state !== 'locked' ? (
                   <EditSquadName room={currentRoom} location="squad" />
                 ) : null}
               </View>
@@ -210,33 +218,39 @@ export function RoomHeader({
               {currentRoom ? (
                 <View style={localStyles.subMetaRow}>
                   <V1Text variant="meta" color="textLo" style={localStyles.flexShrink}>
-                    {sponsorText}
+                    {currentRoom.state === 'locked'
+                      ? t('squadTrialV1.paused.memberCount', { count: currentRoom.member_count })
+                      : sponsorText}
                   </V1Text>
-                  <Pressable
-                    onPress={() => void copy()}
-                    hitSlop={6}
-                    accessibilityRole="button"
-                    accessibilityLabel={t('squadDesign.code', { code: currentRoom.code })}
-                    testID="btn-copy-room-code"
-                  >
-                    <V1Text variant="meta" color={copied ? 'apricot' : 'textLo'}>
-                      {` · ${currentRoom.code}${copied ? ' ✓' : ''}`}
-                    </V1Text>
-                  </Pressable>
+                  {currentRoom.state !== 'locked' ? (
+                    <Pressable
+                      onPress={() => void copy()}
+                      hitSlop={6}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('squadDesign.code', { code: currentRoom.code })}
+                      testID="btn-copy-room-code"
+                    >
+                      <V1Text variant="meta" color={copied ? 'apricot' : 'textLo'}>
+                        {` · ${currentRoom.code}${copied ? ' ✓' : ''}`}
+                      </V1Text>
+                    </Pressable>
+                  ) : null}
                 </View>
               ) : null}
             </View>
 
             <View style={localStyles.iconGroup}>
-              <View style={localStyles.badgeAnchor}>
-                <IconButton
-                  icon={<BellIcon size={18} color={colors.textHi} />}
-                  accessibilityLabel={t('rooms.inboxModal.title')}
-                  onPress={onOpenInbox}
-                  testID="btn-room-inbox-quick"
-                />
-                {pendingRequestsCount > 0 ? <View style={localStyles.dotBadge} /> : null}
-              </View>
+              {currentRoom?.state !== 'locked' ? (
+                <View style={localStyles.badgeAnchor}>
+                  <IconButton
+                    icon={<BellIcon size={18} color={colors.textHi} />}
+                    accessibilityLabel={t('rooms.inboxModal.title')}
+                    onPress={onOpenInbox}
+                    testID="btn-room-inbox-quick"
+                  />
+                  {pendingRequestsCount > 0 ? <View style={localStyles.dotBadge} /> : null}
+                </View>
+              ) : null}
 
               <IconButton
                 icon={<SlidersIcon size={18} color={colors.textHi} />}
@@ -253,7 +267,7 @@ export function RoomHeader({
             </V1Text>
           ) : null}
 
-          {currentRoom ? (
+          {currentRoom && currentRoom.state !== 'locked' ? (
             <V1Segmented
               options={segmentOptions}
               value={activeSegment === 'progress' ? 'progress' : 'today'}

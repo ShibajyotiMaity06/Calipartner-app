@@ -9,6 +9,7 @@ import type {
 } from '@calipartner/core';
 import {
   parseRoomError,
+  type RoomCodeLookupPreview,
   type RoomRequestWithDetails,
   type RoomSummary,
   type TagSharedMealInput,
@@ -682,6 +683,127 @@ export async function reportTarget(
     }
 
     return data;
+  } catch (err) {
+    throw parseRoomError(err);
+  }
+}
+
+/**
+ * Claim the 7-day no-card trial and create a squad atomically on the server.
+ */
+export async function createTrialSquad(
+  client: SupabaseClient,
+  name: string,
+  options?: {
+    roomId?: string;
+    trialId?: string;
+    deviceHash?: string;
+    friendIds?: string[];
+  },
+): Promise<{ room_id: string; name: string; code: string; role: string; state: string }> {
+  try {
+    const hash = options?.deviceHash ?? (await getOrGenerateDeviceHash());
+    const { data, error } = await client.rpc('create_trial_squad', {
+      p_room_id: options?.roomId ?? generateClientUuid(),
+      p_trial_id: options?.trialId ?? generateClientUuid(),
+      p_name: name,
+      p_device_hash: hash,
+      p_friend_ids: options?.friendIds ?? null,
+    });
+    if (error) throw parseRoomError(error);
+    return data as { room_id: string; name: string; code: string; role: string; state: string };
+  } catch (err) {
+    throw parseRoomError(err);
+  }
+}
+
+/**
+ * Look up a squad by code before joining so the UI can preview active vs paused state.
+ */
+export async function lookupRoomByCode(
+  client: SupabaseClient,
+  code: string,
+): Promise<RoomCodeLookupPreview> {
+  try {
+    const { data, error } = await client.rpc('lookup_room_by_code', {
+      p_code: code.trim(),
+    });
+    if (error) throw parseRoomError(error);
+    return (data ?? { found: false }) as RoomCodeLookupPreview;
+  } catch (err) {
+    throw parseRoomError(err);
+  }
+}
+
+/**
+ * Take ownership of a paused squad by its invite code after upgrading to Pro.
+ */
+export async function takeOwnershipByCode(
+  client: SupabaseClient,
+  code: string,
+): Promise<{ status: string; room_id: string; name: string; plan_holder_id: string }> {
+  try {
+    const { data, error } = await client.rpc('take_ownership_by_code', {
+      p_code: code.trim(),
+    });
+    if (error) throw parseRoomError(error);
+    return data as { status: string; room_id: string; name: string; plan_holder_id: string };
+  } catch (err) {
+    throw parseRoomError(err);
+  }
+}
+
+/**
+ * Request another squad member to accept ownership of this squad (requires them to go Pro).
+ */
+export async function requestOwnershipTransfer(
+  client: SupabaseClient,
+  roomId: string,
+  targetUserId: string,
+): Promise<{ status: string; room_id: string; to_user_id: string }> {
+  try {
+    const { data, error } = await client.rpc('request_ownership_transfer', {
+      p_room_id: roomId,
+      p_target_user_id: targetUserId,
+    });
+    if (error) throw parseRoomError(error);
+    return data as { status: string; room_id: string; to_user_id: string };
+  } catch (err) {
+    throw parseRoomError(err);
+  }
+}
+
+/**
+ * Decline a pending ownership transfer request.
+ */
+export async function declineOwnershipTransfer(
+  client: SupabaseClient,
+  roomId: string,
+): Promise<{ status: string; room_id: string }> {
+  try {
+    const { data, error } = await client.rpc('decline_ownership_transfer', {
+      p_room_id: roomId,
+    });
+    if (error) throw parseRoomError(error);
+    return data as { status: string; room_id: string };
+  } catch (err) {
+    throw parseRoomError(err);
+  }
+}
+
+/**
+ * Gently ask a paused squad's owner to resume the squad with Pro.
+ */
+export async function nudgeHostToResume(
+  client: SupabaseClient,
+  roomId: string,
+): Promise<{ sent: boolean; room_id: string }> {
+  try {
+    const { data, error } = await client.rpc('nudge_host_to_resume', {
+      p_room_id: roomId,
+    });
+    if (error) throw parseRoomError(error);
+    return data as { sent: boolean; room_id: string };
   } catch (err) {
     throw parseRoomError(err);
   }

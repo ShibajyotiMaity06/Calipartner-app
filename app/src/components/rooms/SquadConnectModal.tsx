@@ -1,38 +1,31 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
-import { Button, Sheet, space } from '@calipartner/ui';
-import { SquadConnectFlow, type SquadConnectFlowProps } from './SquadConnectFlow';
-import { useBrowserModalBack } from '@/hooks/useBrowserModalBack';
-import { t } from '@/i18n';
+import { CreateSquadSheetV1 } from './SquadTrialModalsV1';
+import type { SquadConnectFlowProps } from './SquadConnectFlow';
 
 export function SquadConnectModal({
   visible,
   onClose,
-  ...flow
-}: SquadConnectFlowProps & { visible: boolean; onClose: () => void }) {
-  useBrowserModalBack(visible, onClose);
+  isPlusOrPro,
+  friends = [],
+  onStartTrialSquad,
+  onCreateSquad,
+  onOpenPaywall,
+  onJoinSquad,
+}: SquadConnectFlowProps & {
+  visible: boolean;
+  onClose: () => void;
+  onStartTrialSquad?: (name: string, friendIds?: string[]) => Promise<unknown>;
+}) {
   return (
-    <Sheet
+    <CreateSquadSheetV1
       visible={visible}
+      isPlusOrPro={isPlusOrPro}
       onClose={onClose}
-      snapPoint="tall"
-      accessibilityLabel={t('socialUpdate.connect')}
-      testID="squad-connect-modal"
-    >
-      <View style={styles.close}>
-        <Button
-          variant="secondary"
-          size="sm"
-          fullWidth={false}
-          label={t('squadDesign.close')}
-          onPress={onClose}
-          testID="close-create-squad"
-        />
-      </View>
-      <SquadConnectFlow {...flow} />
-    </Sheet>
+      friends={friends}
+      onStartTrialSquad={onStartTrialSquad}
+      onCreateSquad={onCreateSquad}
+      onOpenPaywall={onOpenPaywall}
+      onJoinSquad={onJoinSquad}
+    />
   );
 }
-const styles = StyleSheet.create({
-  close: { alignItems: 'flex-end', paddingHorizontal: space[4] },
-});

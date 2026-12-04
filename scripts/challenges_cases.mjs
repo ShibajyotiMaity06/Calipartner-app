@@ -30,6 +30,10 @@ export async function runChallengeTests(db) {
         [uid(i), `challenge_${i}`],
       );
     }
+    await db.query(
+      "insert into public.entitlements(user_id,tier,source,status,trial_started_at,period_end) values($1,'plus','none','trial',now(),now()+interval '7 days') on conflict(user_id) do update set tier='plus',source='none',status='trial',trial_started_at=excluded.trial_started_at,period_end=excluded.period_end",
+      [uid(1)],
+    );
     await user(1);
     const invite = await scalar(
       "select public.prepare_onboarding_pair_invite($1,'Training together')",
@@ -61,6 +65,7 @@ export async function runChallengeTests(db) {
       'PASS Pair invite sharing reserves no slot; explicit acceptance creates one room and retries safely',
     );
     await admin();
+    await db.query('delete from public.entitlements where user_id=$1', [uid(1)]);
     await db.query(
       "insert into public.workouts(id,user_id,type,name,local_date,duration_minutes) values($1,$2,'strength','Challenge workout',current_date::text,30)",
       [cid(900), uid(1)],

@@ -46,11 +46,11 @@ export async function runSubscriptionAndReferralReleaseTests(db) {
     );
     assert.equal(
       (await scalar('select public.get_plus_trial_offer(null) as result')).eligible,
-      false,
+      true,
     );
     await denied(
-      () => db.query('select public.claim_plus_trial($1,$2)', [randomUUID(), 'fixture']),
-      /TRIAL_NOT_ELIGIBLE/,
+      () => db.query('select public.claim_plus_trial($1,$2)', [randomUUID(), '']),
+      /INVALID_TRIAL_REQUEST/,
     );
     await denied(() => db.query('select * from public.coin_referral_links'), /permission denied/);
 

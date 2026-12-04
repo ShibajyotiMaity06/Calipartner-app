@@ -99,6 +99,11 @@ export async function runLoggingSettingsTests(db) {
     /PLUS_REQUIRED/,
   );
   console.log('PASS Expired plans retain saved custom macros while changing daily step goals');
+  await db.exec('reset role');
+  await db.query(
+    "insert into public.entitlements(user_id,tier,status,period_end) values($1,'pro','paid',now()+interval '1 year') on conflict(user_id) do update set tier='pro',status='paid',period_end=excluded.period_end",
+    [id(3)],
+  );
   await asUser(3);
   const room = await scalar("select public.create_room_v3($1,'Logging identities')", [id(201)]);
   const request = await scalar('select public.send_room_invitation($1,$2)', [

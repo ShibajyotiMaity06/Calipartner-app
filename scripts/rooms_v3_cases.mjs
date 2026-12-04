@@ -50,26 +50,24 @@ export async function runRoomTests(db) {
     );
   }
   let free, plus;
-  await test('Free creates a pair without consuming a trial', async () => {
+  await test('Free users cannot create rooms without trial or Pro; 7-day trial hosts one room', async () => {
+    await user(1);
+    await fails('select public.create_room_v3($1,$2)', /HOSTED_ROOM_LIMIT/, [rid(1), 'Blocked Free']);
+    await plan(1, 'plus', 'trial', new Date(Date.now() + 7 * 86400000).toISOString());
     free = await create(1, 1);
     assert.equal(free.room_id, rid(1));
-    assert.equal(await scalar('select public.room_cap($1)', [rid(1)]), 2);
-    assert.equal(
-      await scalar('select trial_started_at from public.entitlements where user_id=$1', [uid(1)]),
-      null,
-    );
+    assert.equal(await scalar('select public.room_cap($1)', [rid(1)]), 5);
   });
-  await test('Free creation is idempotent and never archives another room', async () => {
+  await test('Trial room creation is idempotent and enforces 1-room trial quota', async () => {
     assert.equal((await create(1, 1)).room_id, rid(1));
     await fails('select public.create_room_v3($1,$2)', /HOSTED_ROOM_LIMIT/, [rid(2), 'Second']);
     assert.equal(await scalar('select state from public.rooms where id=$1', [rid(1)]), 'dormant');
   });
-  await test('Both members can join free, but a third is denied', async () => {
+  await test('Members can join a trial room free by code up to cap 5', async () => {
     await join(2, free.code);
     await join(2, free.code);
     assert.equal(await scalar('select public.room_is_usable($1)', [rid(1)]), true);
-    await user(3);
-    await fails('select public.join_by_code($1,$2)', /ROOM_FULL/, [free.code, null]);
+    await join(3, free.code);
   });
   await test('Free sends chat through the RPC and owner-scoped table policy', async () => {
     await user(1);
@@ -164,7 +162,7 @@ export async function runRoomTests(db) {
       await scalar('select count(*)::int from public.workouts where user_id=$1', [uid(1)]),
       0,
     );
-    await user(3);
+    await user(19);
     await fails('select public.get_room_snapshot($1,null,null,1,20)', /NOT_ROOM_MEMBER/, [rid(1)]);
   });
 
@@ -330,6 +328,8 @@ export async function runRoomTests(db) {
     );
   });
   await test('Free invitations can be accepted without a trial and outsider/blocked access is denied', async () => {
+    await plan(10, 'pro');
+    await plan(12, 'pro');
     await create(10, 60);
     await user(10);
     const invite = await scalar('select public.send_room_invitation($1,$2)', [
@@ -359,49 +359,38 @@ export async function runRoomTests(db) {
     await fails('select public.recompute_room_state($1)', /permission denied/, [rid(60)]);
   });
 
-  await test('Late takeover and renewal cannot bypass 30 days when maintenance was delayed', async () => {
-    await plan(14, 'plus');
+  await test('Lapsed trial/Pro freezes room and keeps data until host or member upgrades to Pro', async () => {
+    await plan(14, 'plus', 'trial', new Date(Date.now() + 7 * 86400000).toISOString());
     const late = await create(14, 70);
     await join(15, late.code);
     await join(16, late.code);
     await plan(14, 'plus', 'lapsed', new Date(Date.now() - 31 * 86400000).toISOString());
+    await admin();
+    assert.equal(await scalar('select public.recompute_room_state($1)', [rid(70)]), 'locked');
     await plan(15, 'pro');
     await user(15);
-    await fails('select public.sponsor_room($1)', /ROOM_ARCHIVED/, [rid(70)]);
-    await admin();
-    await scalar('select public.apply_revenuecat_event($1,$2,$3,$4,$5,$6,$7,$8)', [
-      'late-renewal',
-      'RENEWAL',
-      uid(14),
-      'plus_annual',
-      'PLAY_STORE',
-      '2099-01-01',
-      new Date().toISOString(),
-      '{}',
-    ]);
-    assert.equal(await scalar('select count(*)::int from public.rooms where id=$1', [rid(70)]), 0);
+    const sponsored = await scalar('select public.sponsor_room($1)', [rid(70)]);
+    assert.equal(sponsored.status, 'sponsored');
+    assert.equal(await scalar('select state from public.rooms where id=$1', [rid(70)]), 'active');
   });
-  await test('Deletion at 30 days retains personal tracking records', async () => {
+  await test('Frozen rooms keep personal tracking records and chat history intact', async () => {
     await admin();
     await db.query(
       `insert into public.workouts(id,user_id,type,name,local_date) values($1,$2,'strength','Keep my workout','2026-10-24')`,
       [rid(40), uid(5)],
     );
-    await db.query(
-      `update public.rooms set state='locked',locked_at=now()-interval '30 days' where id=$1`,
-      [rid(4)],
-    );
-    assert.equal(await scalar('select public.recompute_room_state($1)', [rid(4)]), 'deleted');
+    await plan(5, 'pro', 'lapsed', new Date(Date.now() - 30 * 86400000).toISOString());
+    assert.equal(await scalar('select public.recompute_room_state($1)', [rid(4)]), 'locked');
     assert.equal(
       await scalar('select count(*)::int from public.workouts where id=$1', [rid(40)]),
       1,
     );
   });
-  await test('A free pair remains active after both subscriptions lapse', async () => {
+  await test('Any room pauses once its host subscription lapses', async () => {
     await plan(1, 'pro', 'lapsed', new Date(Date.now() - 3600000).toISOString());
     await plan(2, 'plus', 'lapsed', new Date(Date.now() - 3600000).toISOString());
     await admin();
-    assert.equal(await scalar('select public.recompute_room_state($1)', [rid(1)]), 'active');
+    assert.equal(await scalar('select public.recompute_room_state($1)', [rid(1)]), 'locked');
   });
   console.log(`Database tests: ${passed} passed, 0 failed`);
 }

@@ -122,6 +122,8 @@ try {
   await runWorkoutProgramsTests(db);
   const { runPartnerFinderAndDmTests } = await import('./partner_finder_dm_cases.mjs');
   await runPartnerFinderAndDmTests(db);
+  const { runSquadTrialLifecycleTests } = await import('./squad_trial_lifecycle_cases.mjs');
+  await runSquadTrialLifecycleTests(db);
 } finally {
   await db.close();
 }

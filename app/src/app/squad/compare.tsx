@@ -25,6 +25,7 @@ import {
   radius,
   space,
 } from '@calipartner/ui/v1';
+import { LockedFeatureSheetV1 } from '@/components/home/SoftPromptV1';
 import { TrackingPreferencesSheet } from '@/components/rooms/TrackingPreferencesSheet';
 import {
   CompareDaysTogetherCard,
@@ -40,8 +41,11 @@ import {
   rangeDisplayLabel,
 } from '@/components/rooms/CompareV1Components';
 import { useSquadCompare } from '@/hooks/useSquad';
+import { useSubscription } from '@/hooks/useSubscription';
 import { useTrackingPreferences } from '@/hooks/useTrackingPreferences';
 import { t } from '@/i18n';
+import { generateClientUuid } from '@/services/foodService';
+import { claimPlusTrial } from '@/services/plusTrialService';
 
 const RANGES: CompareRange[] = ['today', '7d', '30d'];
 const SCROLLED_BAR_Y = 140;
@@ -72,8 +76,12 @@ export default function CompareScreen() {
   const [scrolledPastHero, setScrolledPastHero] = useState(false);
   const [showRules, setShowRules] = useState(false);
   const [editingTracking, setEditingTracking] = useState(false);
+  const [lockedSheetOpen, setLockedSheetOpen] = useState(false);
+  const [startingTrial, setStartingTrial] = useState(false);
+  const [trialError, setTrialError] = useState<string | null>(null);
 
   const tracking = useTrackingPreferences();
+  const subscription = useSubscription();
   const compare = useSquadCompare(roomId, leftId, rightId, range, visible);
 
   const rangeOptions = [
@@ -256,7 +264,19 @@ export default function CompareScreen() {
                 {data.locked ? (
                   <CompareProLockedCard
                     partnerName={data.right.name}
-                    onUnlock={() => router.push('/paywall' as Href)}
+                    onUnlock={() => {
+                      const trialAlreadyUsed = Boolean(
+                        subscription.entitlement?.trial_started_at ||
+                        subscription.isTrial ||
+                        subscription.hasActiveAccess,
+                      );
+                      if (trialAlreadyUsed) {
+                        router.push('/paywall' as Href);
+                      } else {
+                        setTrialError(null);
+                        setLockedSheetOpen(true);
+                      }
+                    }}
                   />
                 ) : (
                   <>
@@ -286,6 +306,34 @@ export default function CompareScreen() {
           }}
         />
       ) : null}
+
+      <LockedFeatureSheetV1
+        visible={lockedSheetOpen}
+        memberName={data?.right.name}
+        loading={startingTrial}
+        errorText={trialError}
+        onStartTrial={() => {
+          setStartingTrial(true);
+          setTrialError(null);
+          void claimPlusTrial(generateClientUuid())
+            .then(async () => {
+              await subscription.refresh();
+              await compare.refresh();
+              setLockedSheetOpen(false);
+            })
+            .catch((err: unknown) => {
+              const msg =
+                err && typeof err === 'object' && 'message' in err
+                  ? String(err.message)
+                  : String(err);
+              setTrialError(msg);
+            })
+            .finally(() => {
+              setStartingTrial(false);
+            });
+        }}
+        onClose={() => setLockedSheetOpen(false)}
+      />
     </View>
   );
 }

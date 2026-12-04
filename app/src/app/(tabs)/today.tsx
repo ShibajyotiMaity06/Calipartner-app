@@ -12,11 +12,13 @@ import {
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  evaluateTrialDayProgress,
   foodFromEntrySnapshot,
   getLocalDateString,
   getMealSectionForTime,
   type FoodEntry,
   type MealSection,
+  type SoftPromptVariant,
 } from '@calipartner/core';
 import {
   ChevronLeftIcon,
@@ -37,9 +39,18 @@ import { MealDetailSheet } from '@/components/diary/MealDetailSheet';
 import { QuantityModal } from '@/components/diary/QuantityModal';
 import { RepeatYesterdayMeals } from '@/components/diary/RepeatYesterdayMeals';
 import { CoachLockedSheetV1 } from '@/components/coach/CoachLockedSheetV1';
+import { HomeSoftPromptCardV1 } from '@/components/home/SoftPromptV1';
 import { SearchEverythingModal } from '@/components/home/SearchEverythingModal';
 import { WorkoutHubModal } from '@/components/workouts/WorkoutHubModal';
 import { PaywallModal } from '@/components/rooms/PaywallModal';
+import { TrialEndingSheetV1 } from '@/components/rooms/SquadTrialModalsV1';
+import { getSupabase } from '@/lib/supabase';
+import {
+  dismissTrialEndingUntilTomorrow,
+  evaluateUserSoftPrompt,
+  hasDismissedTrialEndingToday,
+  recordSoftPromptDismissed,
+} from '@/services/softPromptService';
 import {
   TodayCoachCardV1,
   TodayDayCardV1,
@@ -88,7 +99,7 @@ export default function TodayScreen() {
   const insets = useSafeAreaInsets();
   const tracking = useTrackingPreferences();
   const [editingTracking, setEditingTracking] = useState(false);
-  const { profile } = useAuth();
+  const { user, profile } = useAuth();
   // CaliCash hidden from UI for now (keep code commented out)
   // const { totalBalance: coinBalance } = useCaliCash();
   const { currentTier, hasActiveAccess, isTrial } = useSubscription();
@@ -218,6 +229,62 @@ export default function TodayScreen() {
   const userName = profile?.nickname || guestName || profile?.username || t('homeRefresh.friend');
   const isPro = currentTier === 'pro' && hasActiveAccess && !isTrial;
   const caloriesLeft = targetCalories != null ? targetCalories - daySummary.totals.calories : null;
+  const localMealsCount = Object.values(daySummary.sections).reduce(
+    (sum, section) => sum + section.entries.length,
+    0,
+  );
+  const hasActiveSquad = rooms.some((room) => room.state === 'active');
+  const hostedTrialRoom = rooms.find((room) => room.role === 'host' && room.host_on_trial);
+  const hostedTrialProgress = hostedTrialRoom
+    ? evaluateTrialDayProgress(
+        hostedTrialRoom.host_trial_started_at,
+        hostedTrialRoom.host_trial_ends_at,
+      )
+    : null;
+
+  const [softPromptVariant, setSoftPromptVariant] = useState<SoftPromptVariant | null>(null);
+  const [showTrialEndingSheet, setShowTrialEndingSheet] = useState(false);
+
+  useEffect(() => {
+    if (!homeVisible || !user?.id) return;
+    let cancelled = false;
+    void evaluateUserSoftPrompt({
+      client: getSupabase(),
+      userId: user.id,
+      isOnTrial: isTrial,
+      isPaidProOrPlus: hasActiveAccess && !isTrial,
+      hasActiveSquad,
+      localMealsCount,
+    }).then(({ variant }) => {
+      if (!cancelled) {
+        setSoftPromptVariant(variant);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [homeVisible, user?.id, isTrial, hasActiveAccess, hasActiveSquad, localMealsCount]);
+
+  useEffect(() => {
+    if (
+      !homeVisible ||
+      !user?.id ||
+      !hostedTrialRoom ||
+      !hostedTrialProgress?.shouldPromptEndingSoon
+    ) {
+      setShowTrialEndingSheet(false);
+      return;
+    }
+    let cancelled = false;
+    void hasDismissedTrialEndingToday(user.id, hostedTrialRoom.id).then((dismissed) => {
+      if (!cancelled && !dismissed) {
+        setShowTrialEndingSheet(true);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [homeVisible, user?.id, hostedTrialRoom, hostedTrialProgress?.shouldPromptEndingSoon]);
 
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const next = event.nativeEvent.contentOffset.y >= STICKY_SCROLL_THRESHOLD;
@@ -282,6 +349,31 @@ export default function TodayScreen() {
           // onCoinPress={() => router.push('/wallet' as Href)}
           onProfilePress={() => router.push('/(tabs)/me' as Href)}
         />
+
+        {softPromptVariant ? (
+          <HomeSoftPromptCardV1
+            variant={softPromptVariant}
+            onStartTrial={() =>
+              router.push({
+                pathname: '/(tabs)/room',
+                params: { action: 'create', returnTo: 'home' },
+              } as Href)
+            }
+            onHaveCode={() =>
+              router.push({
+                pathname: '/(tabs)/room',
+                params: { action: 'join', returnTo: 'home' },
+              } as Href)
+            }
+            onDismiss={() => {
+              const dismissed = softPromptVariant;
+              setSoftPromptVariant(null);
+              if (user?.id) {
+                void recordSoftPromptDismissed(user.id, dismissed);
+              }
+            }}
+          />
+        ) : null}
 
         <TodayDayCardV1
           eatenCalories={daySummary.totals.calories}
@@ -623,6 +715,32 @@ export default function TodayScreen() {
           router.push('/coach' as Href);
         }}
       />
+
+      {showTrialEndingSheet && hostedTrialRoom && hostedTrialProgress ? (
+        <TrialEndingSheetV1
+          visible
+          roomName={hostedTrialRoom.name}
+          memberCount={hostedTrialRoom.member_count}
+          endsAtIso={hostedTrialProgress.endsAtIso}
+          daysRemaining={hostedTrialProgress.daysRemaining}
+          isOwner
+          onGoPro={() => {
+            setShowTrialEndingSheet(false);
+            router.push('/paywall' as Href);
+          }}
+          onTransfer={() => {
+            setShowTrialEndingSheet(false);
+            router.push(`/(tabs)/room?room=${encodeURIComponent(hostedTrialRoom.id)}` as Href);
+          }}
+          onRemindTomorrow={() => {
+            if (user?.id) {
+              void dismissTrialEndingUntilTomorrow(user.id, hostedTrialRoom.id);
+            }
+            setShowTrialEndingSheet(false);
+          }}
+          onClose={() => setShowTrialEndingSheet(false)}
+        />
+      ) : null}
     </View>
   );
 }

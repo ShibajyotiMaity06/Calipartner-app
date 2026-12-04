@@ -154,15 +154,22 @@ export async function runChatAccessTests(db) {
     }
   }
   console.log('PASS Text chat is available independent of Plus/Pro, trial, expiry and lapse');
-  await plan(0, 'pro', 'lapsed');
-  await user(0);
+  await plan(1, 'pro', 'lapsed');
+  await user(1);
   const replay = await scalar('select public.send_chat_message($1,$2,$3)', [
     room,
-    'paid-access-message',
-    'Private paid chat',
+    'free-access-message',
+    'Free member reply',
   ]);
   assert.ok(replay.id);
   console.log('PASS A lapsed member keeps text chat while the room remains usable');
+  await plan(0, 'pro', 'lapsed');
+  await user(1);
+  await assert.rejects(
+    () => scalar('select public.send_chat_message($1,$2,$3)', [room, 'lapsed-host-msg', 'Paused']),
+    /ROOM_LOCKED/,
+  );
+  await plan(0, 'pro');
   await plan(2, 'pro');
   await user(2);
   await assert.rejects(

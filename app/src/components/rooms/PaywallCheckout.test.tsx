@@ -32,6 +32,7 @@ vi.mock('react-native', () => ({
     spring: () => ({ start: (cb?: () => void) => cb?.() }),
   },
   Platform: { OS: 'web' },
+  NativeModules: {},
   Linking: { openURL: vi.fn() },
   Modal: 'Modal',
   Pressable: 'Pressable',

@@ -48,6 +48,10 @@ export async function runFeedTests(db) {
       "insert into public.friend_requests(id,sender_id,recipient_id,status) values($1,$2,$3,'accepted')",
       [id(1), alice, bob],
     );
+    await db.query(
+      "insert into public.entitlements(user_id,tier,status,period_end) values($1,'pro','paid',now()+interval '1 year') on conflict(user_id) do update set tier='pro',status='paid',period_end=excluded.period_end",
+      [alice],
+    );
     await login(alice);
     const room = await rpc('create_room_v3', id(2), 'Feed squad');
     await login(charlie);

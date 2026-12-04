@@ -26,16 +26,21 @@ describe('Rooms v3 permission boundaries', () => {
     period_end: '2026-11-24T12:00:00Z',
   });
   it.each([
-    ['free', 2],
+    ['free', 0],
     ['basic', 2],
     ['plus', 5],
     ['pro', 9999],
   ] as const)('%s capacity is %i', (tier, cap) => expect(roomCap(tier)).toBe(cap));
-  it('allows one free pair even after a trial has been used', () => {
+  it('blocks free and lapsed users from creating rooms while allowing one active trial room', () => {
     const expired = { ...entitlement('plus', 'lapsed'), trial_started_at: '2026-01-01T00:00:00Z' };
-    expect(canCreateRoom(null, 0, now)).toBe(true);
-    expect(canCreateRoom(expired, 0, now)).toBe(true);
-    expect(canCreateRoom(expired, 1, now)).toBe(false);
+    const activeTrial = {
+      ...entitlement('plus', 'trial'),
+      trial_started_at: '2026-10-20T12:00:00Z',
+    };
+    expect(canCreateRoom(null, 0, now)).toBe(false);
+    expect(canCreateRoom(expired, 0, now)).toBe(false);
+    expect(canCreateRoom(activeTrial, 0, now)).toBe(true);
+    expect(canCreateRoom(activeTrial, 1, now)).toBe(false);
   });
   it('enforces Plus and Pro hosted room limits and expiry', () => {
     expect(canCreateRoom(entitlement('plus'), 1, now)).toBe(true);
@@ -47,10 +52,12 @@ describe('Rooms v3 permission boundaries', () => {
       false,
     );
   });
-  it('never makes locked or archived rooms usable', () => {
+  it('never makes locked, archived, or free-host rooms usable', () => {
     expect(roomIsUsable({ state: 'locked' }, entitlement('pro'), now)).toBe(false);
     expect(roomIsUsable({ state: 'archived' }, entitlement('pro'), now)).toBe(false);
-    expect(roomIsUsable({ state: 'active' }, null, now)).toBe(true);
+    expect(roomIsUsable({ state: 'active' }, null, now)).toBe(false);
+    expect(roomIsUsable({ state: 'active' }, entitlement('plus', 'trial'), now)).toBe(true);
+    expect(roomIsUsable({ state: 'active' }, entitlement('pro'), now)).toBe(true);
   });
   it('ends the frozen recovery window at 30 days', () => {
     expect(

@@ -39,7 +39,11 @@ vi.mock('react-native-safe-area-context', () => ({
 vi.mock('@calipartner/ui/v1', () => ({
   Text: 'Text',
   AvatarRing: 'AvatarRing',
+  Badge: 'Badge',
+  Card: 'Card',
   Chip: 'Chip',
+  Radio: 'Radio',
+  ScreenTitle: 'ScreenTitle',
   Segmented: 'Segmented',
   PrimaryButton: 'PrimaryButton',
   SecondaryButton: 'SecondaryButton',
@@ -54,6 +58,7 @@ vi.mock('@calipartner/ui/v1', () => ({
     testID?: string;
     children?: React.ReactNode;
   }) => (visible ? <div data-testid={testID}>{children}</div> : null),
+  ArrowRightIcon: 'ArrowRightIcon',
   BellIcon: 'BellIcon',
   ChatBubbleIcon: 'ChatBubbleIcon',
   CheckIcon: 'CheckIcon',
@@ -65,6 +70,7 @@ vi.mock('@calipartner/ui/v1', () => ({
   DumbbellIcon: 'DumbbellIcon',
   InfoCircleIcon: 'InfoCircleIcon',
   LockIcon: 'LockIcon',
+  PauseIcon: 'PauseIcon',
   PlusIcon: 'PlusIcon',
   PulseIcon: 'PulseIcon',
   SettingsIcon: 'SettingsIcon',
@@ -72,7 +78,7 @@ vi.mock('@calipartner/ui/v1', () => ({
   SwapIcon: 'SwapIcon',
   UsersIcon: 'UsersIcon',
   UtensilsIcon: 'UtensilsIcon',
-  borders: { width: 1 },
+  borders: { width: 1, selectedWidth: 1.5 },
   colors: {
     bg0: '#0E0B08',
     s1: '#1A1511',
@@ -89,9 +95,25 @@ vi.mock('@calipartner/ui/v1', () => ({
     onBrand: '#1C1109',
     danger: '#F65C58',
   },
-  fonts: { regular: 'Manrope', medium: 'Manrope', semibold: 'Manrope', bold: 'Manrope' },
+  fonts: {
+    display: 'Fraunces',
+    regular: 'Manrope',
+    medium: 'Manrope',
+    semibold: 'Manrope',
+    bold: 'Manrope',
+  },
   layout: { screenPaddingX: 24, minTouchTarget: 44 },
-  radius: { chip: 16, card: 22, hero: 28, sheet: 32, bar: 4, full: 999 },
+  radius: {
+    control: 12,
+    iconTile: 14,
+    chip: 16,
+    input: 18,
+    card: 22,
+    hero: 28,
+    sheet: 32,
+    bar: 4,
+    full: 999,
+  },
   space: { xs: 4, sm: 8, md: 12, optical14: 14, lg: 16, xl: 20, xxl: 24 },
 }));
 vi.mock('expo-router', async () => {
@@ -197,6 +219,16 @@ vi.mock('@/services/roomMealService', () => ({ copyRoomMeal: vi.fn() }));
 vi.mock('@/services/foodService', () => ({ generateClientUuid: vi.fn() }));
 vi.mock('@/components/chat', () => ({ ChatView: 'ChatView' }));
 vi.mock('@/components/rooms/SquadConnectModal', () => ({ SquadConnectModal: 'SquadConnectModal' }));
+vi.mock('@/components/rooms/SquadTrialModalsV1', () => ({
+  SquadTrialCardV1: 'SquadTrialCardV1',
+  TakeOverSquadSheetV1: 'TakeOverSquadSheetV1',
+  TransferOwnershipModalV1: 'TransferOwnershipModalV1',
+  TrialEndingSheetV1: 'TrialEndingSheetV1',
+}));
+vi.mock('@/services/softPromptService', () => ({
+  hasDismissedTrialEndingToday: vi.fn().mockResolvedValue(true),
+  dismissTrialEndingUntilTomorrow: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock('@/components/rooms/SquadMemberPicker', () => ({ SquadMemberPicker: 'SquadMemberPicker' }));
 vi.mock('@/components/rooms/SquadVisibilityModal', () => ({
   SquadVisibilityModal: 'SquadVisibilityModal',

@@ -92,14 +92,20 @@ export async function runSocialDiscoveryTests(db) {
     await user(b);
     await db.query("select public.respond_friend_request($1,$2,'accept')", [uid(b), rid(n)]);
   };
-  await test('Free squad creation requires accepted friends, enforces one friend and retries without extra invites', async () => {
+  await test('Free user cannot create a squad without trial/Pro, while trial squad creation validates friends', async () => {
     await friend(4, 5, 1);
     await friend(4, 6, 2);
     await user(4);
     const create = (ids, id = rid(10)) =>
       scalar("select public.create_squad_with_friends($1,'My squad',$2)", [id, ids]);
     await assert.rejects(() => create([uid(7)]), /PROFILE_UNAVAILABLE/);
-    await assert.rejects(() => create([uid(5), uid(6)]), /ROOM_FULL/);
+    await assert.rejects(() => create([uid(5)]), /HOSTED_ROOM_LIMIT/);
+    await admin();
+    await db.query(
+      "insert into public.entitlements(user_id,tier,source,status,trial_started_at,period_end) values($1,'plus','none','trial',now(),now()+interval '7 days') on conflict(user_id) do update set tier='plus',source='none',status='trial',trial_started_at=excluded.trial_started_at,period_end=excluded.period_end",
+      [uid(4)],
+    );
+    await user(4);
     const room = await create([uid(5)]);
     assert.equal(room.room_id, rid(10));
     await create([uid(5)]);
@@ -122,7 +128,7 @@ export async function runSocialDiscoveryTests(db) {
       room.room_id,
     ]);
     await db.query("select public.respond_to_request($1,'accept')", [request]);
-    assert.equal(await scalar('select public.room_cap($1)', [room.room_id]), 2);
+    assert.equal(await scalar('select public.room_cap($1)', [room.room_id]), 5);
   });
   await test('Plus squad batches are atomic; new members still accept invitations before sharing', async () => {
     await admin();
