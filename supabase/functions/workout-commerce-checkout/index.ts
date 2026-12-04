@@ -123,7 +123,7 @@ export async function handleWorkoutCommerceCheckout(
     if (
       body.action !== 'checkout' ||
       !workoutUuid(body.request_id) ||
-      !['rebuild_pack_3', 'program_unlock', 'companion_unlock'].includes(body.kind) ||
+      !['rebuild_pack_3', 'program_unlock'].includes(body.kind) ||
       typeof body.target_id !== 'string'
     ) {
       return billingResponse({ error: 'INVALID_REQUEST' }, 400);
@@ -134,11 +134,6 @@ export async function handleWorkoutCommerceCheckout(
     if (body.kind === 'rebuild_pack_3') {
       authoritativeAmount = catalog.rebuild_pack.amount;
       authoritativeProduct = catalog.rebuild_pack.product_id;
-    } else if (body.kind === 'companion_unlock') {
-      const companion = catalog.companions?.find((c) => c.id === body.target_id);
-      if (!companion) return billingResponse({ error: 'COMPANION_NOT_FOUND' }, 404);
-      authoritativeAmount = companion.amount;
-      authoritativeProduct = companion.product_id;
     } else {
       const program = catalog.programs.find((p) => p.id === body.target_id);
       if (!program) return billingResponse({ error: 'PROGRAM_NOT_FOUND' }, 404);

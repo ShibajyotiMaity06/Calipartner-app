@@ -20,7 +20,6 @@ import { AccountDataResetGate } from '@/components/AccountDataResetGate';
 import { ErrorState } from '@/components/ErrorState';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { TargetsProvider } from '@/hooks/useTargets';
-import { CompanionProvider } from '@/hooks/useCompanion';
 import { getDb } from '@/db';
 import { createLogger } from '@/lib/logger';
 import { useTheme } from '@/theme/useTheme';
@@ -208,16 +207,14 @@ export default function RootLayout() {
             <AuthProvider>
               <AccountDataResetGate>
                 <TargetsProvider>
-                  <CompanionProvider>
-                    <HardwareBackHandler />
-                    <ScreenAnalyticsTracker />
-                    <SessionNavigationGuard />
-                    <CoinCatalogProvider>
-                      <CoachSessionProvider>
-                        <AppearanceStack />
-                      </CoachSessionProvider>
-                    </CoinCatalogProvider>
-                  </CompanionProvider>
+                  <HardwareBackHandler />
+                  <ScreenAnalyticsTracker />
+                  <SessionNavigationGuard />
+                  <CoinCatalogProvider>
+                    <CoachSessionProvider>
+                      <AppearanceStack />
+                    </CoachSessionProvider>
+                  </CoinCatalogProvider>
                 </TargetsProvider>
               </AccountDataResetGate>
             </AuthProvider>

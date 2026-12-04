@@ -148,22 +148,6 @@ Deno.test(
             product_id: 'program_abs_8w',
           },
         ],
-        companions: [
-          {
-            id: 'marlo' as const,
-            title: 'Marlo',
-            currency: 'INR' as const,
-            amount: 19900 as const,
-            product_id: 'companion_marlo' as const,
-          },
-          {
-            id: 'bean' as const,
-            title: 'Bean',
-            currency: 'INR' as const,
-            amount: 19900 as const,
-            product_id: 'companion_bean' as const,
-          },
-        ],
       }),
       razorpay: async () => ({ id: 'order_rp_1', amount: 13930, currency: 'INR' }),
     };

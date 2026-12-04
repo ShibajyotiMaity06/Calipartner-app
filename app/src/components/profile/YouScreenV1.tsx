@@ -10,7 +10,6 @@ import {
   Card,
   ChevronLeftIcon,
   ChevronRightIcon,
-  CompanionIcon,
   DumbbellIcon,
   EditIcon,
   PrimaryButton,
@@ -34,8 +33,6 @@ import { useAuth } from '@/contexts/AuthContext';
 // import { useCaliCash } from '@/hooks/useCaliCash';
 import { useIndividualProgress } from '@/hooks/useIndividualProgress';
 import { useSubscription } from '@/hooks/useSubscription';
-import { useCompanion } from '@/hooks/useCompanion';
-import { getCompanionDefinition } from '@calipartner/core';
 import { getLocale, t } from '@/i18n';
 import {
   workoutRedesignService,
@@ -61,7 +58,6 @@ export function YouScreenV1(): React.JSX.Element {
   // CaliCash hidden from UI for now (keep code commented out)
   // const { totalBalance: coinBalance } = useCaliCash();
   const { entitlement } = useSubscription();
-  const { selectedCompanion, showCompanion } = useCompanion();
   const {
     data: progressData,
     loading: progressLoading,
@@ -168,16 +164,6 @@ export function YouScreenV1(): React.JSX.Element {
     onPress: () => void;
     testID: string;
   }> = [
-    {
-      id: 'companions',
-      title: t('companionsV1.title'),
-      subtitle: `${getCompanionDefinition(selectedCompanion).name} · ${
-        showCompanion ? t('companionsV1.showCompanionLabel') : t('companionsV1.subtitle')
-      }`,
-      icon: <CompanionIcon size={18} color={colors.textMid} />,
-      onPress: () => router.push('/companions' as Href),
-      testID: 'you-explore-companions',
-    },
     {
       id: 'partner-finder',
       title: t('youV1.explorePartnerFinder'),

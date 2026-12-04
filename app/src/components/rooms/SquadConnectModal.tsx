@@ -1,5 +1,4 @@
 import React from 'react';
-import type { CompanionId } from '@calipartner/core';
 import { CreateSquadSheetV1 } from './SquadTrialModalsV1';
 import type { SquadConnectFlowProps } from './SquadConnectFlow';
 
@@ -15,11 +14,7 @@ export function SquadConnectModal({
 }: SquadConnectFlowProps & {
   visible: boolean;
   onClose: () => void;
-  onStartTrialSquad?: (
-    name: string,
-    friendIds?: string[],
-    companionId?: CompanionId,
-  ) => Promise<unknown>;
+  onStartTrialSquad?: (name: string, friendIds?: string[]) => Promise<unknown>;
 }) {
   return (
     <CreateSquadSheetV1

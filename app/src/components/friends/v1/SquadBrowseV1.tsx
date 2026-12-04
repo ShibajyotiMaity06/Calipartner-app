@@ -7,8 +7,8 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { getCompanionDefinition } from '@calipartner/core';
 import {
+  AvatarRing,
   Badge,
   Card,
   CheckIcon,
@@ -26,7 +26,6 @@ import {
   radius,
   space,
 } from '@calipartner/ui/v1';
-import { Companion } from '@/components/companions/Companion';
 import { useBrowserModalBack } from '@/hooks/useBrowserModalBack';
 import {
   fetchDiscoverableSquads,
@@ -38,21 +37,21 @@ import {
   type DiscoverableSquadSummary,
   type DiscoverableSquadTime,
   type SquadJoinInboxState,
-} from '@/services/companionService';
+} from '@/services/squadXpAndBrowseService';
 import { t } from '@/i18n';
 
 function goalChipLabel(goal: DiscoverableSquadGoal | null): string {
-  if (goal === 'cut') return t('companionsV1.browseGoalCut');
-  if (goal === 'build' || goal === 'bulk') return t('companionsV1.browseGoalBuild');
-  if (goal === 'run') return t('companionsV1.browseGoalRun');
-  return t('companionsV1.browseGoalAny');
+  if (goal === 'cut') return t('squadXpV1.browseGoalCut');
+  if (goal === 'build' || goal === 'bulk') return t('squadXpV1.browseGoalBuild');
+  if (goal === 'run') return t('squadXpV1.browseGoalRun');
+  return t('squadXpV1.browseGoalAny');
 }
 
 function timeChipLabel(time: DiscoverableSquadTime | string): string {
-  if (time === 'morning') return t('companionsV1.browseTimeMorning');
-  if (time === 'evening') return t('companionsV1.browseTimeEvening');
-  if (time === 'weekends') return t('companionsV1.browseTimeWeekends');
-  return t('companionsV1.browseTimeEither');
+  if (time === 'morning') return t('squadXpV1.browseTimeMorning');
+  if (time === 'evening') return t('squadXpV1.browseTimeEvening');
+  if (time === 'weekends') return t('squadXpV1.browseTimeWeekends');
+  return t('squadXpV1.browseTimeEither');
 }
 
 export interface SquadBrowseViewV1Props {
@@ -134,7 +133,7 @@ export function SquadBrowseViewV1({
           testID="browse-filter-goal"
         />
         <Chip
-          label={timeFilter ? timeChipLabel(timeFilter) : t('companionsV1.browseTimeAny')}
+          label={timeFilter ? timeChipLabel(timeFilter) : t('squadXpV1.browseTimeAny')}
           selected={timeFilter !== null}
           onPress={() => {
             const cycle: Array<DiscoverableSquadTime | null> = [
@@ -149,14 +148,14 @@ export function SquadBrowseViewV1({
           testID="browse-filter-time"
         />
         <Chip
-          label={langFilter ?? t('companionsV1.browseLangEnglish')}
+          label={langFilter ?? t('squadXpV1.browseLangEnglish')}
           selected={langFilter !== null}
           onPress={() =>
             setLangFilter((prev) =>
               prev === null
-                ? t('companionsV1.browseLangEnglish')
-                : prev === t('companionsV1.browseLangEnglish')
-                  ? t('companionsV1.browseLangHindi')
+                ? t('squadXpV1.browseLangEnglish')
+                : prev === t('squadXpV1.browseLangEnglish')
+                  ? t('squadXpV1.browseLangHindi')
                   : null,
             )
           }
@@ -182,10 +181,10 @@ export function SquadBrowseViewV1({
       ) : squads.length === 0 ? (
         <Card variant="default" testID="browse-squads-empty">
           <Text variant="titleS" color="textHi">
-            {t('companionsV1.browseEmptyTitle')}
+            {t('squadXpV1.browseEmptyTitle')}
           </Text>
           <Text variant="body" color="textLo" style={styles.mtXs}>
-            {t('companionsV1.browseEmptyBody')}
+            {t('squadXpV1.browseEmptyBody')}
           </Text>
         </Card>
       ) : (
@@ -201,13 +200,13 @@ export function SquadBrowseViewV1({
                 testID={`browse-squad-card-${squad.id}`}
               >
                 <View style={styles.squadRow}>
-                  <Companion character={squad.companion_id} state="idle" size={54} showPosterOnly />
+                  <AvatarRing initial={squad.name} progress={1} size={50} />
                   <View style={styles.flex}>
                     <Text variant="titleS" color="textHi">
                       {squad.name}
                     </Text>
                     <Text variant="meta" color="textLo" tabular style={styles.mtXs}>
-                      {t('companionsV1.browseSquadMeta', {
+                      {t('squadXpV1.browseSquadMeta', {
                         level: squad.level,
                         members: squad.member_count,
                         activity: squad.activity_label,
@@ -229,8 +228,8 @@ export function SquadBrowseViewV1({
                     accessibilityRole="button"
                     accessibilityLabel={
                       squad.has_pending_request
-                        ? t('companionsV1.browseRequestedBadge')
-                        : `${t('companionsV1.browseRequestBtn')} ${squad.name}`
+                        ? t('squadXpV1.browseRequestedBadge')
+                        : `${t('squadXpV1.browseRequestBtn')} ${squad.name}`
                     }
                     style={[
                       styles.requestPill,
@@ -240,8 +239,8 @@ export function SquadBrowseViewV1({
                   >
                     <Text variant="label" color={squad.has_pending_request ? 'textLo' : 'apricot'}>
                       {squad.has_pending_request
-                        ? t('companionsV1.browseRequestedBadge')
-                        : t('companionsV1.browseRequestBtn')}
+                        ? t('squadXpV1.browseRequestedBadge')
+                        : t('squadXpV1.browseRequestBtn')}
                     </Text>
                   </Pressable>
                 </View>
@@ -252,31 +251,26 @@ export function SquadBrowseViewV1({
       )}
 
       <Text variant="meta" color="textLo" style={styles.footnote}>
-        {t('companionsV1.browseFootnote')}
+        {t('squadXpV1.browseFootnote')}
       </Text>
 
       {/* Screen 150: Squad preview sheet */}
       <Sheet
         visible={Boolean(selectedSquad)}
         onClose={() => setSelectedSquad(null)}
-        accessibilityLabel={selectedSquad?.name ?? t('companionsV1.finderTabSquads')}
+        accessibilityLabel={selectedSquad?.name ?? t('squadXpV1.finderTabSquads')}
         testID="squad-browse-preview-sheet"
       >
         {selectedSquad ? (
           <View style={styles.sheetStack}>
             <View style={styles.sheetHeader}>
-              <Companion
-                character={selectedSquad.companion_id}
-                state="idle"
-                size={68}
-                showPosterOnly
-              />
+              <AvatarRing initial={selectedSquad.name} progress={1} size={56} />
               <View style={styles.flex}>
                 <Text variant="titleM" color="textHi">
                   {selectedSquad.name}
                 </Text>
                 <Text variant="meta" color="textLo" tabular>
-                  {`${getCompanionDefinition(selectedSquad.companion_id).name} · Level ${selectedSquad.level}`}
+                  {t('squadXpV1.squadLevelLabel', { level: selectedSquad.level })}
                 </Text>
               </View>
               <IconButton
@@ -290,7 +284,7 @@ export function SquadBrowseViewV1({
 
             <View style={styles.tagRow}>
               <Badge
-                label={t('companionsV1.squadPreviewMembers', {
+                label={t('squadXpV1.squadPreviewMembers', {
                   count: selectedSquad.member_count,
                   cap: selectedSquad.member_cap,
                 })}
@@ -311,15 +305,15 @@ export function SquadBrowseViewV1({
             <View style={styles.checkLine}>
               <CheckIcon size={14} color={colors.apricot} />
               <Text variant="meta" color="textLo">
-                {t('companionsV1.squadPreviewJoinedNote')}
+                {t('squadXpV1.squadPreviewJoinedNote')}
               </Text>
             </View>
 
             <PrimaryButton
               title={
                 selectedSquad.has_pending_request
-                  ? t('companionsV1.squadPreviewRequestedCta')
-                  : t('companionsV1.squadPreviewRequestCta')
+                  ? t('squadXpV1.squadPreviewRequestedCta')
+                  : t('squadXpV1.squadPreviewRequestCta')
               }
               disabled={selectedSquad.has_pending_request || requestingId === selectedSquad.id}
               loading={requestingId === selectedSquad.id}
@@ -397,7 +391,7 @@ export function SquadJoinRequestsSheetV1({
         preferredTime,
         bio,
       });
-      setStatusMsg(t('companionsV1.discoverableSaved'));
+      setStatusMsg(t('squadXpV1.discoverableSaved'));
       onUpdated?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : t('common.errorBody'));
@@ -431,7 +425,7 @@ export function SquadJoinRequestsSheetV1({
     <Sheet
       visible={visible}
       onClose={onClose}
-      accessibilityLabel={t('companionsV1.joinRequestsTitle')}
+      accessibilityLabel={t('squadXpV1.joinRequestsTitle')}
       testID="squad-join-requests-sheet"
     >
       <ScrollView
@@ -441,7 +435,7 @@ export function SquadJoinRequestsSheetV1({
       >
         <View style={styles.sheetHeader}>
           <Text variant="titleM" color="textHi" style={styles.flex}>
-            {t('companionsV1.joinRequestsTitle')}
+            {t('squadXpV1.joinRequestsTitle')}
           </Text>
           <IconButton
             icon={<CloseIcon size={18} color={colors.textHi} />}
@@ -462,22 +456,22 @@ export function SquadJoinRequestsSheetV1({
               <View style={styles.toggleRow}>
                 <View style={styles.flex}>
                   <Text variant="rowTitle" color="textHi">
-                    {t('companionsV1.discoverableTitle')}
+                    {t('squadXpV1.discoverableTitle')}
                   </Text>
                   <Text variant="meta" color="textLo" style={styles.mtXs}>
-                    {t('companionsV1.discoverableSub')}
+                    {t('squadXpV1.discoverableSub')}
                   </Text>
                 </View>
                 <Switch
                   value={discoverable}
                   onValueChange={setDiscoverable}
-                  accessibilityLabel={t('companionsV1.discoverableTitle')}
+                  accessibilityLabel={t('squadXpV1.discoverableTitle')}
                   testID="switch-squad-discoverable"
                 />
               </View>
 
               <Text variant="eyebrow" color="textLo" style={styles.mtMd}>
-                {t('companionsV1.discoverableGoalLabel')}
+                {t('squadXpV1.discoverableGoalLabel')}
               </Text>
               <View style={styles.tagRow}>
                 {(['cut', 'build', 'run', 'maintain'] as const).map((g) => (
@@ -492,7 +486,7 @@ export function SquadJoinRequestsSheetV1({
               </View>
 
               <Text variant="eyebrow" color="textLo" style={styles.mtMd}>
-                {t('companionsV1.discoverableTimeLabel')}
+                {t('squadXpV1.discoverableTimeLabel')}
               </Text>
               <View style={styles.tagRow}>
                 {(['morning', 'evening', 'weekends', 'either'] as const).map((slot) => (
@@ -509,7 +503,7 @@ export function SquadJoinRequestsSheetV1({
               <TextInput
                 value={bio}
                 onChangeText={setBio}
-                placeholder={t('companionsV1.discoverableBioPlaceholder')}
+                placeholder={t('squadXpV1.discoverableBioPlaceholder')}
                 placeholderTextColor={colors.textOff}
                 style={styles.bioInput}
                 testID="input-discoverable-bio"
@@ -522,7 +516,7 @@ export function SquadJoinRequestsSheetV1({
               ) : null}
 
               <SecondaryButton
-                title={saving ? t('common.loading') : t('companionsV1.discoverableSave')}
+                title={saving ? t('common.loading') : t('squadXpV1.discoverableSave')}
                 disabled={saving}
                 onPress={() => void handleSaveListing()}
                 style={styles.mtSm}
@@ -537,7 +531,7 @@ export function SquadJoinRequestsSheetV1({
             ) : null}
 
             <Text variant="eyebrow" color="textLo" style={styles.mtSm}>
-              {t('companionsV1.joinRequestsPendingEyebrow', {
+              {t('squadXpV1.joinRequestsPendingEyebrow', {
                 count: inbox?.requests.length ?? 0,
               })}
             </Text>
@@ -545,7 +539,7 @@ export function SquadJoinRequestsSheetV1({
             {!inbox || inbox.requests.length === 0 ? (
               <Card variant="default" testID="join-requests-empty">
                 <Text variant="body" color="textLo">
-                  {t('companionsV1.joinRequestsEmpty')}
+                  {t('squadXpV1.joinRequestsEmpty')}
                 </Text>
               </Card>
             ) : (
@@ -563,7 +557,7 @@ export function SquadJoinRequestsSheetV1({
                   </View>
                   <View style={styles.reqBtnRow}>
                     <PrimaryButton
-                      title={t('companionsV1.approveBtn')}
+                      title={t('squadXpV1.approveBtn')}
                       loading={actingId === req.id}
                       disabled={actingId !== null}
                       onPress={() => void handleRespond(req.id, true)}
@@ -571,7 +565,7 @@ export function SquadJoinRequestsSheetV1({
                       testID={`btn-approve-req-${req.id}`}
                     />
                     <SecondaryButton
-                      title={t('companionsV1.declineBtn')}
+                      title={t('squadXpV1.declineBtn')}
                       disabled={actingId !== null}
                       onPress={() => void handleRespond(req.id, false)}
                       style={styles.flex}

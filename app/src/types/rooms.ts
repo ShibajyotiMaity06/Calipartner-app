@@ -143,8 +143,6 @@ export interface RoomSummary {
   pending_transfer_to_me?: boolean;
   pending_transfer_from_name?: string | null;
   pending_transfer_to_name?: string | null;
-  companion_id?: 'ember' | 'marlo' | 'bean';
-  companion_name?: string | null;
   xp_total?: number;
   level?: number;
   squad_streak_days?: number;

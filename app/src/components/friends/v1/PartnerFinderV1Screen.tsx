@@ -200,8 +200,8 @@ export function PartnerFinderV1Screen({
     <View style={styles.modeTabWrap}>
       <Segmented
         options={[
-          { value: 'people', label: t('companionsV1.finderTabPeople') },
-          { value: 'squads', label: t('companionsV1.finderTabSquads') },
+          { value: 'people', label: t('squadXpV1.finderTabPeople') },
+          { value: 'squads', label: t('squadXpV1.finderTabSquads') },
         ]}
         value={finderTab}
         onChange={(next) => setFinderTab(next as 'people' | 'squads')}

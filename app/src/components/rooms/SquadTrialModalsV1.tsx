@@ -4,7 +4,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   PRICING_PLANS,
   evaluateTrialDayProgress,
-  type CompanionId,
   type RoomMemberSnapshot,
   type SocialProfile,
 } from '@calipartner/core';
@@ -31,7 +30,6 @@ import {
   radius,
   space,
 } from '@calipartner/ui/v1';
-import { PickSquadCharacterSectionV1 } from './PickSquadCharacterSectionV1';
 import { useBrowserModalBack } from '@/hooks/useBrowserModalBack';
 import { getLocale, t } from '@/i18n';
 import type { RoomSummary } from '@/types/rooms';
@@ -64,12 +62,8 @@ export interface CreateSquadSheetV1Props {
   isPlusOrPro: boolean;
   onClose: () => void;
   friends?: SocialProfile[];
-  onStartTrialSquad?: (
-    name: string,
-    friendIds?: string[],
-    companionId?: CompanionId,
-  ) => Promise<unknown>;
-  onCreateSquad: (name: string, friendIds: string[], companionId?: CompanionId) => Promise<unknown>;
+  onStartTrialSquad?: (name: string, friendIds?: string[]) => Promise<unknown>;
+  onCreateSquad: (name: string, friendIds: string[]) => Promise<unknown>;
   onOpenPaywall: () => void;
   onJoinSquad: () => void;
 }
@@ -93,7 +87,6 @@ export function CreateSquadSheetV1({
   const [step, setStep] = useState<'choose' | 'name'>(isPlusOrPro ? 'name' : 'choose');
   const [name, setName] = useState('');
   const [selectedFriends, setSelectedFriends] = useState<string[]>([]);
-  const [companionId, setCompanionId] = useState<CompanionId>('ember');
   const [busy, setBusy] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
 
@@ -133,19 +126,12 @@ export function CreateSquadSheetV1({
     try {
       const friendIds = selectedFriends.length > 0 ? selectedFriends : undefined;
       if (!isPlusOrPro && choice === 'trial' && onStartTrialSquad) {
-        if (companionId !== 'ember') {
-          await onStartTrialSquad(trimmed, friendIds, companionId);
-        } else {
-          await onStartTrialSquad(trimmed, friendIds);
-        }
-      } else if (companionId !== 'ember') {
-        await onCreateSquad(trimmed, selectedFriends, companionId);
+        await onStartTrialSquad(trimmed, friendIds);
       } else {
         await onCreateSquad(trimmed, selectedFriends);
       }
       setName('');
       setSelectedFriends([]);
-      setCompanionId('ember');
       onClose();
     } catch (err: unknown) {
       const msg =
@@ -330,8 +316,6 @@ export function CreateSquadSheetV1({
               </ScrollView>
             </View>
           ) : null}
-
-          <PickSquadCharacterSectionV1 value={companionId} onChange={setCompanionId} />
 
           {errorText ? (
             <Text variant="meta" color="danger" accessibilityRole="alert">

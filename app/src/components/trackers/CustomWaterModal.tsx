@@ -18,8 +18,6 @@ import {
   space,
 } from '@calipartner/ui/v1';
 import type { WaterLog } from '@calipartner/core';
-import { Companion } from '@/components/companions/Companion';
-import { useCompanion } from '@/hooks/useCompanion';
 import { t } from '@/i18n';
 
 export interface CustomWaterModalProps {
@@ -152,12 +150,10 @@ export function CustomWaterModal({
   onUndo,
   onOpenReminders,
 }: CustomWaterModalProps) {
-  const { showCompanion, triggerWaterPulse } = useCompanion();
   const [unit, setUnit] = useState<WaterUnit>('ml');
   const [amountText, setAmountText] = useState('350');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [waterPlaying, setWaterPlaying] = useState(false);
 
   const safeGoal = Math.max(1, goalMl);
   const progressRatio = Math.min(1, Math.max(0, totalMl / safeGoal));
@@ -182,8 +178,6 @@ export function CustomWaterModal({
       setSaving(true);
       setError(null);
       await onSave(amountMl);
-      setWaterPlaying(true);
-      triggerWaterPulse();
       if (closeAfter) onClose();
     } catch {
       setError(t('common.errorBody'));
@@ -278,17 +272,7 @@ export function CustomWaterModal({
 
         {/* Hero Bottle Progress Card */}
         <View style={styles.heroCard}>
-          {showCompanion ? (
-            <Companion
-              state={waterPlaying ? 'water' : 'idle'}
-              size={72}
-              priority={8}
-              onStateComplete={() => setWaterPlaying(false)}
-              testID="water-sheet-companion"
-            />
-          ) : (
-            <WaterBottleGraphic fillRatio={progressRatio} />
-          )}
+          <WaterBottleGraphic fillRatio={progressRatio} />
           <View style={styles.heroStatsCol}>
             <View style={styles.heroNumRow}>
               <Text variant="numL" tabular color="textHi">

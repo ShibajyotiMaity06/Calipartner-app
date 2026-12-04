@@ -21,11 +21,11 @@ import { squadDesign } from './squadDesign';
 import { repairMessages } from './repairs';
 import { feed } from './feed';
 import { squadTrialV1 } from './squadTrialV1';
-import { companionsV1 } from './companionsV1';
+import { squadXpV1 } from './squadXpV1';
 export const en = {
   feed,
   squadTrialV1,
-  companionsV1,
+  squadXpV1,
   discountOffer: {
     badge: 'SPECIAL OFFER',
     title: 'Wait! Special 3-Month Offer',
@@ -3815,8 +3815,6 @@ export const en = {
     exploreRecipesSub: 'Macro-friendly meal ideas',
     explorePrograms: 'Programs',
     exploreProgramsSub: 'Structured training plans',
-    exploreCompanion: 'Companion',
-    exploreCompanionSub: 'Customize your daily companion',
   },
   billingV1: {
     title: 'Plan and billing',
@@ -3869,7 +3867,6 @@ export const en = {
     programs: 'Programs',
     fasting: 'Fasting',
     partnerFinder: 'Partner Finder',
-    companions: 'Companions',
     settings: 'Settings',
     logWater: 'Log water',
     logWaterSub: '+250 ml',

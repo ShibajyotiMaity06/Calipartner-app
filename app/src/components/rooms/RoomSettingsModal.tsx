@@ -267,7 +267,7 @@ export function RoomSettingsModal({
                   >
                     <Ionicons name="people-outline" size={16} color={colors.accent} />
                     <Text style={[styles.choiceText, { color: colors.text }]}>
-                      {t('companionsV1.joinRequestsLinkLabel')}
+                      {t('squadXpV1.joinRequestsLinkLabel')}
                     </Text>
                   </Pressable>
                 ) : null}
