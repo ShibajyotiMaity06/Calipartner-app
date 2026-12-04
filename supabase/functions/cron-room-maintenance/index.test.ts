@@ -52,14 +52,34 @@ Deno.test(
         },
       }) as never;
 
-    const res = await handleCronRoomMaintenance(
+    // Reject unauthorized requests
+    const unauthorizedRes = await handleCronRoomMaintenance(
       new Request('https://edge.local', { method: 'POST' }),
       {
         createSupabase: mockSupabase,
         getEnv: (key) => {
           if (key === 'SUPABASE_URL') return 'https://example.supabase.co';
           if (key === 'SUPABASE_SERVICE_ROLE_KEY') return 'service-role-key';
+          if (key === 'CRON_SECRET') return 'cron-secret-123';
+          return undefined;
+        },
+      },
+    );
+    assertEquals(unauthorizedRes.status, 401);
+
+    const res = await handleCronRoomMaintenance(
+      new Request('https://edge.local', {
+        method: 'POST',
+        headers: { 'x-cron-secret': 'cron-secret-123' },
+      }),
+      {
+        createSupabase: mockSupabase,
+        getEnv: (key) => {
+          if (key === 'SUPABASE_URL') return 'https://example.supabase.co';
+          if (key === 'SUPABASE_SERVICE_ROLE_KEY') return 'service-role-key';
+          if (key === 'CRON_SECRET') return 'cron-secret-123';
           if (key === 'RESEND_API_KEY') return 're_test_123';
+          if (key === 'RESEND_FROM_EMAIL') return 'shibajyoti.maity06@gmail.com';
           return undefined;
         },
         fetcher: async (url, init) => {
@@ -75,6 +95,9 @@ Deno.test(
     assertEquals(body.day5EmailErrors, []);
     assertEquals(fetchCalls.length, 1);
     assertEquals(fetchCalls[0]?.url, 'https://api.resend.com/emails');
+    const sentPayload = JSON.parse(String(fetchCalls[0]?.init?.body));
+    assertEquals(sentPayload.from, 'CaliPartner <hello@calipartner.site>');
+    assertEquals(sentPayload.reply_to, 'shibajyoti.maity06@gmail.com');
     assertEquals(
       rpcCalls.some(
         (c) => c.fn === 'mark_trial_day5_email_sent' && c.args?.p_claim_id === 'claim-123',

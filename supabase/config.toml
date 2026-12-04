@@ -155,3 +155,7 @@ verify_jwt = false
 [functions.companion-assets]
 # Verifies caller JWT and ownership/first-preview before signing R2 URLs.
 verify_jwt = false
+
+[functions.cron-room-maintenance]
+# Verifies x-cron-secret or service_role bearer token server-side.
+verify_jwt = false

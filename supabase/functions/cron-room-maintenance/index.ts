@@ -95,8 +95,26 @@ export async function handleCronRoomMaintenance(
   const makeClient = deps.createSupabase ?? createClient;
 
   try {
+    const cronSecret = getEnv('CRON_SECRET')?.trim() || '';
     const supabaseUrl = getEnv('SUPABASE_URL') || '';
     const supabaseServiceKey = getEnv('SUPABASE_SERVICE_ROLE_KEY') || '';
+
+    const providedCronSecret = req.headers.get('x-cron-secret')?.trim() || '';
+    const authHeader = req.headers.get('authorization')?.trim() || '';
+    const bearerToken = authHeader.toLowerCase().startsWith('bearer ')
+      ? authHeader.slice(7).trim()
+      : '';
+
+    const authorizedByCronSecret = cronSecret.length > 0 && providedCronSecret === cronSecret;
+    const authorizedByServiceRole =
+      supabaseServiceKey.length > 0 && bearerToken === supabaseServiceKey;
+
+    if (!authorizedByCronSecret && !authorizedByServiceRole) {
+      return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
 
     if (!supabaseUrl || !supabaseServiceKey) {
       return new Response(
@@ -120,7 +138,12 @@ export async function handleCronRoomMaintenance(
 
     // 2. Send Day-5 trial-ending reminder emails (2 days before 7-day trial ends)
     const resendApiKey = getEnv('RESEND_API_KEY')?.trim() || '';
-    const fromEmail = getEnv('RESEND_FROM_EMAIL')?.trim() || 'CaliPartner <hello@calipartner.site>';
+    const rawFrom = getEnv('RESEND_FROM_EMAIL')?.trim() || '';
+    const rawReplyTo = getEnv('RESEND_REPLY_TO')?.trim() || '';
+    const isPersonalWebmail = /@(gmail|googlemail|yahoo|outlook|hotmail)\./i.test(rawFrom);
+    const fromEmail =
+      rawFrom && !isPersonalWebmail ? rawFrom : 'CaliPartner <hello@calipartner.site>';
+    const replyToEmail = rawReplyTo || (isPersonalWebmail ? rawFrom : '');
     let day5EmailsSent = 0;
     const day5EmailErrors: string[] = [];
 
@@ -147,6 +170,7 @@ export async function handleCronRoomMaintenance(
               },
               body: JSON.stringify({
                 from: fromEmail,
+                ...(replyToEmail ? { reply_to: replyToEmail } : {}),
                 to: [target.email],
                 subject: emailContent.subject,
                 html: emailContent.html,
