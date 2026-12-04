@@ -123,7 +123,7 @@ available when a sensor is unavailable. The explicit fresh start below removes o
 the app does not estimate a step count when the sensor is unavailable.
 
 ### F. Requested fresh start (24 October 2026)
-
+did some changes to check if its commiting correctly or not 
 `supabase/maintenance/fresh_start_20261023.sql` is a one-time, explicitly requested data cleanup.
 It preserves auth identities/sessions, profiles, rooms, room memberships, entitlement and billing
 records, and trial-abuse/security records. It clears personal tracking, targets, preferences,
