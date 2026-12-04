@@ -32,6 +32,7 @@ interface RoomSettingsModalProps {
   onLeaveRoom: () => Promise<unknown>;
   onReportUser: (user: RoomMemberSnapshot) => void;
   onBlockUser: (user: RoomMemberSnapshot) => void;
+  onOpenJoinRequests?: () => void;
 }
 
 export function RoomSettingsModal({
@@ -46,6 +47,7 @@ export function RoomSettingsModal({
   onLeaveRoom,
   onReportUser,
   onBlockUser,
+  onOpenJoinRequests,
 }: RoomSettingsModalProps) {
   const { colors } = useTheme();
   const isHost = room.role === 'host';
@@ -246,6 +248,29 @@ export function RoomSettingsModal({
                     </Text>
                   </Pressable>
                 </View>
+                {onOpenJoinRequests ? (
+                  <Pressable
+                    onPress={() => {
+                      onClose();
+                      onOpenJoinRequests();
+                    }}
+                    accessibilityRole="button"
+                    style={[
+                      styles.choicePill,
+                      {
+                        marginTop: spacing.sm,
+                        borderColor: colors.accent,
+                        backgroundColor: colors.cardHighlight,
+                      },
+                    ]}
+                    testID="btn-room-settings-join-requests"
+                  >
+                    <Ionicons name="people-outline" size={16} color={colors.accent} />
+                    <Text style={[styles.choiceText, { color: colors.text }]}>
+                      {t('companionsV1.joinRequestsLinkLabel')}
+                    </Text>
+                  </Pressable>
+                ) : null}
               </View>
             )}
 

@@ -36,10 +36,12 @@ import {
   radius,
   space,
 } from '@calipartner/ui/v1';
+import { Companion } from '@/components/companions/Companion';
 import { FastingTimerModal } from '@/components/fasting/FastingTimerModal';
 import { SquadMemberSheetV1 } from '@/components/rooms/SquadV1Components';
 import { WorkoutHubModal } from '@/components/workouts/WorkoutHubModal';
 import { useAuth } from '@/contexts/AuthContext';
+import { useCompanion } from '@/hooks/useCompanion';
 import { useFasting } from '@/hooks/useFasting';
 import { useSquadMentions, useSquadToday } from '@/hooks/useSquad';
 import { getLocale, t } from '@/i18n';
@@ -241,6 +243,15 @@ export function TodayDayCardV1({
   onQuickAddWater,
   onOpenWater,
 }: TodayDayCardV1Props): React.JSX.Element {
+  const { showCompanion, waterPulseCount } = useCompanion();
+  const [waterPlaying, setWaterPlaying] = useState(false);
+
+  React.useEffect(() => {
+    if (waterPulseCount > 0) {
+      setWaterPlaying(true);
+    }
+  }, [waterPulseCount]);
+
   const hasTarget = targetCalories != null && targetCalories > 0;
   const remaining = hasTarget ? targetCalories - eatenCalories : null;
   const isOver = remaining != null && remaining < 0;
@@ -377,9 +388,19 @@ export function TodayDayCardV1({
 
           <View style={styles.miniTilesRow}>
             <Card variant="inner" style={styles.miniTile} testID="today-steps-tile">
-              <Text variant="meta" color="textMid">
-                {t('homeV1.steps')}
-              </Text>
+              <View style={styles.waterTopRow}>
+                <Text variant="meta" color="textMid">
+                  {t('homeV1.steps')}
+                </Text>
+                {showCompanion ? (
+                  <Companion
+                    state={steps.value > 0 ? 'steps' : 'idle'}
+                    size={44}
+                    priority={2}
+                    testID="today-steps-companion"
+                  />
+                ) : null}
+              </View>
               <View style={styles.miniValueRow}>
                 <Text variant="numS" color="textHi" tabular>
                   {steps.value.toLocaleString(getLocale())}
@@ -414,22 +435,38 @@ export function TodayDayCardV1({
                 <Text variant="meta" color="textMid">
                   {t('homeV1.water')}
                 </Text>
-                <Pressable
-                  onPress={(e) => {
-                    e.stopPropagation();
-                    onQuickAddWater();
-                  }}
-                  hitSlop={10}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('homeV1.addWaterLabel')}
-                  style={({ pressed }) => [
-                    styles.waterQuickAdd,
-                    pressed ? styles.profilePressed : null,
-                  ]}
-                  testID="today-water-quick-add"
-                >
-                  <PlusIcon size={14} color={colors.onBrand} strokeWidth={2.5} />
-                </Pressable>
+                {showCompanion ? (
+                  <Companion
+                    state={waterPlaying ? 'water' : 'idle'}
+                    size={44}
+                    priority={2}
+                    onStateComplete={() => setWaterPlaying(false)}
+                    onPress={(e) => {
+                      e.stopPropagation();
+                      setWaterPlaying(true);
+                      onQuickAddWater();
+                    }}
+                    accessibilityLabel={t('homeV1.addWaterLabel')}
+                    testID="today-water-quick-add"
+                  />
+                ) : (
+                  <Pressable
+                    onPress={(e) => {
+                      e.stopPropagation();
+                      onQuickAddWater();
+                    }}
+                    hitSlop={10}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('homeV1.addWaterLabel')}
+                    style={({ pressed }) => [
+                      styles.waterQuickAdd,
+                      pressed ? styles.profilePressed : null,
+                    ]}
+                    testID="today-water-quick-add"
+                  >
+                    <PlusIcon size={14} color={colors.onBrand} strokeWidth={2.5} />
+                  </Pressable>
+                )}
               </View>
               <View style={styles.miniValueRow}>
                 <Text variant="numS" color="textHi" tabular>

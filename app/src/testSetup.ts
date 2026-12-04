@@ -138,8 +138,45 @@ vi.mock('expo-notifications', () => ({
   cancelAllScheduledNotificationsAsync: vi.fn().mockResolvedValue(undefined),
 }));
 
+vi.mock('expo-constants', () => ({
+  default: { expoConfig: { extra: {} } },
+}));
+
 vi.mock('react-native-safe-area-context', () => ({
   SafeAreaProvider: ({ children }: { children?: unknown }) => children ?? null,
   SafeAreaView: 'SafeAreaView',
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+}));
+
+vi.mock('expo-video', () => ({
+  VideoView: 'VideoView',
+  useVideoPlayer: () => ({
+    loop: false,
+    muted: true,
+    play: vi.fn(),
+    pause: vi.fn(),
+    replace: vi.fn(),
+    replay: vi.fn(),
+    addListener: vi.fn().mockReturnValue({ remove: vi.fn() }),
+  }),
+}));
+
+vi.mock('expo-file-system', () => ({
+  Paths: { document: 'file:///mock-docs/' },
+  Directory: class {
+    uri = 'file:///mock-docs/companions';
+    create = vi.fn();
+  },
+  File: class {
+    static downloadFileAsync = vi.fn().mockResolvedValue({
+      uri: 'file:///mock-docs/companions/mock.mp4',
+      exists: true,
+      bytes: vi.fn().mockResolvedValue(new Uint8Array([1, 2, 3])),
+      delete: vi.fn(),
+    });
+    exists = false;
+    uri = 'file:///mock-docs/companions/mock.mp4';
+    bytes = vi.fn().mockResolvedValue(new Uint8Array([1, 2, 3]));
+    delete = vi.fn();
+  },
 }));

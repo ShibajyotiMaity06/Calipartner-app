@@ -29,6 +29,14 @@ export interface WorkoutCommerceProgramQuote {
   product_id: string;
 }
 
+export interface WorkoutCommerceCompanionQuote {
+  id: 'marlo' | 'bean';
+  title: string;
+  currency: 'INR' | 'USD';
+  amount: number;
+  product_id: string;
+}
+
 export interface WorkoutCommerceCatalog {
   provider: 'dodo' | 'razorpay';
   currency: 'INR' | 'USD';
@@ -42,6 +50,7 @@ export interface WorkoutCommerceCatalog {
     product_id: string;
   };
   programs: WorkoutCommerceProgramQuote[];
+  companions?: WorkoutCommerceCompanionQuote[];
 }
 
 function inferDefaultCurrency(): 'INR' | 'USD' {
@@ -187,6 +196,22 @@ export async function fetchWorkoutCommerceCatalog(options: {
         product_id: p.store_product_id ?? `program_${p.id}`,
       };
     }),
+    companions: [
+      {
+        id: 'marlo',
+        title: 'Marlo',
+        currency,
+        amount: currency === 'INR' ? 19900 : 400,
+        product_id: 'companion_marlo',
+      },
+      {
+        id: 'bean',
+        title: 'Bean',
+        currency,
+        amount: currency === 'INR' ? 19900 : 400,
+        product_id: 'companion_bean',
+      },
+    ],
   };
 }
 
@@ -212,7 +237,7 @@ export async function getWorkoutCommerceOrderStatus(requestId: string): Promise<
 }
 
 export async function startWorkoutCommerceCheckout(input: {
-  kind: 'rebuild_pack_3' | 'program_unlock';
+  kind: 'rebuild_pack_3' | 'program_unlock' | 'companion_unlock';
   targetId: string;
   amount: number;
   currency: 'INR' | 'USD';

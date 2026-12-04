@@ -22,6 +22,7 @@ import {
   LockIcon,
   PrimaryButton,
   ScreenWrapper,
+  Segmented,
   SlidersIcon,
   Text,
   borders,
@@ -38,16 +39,22 @@ import {
 } from '@/services/partnerFinderService';
 import { PartnerFiltersSheetV1 } from './PartnerFiltersSheetV1';
 import { PartnerMatchV1Modal } from './PartnerMatchV1Modal';
+import { SquadBrowseViewV1 } from './SquadBrowseV1';
 
 export interface PartnerFinderV1ScreenProps {
   onBack?: () => void;
+  initialTab?: 'people' | 'squads';
 }
 
-export function PartnerFinderV1Screen({ onBack }: PartnerFinderV1ScreenProps): React.JSX.Element {
+export function PartnerFinderV1Screen({
+  onBack,
+  initialTab = 'people',
+}: PartnerFinderV1ScreenProps): React.JSX.Element {
   const router = useRouter();
   const { user } = useAuth();
   const userId = user?.id ?? '';
 
+  const [finderTab, setFinderTab] = useState<'people' | 'squads'>(initialTab);
   const [loading, setLoading] = useState(true);
   const [locked, setLocked] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -189,10 +196,42 @@ export function PartnerFinderV1Screen({ onBack }: PartnerFinderV1ScreenProps): R
     </View>
   );
 
+  const renderModeTabs = () => (
+    <View style={styles.modeTabWrap}>
+      <Segmented
+        options={[
+          { value: 'people', label: t('companionsV1.finderTabPeople') },
+          { value: 'squads', label: t('companionsV1.finderTabSquads') },
+        ]}
+        value={finderTab}
+        onChange={(next) => setFinderTab(next as 'people' | 'squads')}
+        testID="partner-finder-mode-tabs"
+      />
+    </View>
+  );
+
+  if (finderTab === 'squads') {
+    return (
+      <ScreenWrapper>
+        <View style={styles.screenRoot}>
+          {renderHeader(false)}
+          {renderModeTabs()}
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.squadBrowseScroll}
+          >
+            <SquadBrowseViewV1 />
+          </ScrollView>
+        </View>
+      </ScreenWrapper>
+    );
+  }
+
   if (loading) {
     return (
       <ScreenWrapper>
         {renderHeader(false)}
+        {renderModeTabs()}
         <View style={styles.centerState}>
           <ActivityIndicator color={colors.apricot} />
         </View>
@@ -205,6 +244,7 @@ export function PartnerFinderV1Screen({ onBack }: PartnerFinderV1ScreenProps): R
       <ScreenWrapper>
         <View style={styles.screenRoot}>
           {renderHeader(false)}
+          {renderModeTabs()}
           <ScrollView contentContainerStyle={styles.lockedScroll}>
             <Card variant="hero" style={styles.lockedCard}>
               <View style={styles.lockCircle}>
@@ -274,6 +314,7 @@ export function PartnerFinderV1Screen({ onBack }: PartnerFinderV1ScreenProps): R
     <ScreenWrapper>
       <View style={styles.screenRoot}>
         {renderHeader(true)}
+        {renderModeTabs()}
 
         <View style={styles.filterBar}>
           <Chip label={filterSummaryText} small testID="partner-finder-filter-chip" />
@@ -460,6 +501,13 @@ export function PartnerFinderV1Screen({ onBack }: PartnerFinderV1ScreenProps): R
 const styles = StyleSheet.create({
   screenRoot: {
     flex: 1,
+  },
+  modeTabWrap: {
+    paddingHorizontal: space.lg,
+    paddingBottom: space.sm,
+  },
+  squadBrowseScroll: {
+    paddingBottom: space.xl,
   },
   centerText: {
     textAlign: 'center',

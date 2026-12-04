@@ -1,0 +1,184 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-04T08:33:13.525Z",
+  "tileBackgroundHex": "#241E18",
+  "characters": {
+    "ember": {
+      "id": "ember",
+      "name": "Ember",
+      "species": "Red fox",
+      "trait": "Quick and curious",
+      "shortDesc": "Ember hops along when you log steps and sprints when you run.",
+      "squadDesc": "Ember sets the pace and keeps streaks moving fast.",
+      "bundled": true,
+      "isFree": true,
+      "priceInrMinor": 0,
+      "priceUsdMinor": 0,
+      "storeProductId": null,
+      "states": {
+        "idle": {
+          "file": "ember_idle.mp4",
+          "poster": "ember_idle.webp",
+          "loop": true,
+          "durationMs": 2800,
+          "returnTo": null,
+          "sizeBytes": 19317,
+          "posterSizeBytes": 4434,
+          "sha256": "b4f18498f9807958de842944ae38de08e4c357b5b885697faa44f0ae9f8a2a7b",
+          "bundled": true
+        },
+        "water": {
+          "file": "ember_water.mp4",
+          "poster": "ember_water.webp",
+          "loop": false,
+          "durationMs": 2800,
+          "returnTo": "idle",
+          "sizeBytes": 33193,
+          "posterSizeBytes": 5440,
+          "sha256": "5addff97a2b7bc64caf782058c9d58ebc79451239abe3337698374d55cdbb7ba",
+          "bundled": true
+        },
+        "steps": {
+          "file": "ember_steps.mp4",
+          "poster": "ember_steps.webp",
+          "loop": true,
+          "durationMs": 2600,
+          "returnTo": null,
+          "sizeBytes": 31802,
+          "posterSizeBytes": 4732,
+          "sha256": "9c00ed26340d027107a99f150e53998af1c60a433364252dffcc9709952e631b",
+          "bundled": true
+        },
+        "run": {
+          "file": "ember_run.mp4",
+          "poster": "ember_run.webp",
+          "loop": true,
+          "durationMs": 2400,
+          "returnTo": null,
+          "sizeBytes": 39785,
+          "posterSizeBytes": 4450,
+          "sha256": "d34075a3581bee3ffe7d121ed802e4c758bcd69196c4741e1e9ce6a4079f51eb",
+          "bundled": true
+        }
+      }
+    },
+    "marlo": {
+      "id": "marlo",
+      "name": "Marlo",
+      "species": "Sea otter",
+      "trait": "Playful",
+      "shortDesc": "Marlo cheers every step goal and splashes happily with each glass of water.",
+      "squadDesc": "Marlo brings playful momentum to daily group check-ins.",
+      "bundled": false,
+      "isFree": false,
+      "priceInrMinor": 19900,
+      "priceUsdMinor": 400,
+      "storeProductId": "companion_marlo",
+      "states": {
+        "idle": {
+          "file": "companions/v1/marlo_idle.mp4",
+          "poster": "marlo_idle.webp",
+          "loop": true,
+          "durationMs": 2800,
+          "returnTo": null,
+          "sizeBytes": 21594,
+          "posterSizeBytes": 3762,
+          "sha256": "dcfe38e6cd6d31028b8a07d8790a05008a7220d1537b2ae90265aa93abd4fa21",
+          "bundled": false
+        },
+        "water": {
+          "file": "companions/v1/marlo_water.mp4",
+          "poster": "marlo_water.webp",
+          "loop": false,
+          "durationMs": 2800,
+          "returnTo": "idle",
+          "sizeBytes": 24238,
+          "posterSizeBytes": 4202,
+          "sha256": "05fed758f5dcfac679b5ed2ced1271cef87db3af1b6da58e4358c71b27f9831f",
+          "bundled": false
+        },
+        "steps": {
+          "file": "companions/v1/marlo_steps.mp4",
+          "poster": "marlo_steps.webp",
+          "loop": true,
+          "durationMs": 2800,
+          "returnTo": null,
+          "sizeBytes": 41539,
+          "posterSizeBytes": 4180,
+          "sha256": "f5947c25af6e02f9975eb5ac4e6458b41ca869057cb086798076aabff4db67a3",
+          "bundled": false
+        },
+        "run": {
+          "file": "companions/v1/marlo_run.mp4",
+          "poster": "marlo_run.webp",
+          "loop": true,
+          "durationMs": 2200,
+          "returnTo": null,
+          "sizeBytes": 33497,
+          "posterSizeBytes": 4166,
+          "sha256": "46ae3ca248088092e4e30d8a4933799b6e1239cda903b39be3a87f2419e1f5fa",
+          "bundled": false
+        }
+      }
+    },
+    "bean": {
+      "id": "bean",
+      "name": "Bean",
+      "species": "Capybara",
+      "trait": "Calm",
+      "shortDesc": "Bean takes it slow and steady, and lounges happily with every glass of water.",
+      "squadDesc": "Bean is calm and unbothered, and likes steady weeks.",
+      "bundled": false,
+      "isFree": false,
+      "priceInrMinor": 19900,
+      "priceUsdMinor": 400,
+      "storeProductId": "companion_bean",
+      "states": {
+        "idle": {
+          "file": "companions/v1/bean_idle.mp4",
+          "poster": "bean_idle.webp",
+          "loop": true,
+          "durationMs": 2800,
+          "returnTo": null,
+          "sizeBytes": 14566,
+          "posterSizeBytes": 3280,
+          "sha256": "bbfcad69035d664fde5787e00debd1fbaa76a74eba22fc8bb37dcce7ef79329e",
+          "bundled": false
+        },
+        "water": {
+          "file": "companions/v1/bean_water.mp4",
+          "poster": "bean_water.webp",
+          "loop": false,
+          "durationMs": 2800,
+          "returnTo": "idle",
+          "sizeBytes": 23152,
+          "posterSizeBytes": 3792,
+          "sha256": "5f4cbecb4dd39513d54a8f8ae31e169673c71c857e5d15f19c74feaf5d69a83c",
+          "bundled": false
+        },
+        "steps": {
+          "file": "companions/v1/bean_steps.mp4",
+          "poster": "bean_steps.webp",
+          "loop": true,
+          "durationMs": 2800,
+          "returnTo": null,
+          "sizeBytes": 25419,
+          "posterSizeBytes": 3372,
+          "sha256": "dc9fc94ec4b7ac38dccab34de7b248f3fd3928b135d033cf681d2d841a19835a",
+          "bundled": false
+        },
+        "run": {
+          "file": "companions/v1/bean_run.mp4",
+          "poster": "bean_run.webp",
+          "loop": true,
+          "durationMs": 2200,
+          "returnTo": null,
+          "sizeBytes": 21895,
+          "posterSizeBytes": 3282,
+          "sha256": "2883c07f7f62b312e9da6e8ea40ab0f0bace38d522418e76648dd767c5341802",
+          "bundled": false
+        }
+      }
+    }
+  }
+}

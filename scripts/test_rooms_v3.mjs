@@ -124,6 +124,8 @@ try {
   await runPartnerFinderAndDmTests(db);
   const { runSquadTrialLifecycleTests } = await import('./squad_trial_lifecycle_cases.mjs');
   await runSquadTrialLifecycleTests(db);
+  const { runCompanionsAndSquadXpTests } = await import('./companions_and_squad_xp_cases.mjs');
+  await runCompanionsAndSquadXpTests(db);
 } finally {
   await db.close();
 }
