@@ -159,7 +159,7 @@ it('builds actual static HTML, a separate private app shell, sitemap and share i
   expect(await readFile(path.join(temp, 'app-shell.html'), 'utf8')).toContain('/bundle.js');
 
   const fakeAssets = {
-    fetch: async (req: Request) => {
+    fetch: async (req: { url: string }) => {
       const { pathname } = new URL(req.url);
       if (
         pathname === '/index.html' ||

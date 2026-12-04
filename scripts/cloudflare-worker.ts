@@ -1,5 +1,24 @@
+export interface WorkerHeaders {
+  get(name: string): string | null;
+  forEach(callback: (value: string, key: string) => void): void;
+}
+
+export interface WorkerRequest {
+  readonly url: string;
+  readonly method: string;
+  readonly headers: WorkerHeaders;
+}
+
+export interface WorkerResponse {
+  readonly status: number;
+  readonly statusText: string;
+  readonly headers: WorkerHeaders;
+  readonly body?: unknown;
+  text(): Promise<string>;
+}
+
 export interface AssetFetcher {
-  fetch(request: Request): Promise<Response>;
+  fetch(request: WorkerRequest): Promise<WorkerResponse>;
 }
 
 export interface CloudflareEnv {
@@ -45,19 +64,41 @@ const APP_SINGLE_ROUTES = new Set([
 const APP_PREFIX_ROUTE =
   /^\/(auth|squad|invite|referral|feed|profile|shop|avatar|notifications|onboarding|dev|\(tabs\))\/.*/;
 
-function withSecurityHeaders(
-  response: Response,
+function headersToPairs(
+  source: WorkerHeaders,
   extraHeaders?: Record<string, string>,
-  statusOverride?: number,
-): Response {
-  const headers = new Headers(response.headers);
-  headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-  headers.set('X-Content-Type-Options', 'nosniff');
+): [string, string][] {
+  const map = new Map<string, [string, string]>();
+  const setCookies: string[] = [];
+  source.forEach((value, key) => {
+    if (key.toLowerCase() === 'set-cookie') {
+      setCookies.push(value);
+    } else {
+      map.set(key.toLowerCase(), [key, value]);
+    }
+  });
   if (extraHeaders) {
     for (const [key, value] of Object.entries(extraHeaders)) {
-      headers.set(key, value);
+      map.set(key.toLowerCase(), [key, value]);
     }
   }
+  const pairs = Array.from(map.values());
+  for (const cookie of setCookies) {
+    pairs.push(['Set-Cookie', cookie]);
+  }
+  return pairs;
+}
+
+function withSecurityHeaders(
+  response: WorkerResponse,
+  extraHeaders?: Record<string, string>,
+  statusOverride?: number,
+): WorkerResponse {
+  const headers = headersToPairs(response.headers, {
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'X-Content-Type-Options': 'nosniff',
+    ...extraHeaders,
+  });
   return new Response(response.body as ConstructorParameters<typeof Response>[0], {
     status: statusOverride ?? response.status,
     statusText: response.statusText,
@@ -65,7 +106,7 @@ function withSecurityHeaders(
   });
 }
 
-function redirect301(location: string): Response {
+function redirect301(location: string): WorkerResponse {
   return new Response(null, {
     status: 301,
     headers: {
@@ -87,18 +128,21 @@ async function fetchAsset(
   env: CloudflareEnv,
   url: URL,
   pathname: string,
-  request: Request,
-): Promise<Response> {
+  request: WorkerRequest,
+): Promise<WorkerResponse> {
   const target = new URL(pathname, url.origin);
   return env.ASSETS.fetch(
-    new Request(target.toString(), { method: request.method, headers: request.headers }),
+    new Request(target.toString(), {
+      method: request.method,
+      headers: headersToPairs(request.headers),
+    }),
   );
 }
 
 export async function handleCloudflareRequest(
-  request: Request,
+  request: WorkerRequest,
   env: CloudflareEnv,
-): Promise<Response> {
+): Promise<WorkerResponse> {
   const url = new URL(request.url);
   const { pathname } = url;
 
@@ -150,7 +194,7 @@ export async function handleCloudflareRequest(
 }
 
 export default {
-  fetch(request: Request, env: CloudflareEnv): Promise<Response> {
+  fetch(request: WorkerRequest, env: CloudflareEnv): Promise<WorkerResponse> {
     return handleCloudflareRequest(request, env);
   },
 };
