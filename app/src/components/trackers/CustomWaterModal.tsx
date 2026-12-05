@@ -276,19 +276,22 @@ export function CustomWaterModal({
           </View>
         </View>
 
-        {/* Hero Bottle Progress Card */}
-        <View style={styles.heroCard}>
-          {showCompanion ? (
+        {/* Companion Stage (large, separate at top) */}
+        {showCompanion ? (
+          <View style={styles.companionStageCard}>
             <Companion
               state={waterPlaying ? 'water' : 'idle'}
-              size={72}
+              size={120}
               priority={8}
               onStateComplete={() => setWaterPlaying(false)}
               testID="water-sheet-companion"
             />
-          ) : (
-            <WaterBottleGraphic fillRatio={progressRatio} />
-          )}
+          </View>
+        ) : null}
+
+        {/* Hero Bottle Progress Card */}
+        <View style={styles.heroCard}>
+          {!showCompanion ? <WaterBottleGraphic fillRatio={progressRatio} /> : null}
           <View style={styles.heroStatsCol}>
             <View style={styles.heroNumRow}>
               <Text variant="numL" tabular color="textHi">
@@ -395,7 +398,6 @@ export function CustomWaterModal({
           </View>
 
           <PrimaryButton
-            compact
             title={saving ? t('common.saving') : t('waterV1.addCustom')}
             onPress={() => void handleSubmit()}
             disabled={saving}
@@ -479,6 +481,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.sm,
   },
+  companionStageCard: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.s2,
+    borderWidth: borders.width,
+    borderColor: colors.hairline,
+    borderRadius: radius.card,
+    paddingVertical: space.md,
+  },
   heroCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -530,20 +541,20 @@ const styles = StyleSheet.create({
     borderColor: colors.apricot,
   },
   customRowCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'column',
+    alignItems: 'stretch',
     backgroundColor: colors.s2,
     borderWidth: borders.width,
     borderColor: colors.hairline,
     borderRadius: radius.card,
     padding: space.md,
-    gap: space.sm,
+    gap: space.md,
   },
   stepperGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.sm,
+    justifyContent: 'center',
+    gap: space.md,
   },
   circleStepBtn: {
     width: 36,

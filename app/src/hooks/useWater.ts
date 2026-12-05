@@ -1,5 +1,5 @@
 import { loadAccountTable } from '@/services/accountDataService';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { WaterLog } from '@calipartner/core';
 import { useAuth } from '@/contexts/AuthContext';
 import { getDb } from '@/db';
@@ -38,13 +38,16 @@ export function useWater(date?: string): UseWaterResult {
   const [totalMl, setTotalMl] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const hasLoadedRef = useRef(false);
 
   const goalMl = currentGoalProfile?.water_ml_goal ?? 2000;
   const effectiveUserId = user?.id ?? currentGoalProfile?.user_id ?? 'guest-user';
 
   const loadData = useCallback(async () => {
     try {
-      setLoading(true);
+      if (!hasLoadedRef.current) {
+        setLoading(true);
+      }
       setError(false);
       const db = await getDb();
       await loadAccountTable(db, 'water_logs', effectiveUserId);
@@ -66,6 +69,7 @@ export function useWater(date?: string): UseWaterResult {
 
       setLogs(fetchedLogs);
       setTotalMl(sum);
+      hasLoadedRef.current = true;
     } catch {
       setError(true);
     } finally {

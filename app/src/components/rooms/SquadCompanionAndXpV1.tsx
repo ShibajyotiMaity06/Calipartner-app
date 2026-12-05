@@ -6,7 +6,6 @@ import {
   calculateSquadLevelProgress,
   getCompanionDefinition,
   getNewGearForLevel,
-  getSquadGearForLevel,
   type CompanionId,
 } from '@calipartner/core';
 import {
@@ -187,13 +186,12 @@ export function SquadCharacterDetailSheetV1({
   };
 
   const progress = calculateSquadLevelProgress(state?.xp_total ?? 0);
-  const gearList = getSquadGearForLevel(state?.level ?? progress.level);
 
   return (
     <Sheet
       visible={visible}
       onClose={onClose}
-      accessibilityLabel={t('companionsV1.squadCharTitle')}
+      accessibilityLabel={state?.companion_name ?? t('companionsV1.squadCharTitle')}
       testID="squad-character-detail-sheet"
     >
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.sheetScroll}>
@@ -203,7 +201,7 @@ export function SquadCharacterDetailSheetV1({
               {state?.room_name ?? t('companionsV1.squadCharTitle')}
             </Text>
             <Text variant="titleM" color="textHi">
-              {t('companionsV1.squadCharTitle')}
+              {state?.companion_name ?? t('companionsV1.squadCharTitle')}
             </Text>
           </View>
           <IconButton
@@ -275,29 +273,6 @@ export function SquadCharacterDetailSheetV1({
                 {t('companionsV1.squadXpRulesNote')}
               </Text>
             </Card>
-
-            {/* Unlocked gear milestones */}
-            <View style={styles.subSection}>
-              <Text variant="eyebrow" color="textLo">
-                {t('companionsV1.squadGearEyebrow')}
-              </Text>
-              <View style={styles.gearRow}>
-                {gearList.map((gear) => (
-                  <Card
-                    key={gear.id}
-                    variant={gear.unlocked ? 'highlight' : 'default'}
-                    style={styles.gearChip}
-                  >
-                    <Text variant="label" color={gear.unlocked ? 'apricot' : 'textLo'}>
-                      {gear.name}
-                    </Text>
-                    <Text variant="meta" color="textLo" tabular>
-                      {`L${gear.level}`}
-                    </Text>
-                  </Card>
-                ))}
-              </View>
-            </View>
 
             {/* Host-only switch squad character */}
             {state.is_host ? (

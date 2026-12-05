@@ -392,15 +392,17 @@ export function TodayDayCardV1({
                 <Text variant="meta" color="textMid">
                   {t('homeV1.steps')}
                 </Text>
-                {showCompanion ? (
+              </View>
+              {showCompanion ? (
+                <View style={styles.miniCompanionCenter}>
                   <Companion
                     state={steps.value > 0 ? 'steps' : 'idle'}
-                    size={44}
+                    size={56}
                     priority={2}
                     testID="today-steps-companion"
                   />
-                ) : null}
-              </View>
+                </View>
+              ) : null}
               <View style={styles.miniValueRow}>
                 <Text variant="numS" color="textHi" tabular>
                   {steps.value.toLocaleString(getLocale())}
@@ -435,39 +437,37 @@ export function TodayDayCardV1({
                 <Text variant="meta" color="textMid">
                   {t('homeV1.water')}
                 </Text>
-                {showCompanion ? (
+                <Pressable
+                  onPress={(e) => {
+                    e.stopPropagation();
+                    setWaterPlaying(true);
+                    onQuickAddWater();
+                  }}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('homeV1.addWaterLabel')}
+                  style={({ pressed }) => [
+                    styles.waterQuickAdd,
+                    pressed ? styles.profilePressed : null,
+                  ]}
+                  testID="today-water-quick-add"
+                >
+                  <PlusIcon size={14} color={colors.onBrand} strokeWidth={2.5} />
+                </Pressable>
+              </View>
+              {showCompanion ? (
+                <View style={styles.miniCompanionCenter}>
                   <Companion
                     state={waterPlaying ? 'water' : 'idle'}
-                    size={44}
+                    size={56}
                     priority={2}
                     onStateComplete={() => setWaterPlaying(false)}
-                    onPress={(e) => {
-                      e.stopPropagation();
-                      setWaterPlaying(true);
-                      onQuickAddWater();
-                    }}
-                    accessibilityLabel={t('homeV1.addWaterLabel')}
-                    testID="today-water-quick-add"
+                    onPress={onOpenWater}
+                    accessibilityLabel={t('homeV1.water')}
+                    testID="today-water-companion"
                   />
-                ) : (
-                  <Pressable
-                    onPress={(e) => {
-                      e.stopPropagation();
-                      onQuickAddWater();
-                    }}
-                    hitSlop={10}
-                    accessibilityRole="button"
-                    accessibilityLabel={t('homeV1.addWaterLabel')}
-                    style={({ pressed }) => [
-                      styles.waterQuickAdd,
-                      pressed ? styles.profilePressed : null,
-                    ]}
-                    testID="today-water-quick-add"
-                  >
-                    <PlusIcon size={14} color={colors.onBrand} strokeWidth={2.5} />
-                  </Pressable>
-                )}
-              </View>
+                </View>
+              ) : null}
               <View style={styles.miniValueRow}>
                 <Text variant="numS" color="textHi" tabular>
                   {waterFormatted.current}
@@ -1377,6 +1377,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    minHeight: 28,
+  },
+  miniCompanionCenter: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: space.xs,
   },
   waterQuickAdd: {
     width: 28,

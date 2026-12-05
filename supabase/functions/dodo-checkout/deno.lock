@@ -1,6 +1,8 @@
 {
   "version": "5",
   "specifiers": {
+    "jsr:@std/assert@*": "1.0.19",
+    "jsr:@std/internal@^1.0.12": "1.0.14",
     "jsr:@supabase/supabase-js@2": "2.118.0",
     "npm:@supabase/auth-js@2.118.0": "2.118.0",
     "npm:@supabase/functions-js@2.118.0": "2.118.0",
@@ -8,10 +10,20 @@
     "npm:@supabase/realtime-js@2.118.0": "2.118.0",
     "npm:@supabase/storage-js@2.118.0": "2.118.0",
     "npm:@supabase/supabase-js@2.117.3": "2.117.3",
+    "npm:aws4fetch@1.0.20": "1.0.20",
     "npm:dodopayments@2.40.0": "2.40.0",
     "npm:standardwebhooks@1.1.1": "1.1.1"
   },
   "jsr": {
+    "@std/assert@1.0.19": {
+      "integrity": "eaada96ee120cb980bc47e040f82814d786fe8162ecc53c91d8df60b8755991e",
+      "dependencies": [
+        "jsr:@std/internal"
+      ]
+    },
+    "@std/internal@1.0.14": {
+      "integrity": "291516b3d4c35024d6ffbc0a9df5bf4c64116e05b50012cf846710152d2ffdf7"
+    },
     "@supabase/supabase-js@2.118.0": {
       "integrity": "42009f9d5b35997f35bba560d509f42608057cae647bd5a25b9b4a06ec3ffad0",
       "dependencies": [
@@ -103,6 +115,9 @@
         "@supabase/realtime-js@2.117.3",
         "@supabase/storage-js@2.117.3"
       ]
+    },
+    "aws4fetch@1.0.20": {
+      "integrity": "sha512-/djoAN709iY65ETD6LKCtyyEI04XIBP5xVvfmNxsEP0uJB5tyaGBztSryRr4HqMStr9R06PisQE7m9zDTXKu6g=="
     },
     "dodopayments@2.40.0": {
       "integrity": "sha512-Sq5dvFVpdfb/dyQJM1cId20fo5QDiMy6fNLUDKlOOCXZDWdd+KoHmH8DekuWdUVM1c2n/vmS/hqckjOfEzH4EA==",

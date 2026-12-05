@@ -23,7 +23,7 @@ export const companionsV1 = {
   purchaseRedirected: 'Finish checkout in your browser, then return here.',
   add250WaterHint: '+250 ml',
 
-  squadCharTitle: 'Squad character',
+  squadCharTitle: 'Squad',
   squadLevelLabel: 'Level {level}',
   squadStreakLabel: '{days}d squad streak',
   squadXpProgress: '{current} / {total} XP',

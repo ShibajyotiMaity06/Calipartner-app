@@ -549,11 +549,9 @@ export default function TodayScreen() {
         }}
         onSave={async (amountMl) => {
           await water.addWater(amountMl);
-          await refreshWater();
         }}
         onUndo={async () => {
           await water.undoLast();
-          await refreshWater();
         }}
         onOpenReminders={() => {
           setShowWaterModal(false);
