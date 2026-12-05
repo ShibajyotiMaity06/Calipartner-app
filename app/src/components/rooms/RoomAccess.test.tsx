@@ -76,7 +76,6 @@ vi.mock('@calipartner/ui/v1', () => ({
   SettingsIcon: 'SettingsIcon',
   SlidersIcon: 'SlidersIcon',
   SwapIcon: 'SwapIcon',
-  TrophyIcon: 'TrophyIcon',
   UsersIcon: 'UsersIcon',
   UtensilsIcon: 'UtensilsIcon',
   borders: { width: 1, selectedWidth: 1.5 },

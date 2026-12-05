@@ -1,14 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import {
+  COMPANION_CATALOG,
+  COMPANION_IDS,
   calculateSquadLevelProgress,
-  getNewMilestoneForLevel,
-  getSquadMilestonesForLevel,
+  getCompanionDefinition,
+  getNewGearForLevel,
+  getSquadGearForLevel,
+  type CompanionId,
 } from '@calipartner/core';
 import {
   AvatarRing,
   Badge,
   Card,
+  CheckIcon,
   CloseIcon,
   IconButton,
   PrimaryButton,
@@ -18,68 +23,79 @@ import {
   Sheet,
   Text,
   TrophyIcon,
+  borders,
   colors,
+  fonts,
   layout,
   radius,
   space,
 } from '@calipartner/ui/v1';
+import { Companion } from '@/components/companions/Companion';
 import { useBrowserModalBack } from '@/hooks/useBrowserModalBack';
 import {
   fetchGlobalSquadLeaderboard,
-  fetchSquadXpState,
+  fetchSquadCharacterState,
+  setRoomCompanion,
   type GlobalSquadLeaderboardEntry,
-  type SquadXpState,
-} from '@/services/squadXpAndBrowseService';
+  type SquadCharacterState,
+} from '@/services/companionService';
 import { t } from '@/i18n';
 
-export interface SquadXpCardV1Props {
-  squadName: string;
+export {
+  PickSquadCharacterSectionV1,
+  type PickSquadCharacterSectionV1Props,
+} from './PickSquadCharacterSectionV1';
+
+export interface SquadCharacterCardV1Props {
+  companionId: CompanionId;
+  companionName?: string | null;
   xpTotal: number;
   level: number;
   streakDays: number;
   onPress: () => void;
 }
 
-export function SquadXpCardV1({
-  squadName,
+export function SquadCharacterCardV1({
+  companionId,
+  companionName,
   xpTotal,
   level,
   streakDays,
   onPress,
-}: SquadXpCardV1Props): React.JSX.Element {
+}: SquadCharacterCardV1Props): React.JSX.Element {
+  const def = getCompanionDefinition(companionId);
   const progress = calculateSquadLevelProgress(xpTotal);
+  const displayName = companionName?.trim() || def.name;
 
   return (
     <Card
       variant="default"
       onPress={onPress}
-      accessibilityLabel={`${squadName} ${t('squadXpV1.squadLevelLabel', { level: level || progress.level })}`}
-      testID="squad-xp-summary-card"
+      accessibilityLabel={`${displayName} ${t('companionsV1.squadLevelLabel', { level: level || progress.level })}`}
+      testID="squad-character-summary-card"
     >
       <View style={styles.summaryRow}>
-        <View style={styles.trophyTile}>
-          <TrophyIcon size={24} color={colors.apricot} />
-        </View>
+        <Companion character={def.id} state="steps" size={56} showPosterOnly />
         <View style={styles.summaryBody}>
           <View style={styles.summaryTopRow}>
             <Text variant="rowTitle" color="textHi">
-              {t('squadXpV1.squadXpTitle')}
+              {displayName}
             </Text>
             <Badge
-              label={t('squadXpV1.squadLevelLabel', { level: level || progress.level })}
+              label={t('companionsV1.squadLevelLabel', { level: level || progress.level })}
               variant="pro"
             />
           </View>
           <View style={styles.summaryMetaRow}>
             <Text variant="meta" color="textLo" tabular>
-              {t('squadXpV1.squadXpProgress', {
+              {t('companionsV1.squadXpProgress', {
                 current: progress.xpInLevel,
                 total: 100,
               })}
             </Text>
             {streakDays > 0 ? (
               <Text variant="meta" color="apricot" tabular>
-                {t('squadXpV1.squadStreakLabel', { days: streakDays })}
+                {t('companionsV1.squadStreakLabel', { days: streakDays })}
               </Text>
             ) : null}
           </View>
@@ -90,32 +106,42 @@ export function SquadXpCardV1({
   );
 }
 
-export interface SquadXpDetailSheetV1Props {
+export interface SquadCharacterDetailSheetV1Props {
   visible: boolean;
   roomId: string;
   onClose: () => void;
+  onCompanionSwitched?: () => void;
 }
 
-export function SquadXpDetailSheetV1({
+/**
+ * Screen 146 + Global Squad XP Leaderboard:
+ * Shows squad character level, XP bar, gear milestones, host character switch,
+ * THIS WEEK'S XP member breakdown, and public/user squad XP leaderboard.
+ */
+export function SquadCharacterDetailSheetV1({
   visible,
   roomId,
   onClose,
-}: SquadXpDetailSheetV1Props): React.JSX.Element {
+  onCompanionSwitched,
+}: SquadCharacterDetailSheetV1Props): React.JSX.Element {
   useBrowserModalBack(visible, onClose);
   const [tab, setTab] = useState<'squad' | 'global'>('squad');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [state, setState] = useState<SquadXpState | null>(null);
+  const [state, setState] = useState<SquadCharacterState | null>(null);
   const [globalBoard, setGlobalBoard] = useState<GlobalSquadLeaderboardEntry[]>([]);
+  const [switchingId, setSwitchingId] = useState<CompanionId | null>(null);
+  const [switchBanner, setSwitchBanner] = useState<string | null>(null);
 
   useEffect(() => {
     if (!visible || !roomId) return;
     let active = true;
     setLoading(true);
     setError(null);
+    setSwitchBanner(null);
 
     Promise.all([
-      fetchSquadXpState(roomId),
+      fetchSquadCharacterState(roomId),
       fetchGlobalSquadLeaderboard(25).catch(() => [] as GlobalSquadLeaderboardEntry[]),
     ])
       .then(([squadData, lbData]) => {
@@ -136,24 +162,48 @@ export function SquadXpDetailSheetV1({
     };
   }, [visible, roomId]);
 
+  const handleHostSwitch = async (nextId: CompanionId) => {
+    if (!state?.is_host || switchingId || nextId === state.companion_id) return;
+    setSwitchingId(nextId);
+    setSwitchBanner(null);
+    try {
+      const updated = await setRoomCompanion(roomId, nextId);
+      setState((prev) =>
+        prev
+          ? {
+              ...prev,
+              companion_id: updated.companion_id,
+              companion_name: updated.companion_name,
+            }
+          : prev,
+      );
+      setSwitchBanner(t('companionsV1.squadCharSwitched'));
+      onCompanionSwitched?.();
+    } catch (err) {
+      setSwitchBanner(err instanceof Error ? err.message : t('companionsV1.saveError'));
+    } finally {
+      setSwitchingId(null);
+    }
+  };
+
   const progress = calculateSquadLevelProgress(state?.xp_total ?? 0);
-  const milestones = getSquadMilestonesForLevel(state?.level ?? progress.level);
+  const gearList = getSquadGearForLevel(state?.level ?? progress.level);
 
   return (
     <Sheet
       visible={visible}
       onClose={onClose}
-      accessibilityLabel={t('squadXpV1.squadXpTitle')}
-      testID="squad-xp-detail-sheet"
+      accessibilityLabel={t('companionsV1.squadCharTitle')}
+      testID="squad-character-detail-sheet"
     >
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.sheetScroll}>
         <View style={styles.sheetHeader}>
           <View style={styles.flex}>
             <Text variant="eyebrow" color="textLo">
-              {state?.room_name ?? t('squadXpV1.squadXpTitle')}
+              {state?.room_name ?? t('companionsV1.squadCharTitle')}
             </Text>
             <Text variant="titleM" color="textHi">
-              {t('squadXpV1.squadXpTitle')}
+              {t('companionsV1.squadCharTitle')}
             </Text>
           </View>
           <IconButton
@@ -161,14 +211,14 @@ export function SquadXpDetailSheetV1({
             inSheet
             accessibilityLabel={t('common.cancel')}
             onPress={onClose}
-            testID="close-squad-xp-sheet"
+            testID="close-squad-character-sheet"
           />
         </View>
 
         <Segmented
           options={[
-            { value: 'squad', label: t('squadXpV1.squadXpTitle') },
-            { value: 'global', label: t('squadXpV1.globalLeaderboardTab') },
+            { value: 'squad', label: t('companionsV1.squadCharTitle') },
+            { value: 'global', label: t('companionsV1.globalLeaderboardTab') },
           ]}
           value={tab}
           onChange={(val) => setTab(val as 'squad' | 'global')}
@@ -189,30 +239,31 @@ export function SquadXpDetailSheetV1({
           </Card>
         ) : tab === 'squad' && state ? (
           <View style={styles.sectionStack}>
-            <Card variant="inner" style={styles.stageCard} testID="squad-xp-stage">
-              <View style={styles.stageIconCircle}>
-                <TrophyIcon size={32} color={colors.apricot} />
-              </View>
+            <Card variant="inner" style={styles.stageCard} testID="squad-char-stage">
+              <Companion character={state.companion_id} state="steps" size={104} priority={9} />
+              <Text variant="titleM" color="textHi" style={styles.mtSm}>
+                {state.companion_name}
+              </Text>
               <View style={styles.badgeRow}>
                 <Badge
-                  label={t('squadXpV1.squadLevelLabel', { level: state.level })}
+                  label={t('companionsV1.squadLevelLabel', { level: state.level })}
                   variant="pro"
                 />
                 <Badge
-                  label={t('squadXpV1.squadStreakLabel', { days: state.squad_streak_days })}
+                  label={t('companionsV1.squadStreakLabel', { days: state.squad_streak_days })}
                   variant="outlinePro"
                 />
               </View>
               <View style={styles.xpBarBlock}>
                 <View style={styles.xpLabelRow}>
                   <Text variant="meta" color="textMid" tabular>
-                    {t('squadXpV1.squadXpProgress', {
+                    {t('companionsV1.squadXpProgress', {
                       current: progress.xpInLevel,
                       total: 100,
                     })}
                   </Text>
                   <Text variant="meta" color="textLo" tabular>
-                    {t('squadXpV1.squadXpToNext', {
+                    {t('companionsV1.squadXpToNext', {
                       remaining: progress.xpToNextLevel,
                       next: state.level + 1,
                     })}
@@ -221,35 +272,74 @@ export function SquadXpDetailSheetV1({
                 <ProgressBar progress={progress.progressRatio} />
               </View>
               <Text variant="meta" color="textLo" style={styles.rulesNote}>
-                {t('squadXpV1.squadXpRulesNote')}
+                {t('companionsV1.squadXpRulesNote')}
               </Text>
             </Card>
 
+            {/* Unlocked gear milestones */}
             <View style={styles.subSection}>
               <Text variant="eyebrow" color="textLo">
-                {t('squadXpV1.squadMilestonesEyebrow')}
+                {t('companionsV1.squadGearEyebrow')}
               </Text>
               <View style={styles.gearRow}>
-                {milestones.map((item) => (
+                {gearList.map((gear) => (
                   <Card
-                    key={item.id}
-                    variant={item.unlocked ? 'highlight' : 'default'}
+                    key={gear.id}
+                    variant={gear.unlocked ? 'highlight' : 'default'}
                     style={styles.gearChip}
                   >
-                    <Text variant="label" color={item.unlocked ? 'apricot' : 'textLo'}>
-                      {item.name}
+                    <Text variant="label" color={gear.unlocked ? 'apricot' : 'textLo'}>
+                      {gear.name}
                     </Text>
                     <Text variant="meta" color="textLo" tabular>
-                      {`L${item.level}`}
+                      {`L${gear.level}`}
                     </Text>
                   </Card>
                 ))}
               </View>
             </View>
 
+            {/* Host-only switch squad character */}
+            {state.is_host ? (
+              <View style={styles.subSection} testID="host-switch-squad-character">
+                <Text variant="eyebrow" color="textLo">
+                  {t('companionsV1.switchSquadCharLabel')}
+                </Text>
+                {switchBanner ? (
+                  <Text variant="meta" color="apricot">
+                    {switchBanner}
+                  </Text>
+                ) : null}
+                <View style={styles.switchCharsRow}>
+                  {COMPANION_IDS.map((id) => {
+                    const def = COMPANION_CATALOG[id];
+                    const active = state.companion_id === id;
+                    return (
+                      <Pressable
+                        key={id}
+                        disabled={Boolean(switchingId)}
+                        onPress={() => void handleHostSwitch(id)}
+                        accessibilityRole="button"
+                        accessibilityLabel={def.name}
+                        style={[styles.switchCharBtn, active ? styles.switchCharActive : null]}
+                        testID={`host-select-char-${id}`}
+                      >
+                        <Companion character={id} state="idle" size={44} showPosterOnly />
+                        <Text variant="label" color={active ? 'apricot' : 'textHi'}>
+                          {def.name}
+                        </Text>
+                        {active ? <CheckIcon size={14} color={colors.apricot} /> : null}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            ) : null}
+
+            {/* THIS WEEK'S XP member breakdown */}
             <View style={styles.subSection} testID="squad-weekly-xp-leaderboard">
               <Text variant="eyebrow" color="textLo">
-                {t('squadXpV1.squadWeeklyXpEyebrow')}
+                {t('companionsV1.squadWeeklyXpEyebrow')}
               </Text>
               {state.member_xp_leaderboard.map((member, index) => (
                 <Card
@@ -272,7 +362,7 @@ export function SquadXpDetailSheetV1({
                         {member.is_self ? `${member.nickname} (You)` : member.nickname}
                       </Text>
                       <Text variant="meta" color="textLo" tabular>
-                        {t('squadXpV1.squadXpTotalMember', { total: member.xp_total })}
+                        {t('companionsV1.squadXpTotalMember', { total: member.xp_total })}
                       </Text>
                     </View>
                     <Text variant="numS" color="apricot" tabular>
@@ -286,7 +376,7 @@ export function SquadXpDetailSheetV1({
         ) : (
           <View style={styles.subSection} testID="global-squad-xp-leaderboard">
             <Text variant="meta" color="textLo">
-              {t('squadXpV1.globalLeaderboardSub')}
+              {t('companionsV1.globalLeaderboardSub')}
             </Text>
             {globalBoard.map((squad, idx) => (
               <Card
@@ -298,18 +388,13 @@ export function SquadXpDetailSheetV1({
                   <Text variant="label" color="textLo" tabular style={styles.rankText}>
                     {`${idx + 1}`}
                   </Text>
-                  <AvatarRing
-                    initial={squad.room_name.trim().slice(0, 1).toUpperCase() || 'S'}
-                    size={36}
-                    progress={Math.min(1, (squad.xp_total % 100) / 100)}
-                    isSelf={squad.is_my_squad}
-                  />
+                  <Companion character={squad.companion_id} state="idle" size={40} showPosterOnly />
                   <View style={styles.flex}>
                     <Text variant="rowTitle" color="textHi">
                       {squad.room_name}
                     </Text>
                     <Text variant="meta" color="textLo" tabular>
-                      {t('squadXpV1.globalLeaderboardMembers', {
+                      {t('companionsV1.globalLeaderboardMembers', {
                         level: squad.level,
                         count: squad.member_count,
                       })}
@@ -330,43 +415,50 @@ export function SquadXpDetailSheetV1({
 
 export interface SquadLevelUpModalV1Props {
   visible: boolean;
+  companionId: CompanionId;
+  companionName: string;
   squadName: string;
   level: number;
   onShareWithSquad: () => void;
   onClose: () => void;
 }
 
+/**
+ * Screen 148: Squad Level Up celebration modal ("Bean grew to Level 4").
+ */
 export function SquadLevelUpModalV1({
   visible,
+  companionId,
+  companionName,
   squadName,
   level,
   onShareWithSquad,
   onClose,
 }: SquadLevelUpModalV1Props): React.JSX.Element {
   useBrowserModalBack(visible, onClose);
-  const unlockedMilestone = getNewMilestoneForLevel(level);
+  const unlockedGear = getNewGearForLevel(level);
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.levelUpOverlay} testID="modal-squad-level-up">
         <View style={styles.levelUpCenter}>
           <View style={styles.levelUpRing}>
-            <TrophyIcon size={44} color={colors.apricot} />
+            <Companion character={companionId} state="steps" size={112} priority={10} />
           </View>
 
           <Text variant="eyebrow" color="apricot" style={styles.mtMd}>
-            {t('squadXpV1.squadLevelUpEyebrow')}
+            {t('companionsV1.squadLevelUpEyebrow')}
           </Text>
 
           <View style={styles.levelUpHeadlineWrap}>
             <ScreenTitle
-              title={`${t('squadXpV1.squadLevelUpHeadline', { squad: squadName })}${t('squadXpV1.squadLevelUpAccent', { level })}`}
-              accentWord={t('squadXpV1.squadLevelUpAccent', { level })}
-              subtitle={t('squadXpV1.squadLevelUpSub')}
+              title={`${t('companionsV1.squadLevelUpHeadline', { name: companionName })}${t('companionsV1.squadLevelUpAccent', { level })}`}
+              accentWord={t('companionsV1.squadLevelUpAccent', { level })}
+              subtitle={t('companionsV1.squadLevelUpSub', { squad: squadName })}
             />
           </View>
 
-          {unlockedMilestone ? (
+          {unlockedGear ? (
             <Card variant="default" style={styles.newGearCard}>
               <View style={styles.newGearRow}>
                 <View style={styles.gearIconBox}>
@@ -374,10 +466,10 @@ export function SquadLevelUpModalV1({
                 </View>
                 <View style={styles.flex}>
                   <Text variant="eyebrow" color="textLo">
-                    {t('squadXpV1.squadLevelUpNewMilestone')}
+                    {t('companionsV1.squadLevelUpNewGear')}
                   </Text>
                   <Text variant="titleS" color="textHi">
-                    {unlockedMilestone.name}
+                    {unlockedGear.name}
                   </Text>
                 </View>
               </View>
@@ -386,7 +478,7 @@ export function SquadLevelUpModalV1({
 
           <View style={styles.levelUpActions}>
             <PrimaryButton
-              title={t('squadXpV1.squadLevelUpShare')}
+              title={t('companionsV1.squadLevelUpShare')}
               onPress={onShareWithSquad}
               testID="btn-level-up-share"
             />
@@ -397,7 +489,7 @@ export function SquadLevelUpModalV1({
               testID="btn-level-up-close"
             >
               <Text variant="label" color="textLo">
-                {t('squadXpV1.squadLevelUpClose')}
+                {t('companionsV1.squadLevelUpClose')}
               </Text>
             </Pressable>
           </View>
@@ -408,18 +500,29 @@ export function SquadLevelUpModalV1({
 }
 
 const styles = StyleSheet.create({
-  summaryRow: {
+  pickBlock: {
+    gap: space.xs,
+    marginTop: space.xs,
+  },
+  pickList: {
+    gap: space.xs,
+    marginTop: space.xs,
+  },
+  pickRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
   },
-  trophyTile: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.iconTile,
-    backgroundColor: colors.s2,
+  pickTitleRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'space-between',
+    gap: space.xs,
+  },
+  summaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
   },
   summaryBody: {
     flex: 1,
@@ -457,14 +560,6 @@ const styles = StyleSheet.create({
     paddingVertical: space.md,
     gap: space.xs,
   },
-  stageIconCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: radius.full,
-    backgroundColor: colors.s3,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   badgeRow: {
     flexDirection: 'row',
     gap: space.xs,
@@ -497,6 +592,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     minWidth: 72,
   },
+  switchCharsRow: {
+    flexDirection: 'row',
+    gap: space.sm,
+  },
+  switchCharBtn: {
+    flex: 1,
+    minHeight: 88,
+    backgroundColor: colors.s2,
+    borderRadius: radius.optionCard,
+    borderWidth: borders.width,
+    borderColor: colors.hairline,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: space.xs,
+    gap: space.xs,
+  },
+  switchCharActive: {
+    borderColor: colors.apricot,
+  },
   memberRowCard: {
     paddingVertical: space.sm,
   },
@@ -520,8 +634,8 @@ const styles = StyleSheet.create({
     gap: space.xs,
   },
   levelUpRing: {
-    width: 108,
-    height: 108,
+    width: 132,
+    height: 132,
     borderRadius: radius.full,
     borderWidth: 3,
     borderColor: colors.apricot,
@@ -562,7 +676,15 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
+  mtXs: {
+    marginTop: space.xs,
+  },
+  mtSm: {
+    marginTop: space.sm,
+  },
   mtMd: {
     marginTop: space.md,
   },
 });
+
+export { fonts };

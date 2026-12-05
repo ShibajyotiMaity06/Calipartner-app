@@ -672,7 +672,11 @@ export function CardioTrackerModal({
                     {t(metric.segments.length > 0 ? 'ownerPolish.gpsReady' : 'ownerPolish.fix')}
                   </Text>
                   {metric.segments.length > 0 && (
-                    <RouteMap points={metric.segments.flat()} segments={metric.segments} />
+                    <RouteMap
+                      points={metric.segments.flat()}
+                      segments={metric.segments}
+                      liveRunning={phase === 'active'}
+                    />
                   )}
                 </View>
               )}

@@ -72,6 +72,7 @@ web-build/
 /docs/
 # Local recordings and generated release/install artifacts
 *.mp4
+!app/assets/companions/ember_*.mp4
 *.mov
 *.webm
 *.apk

@@ -152,6 +152,10 @@ verify_jwt = false
 # The handler verifies the bearer token and rechecks database access before signing.
 verify_jwt = false
 
+[functions.companion-assets]
+# Verifies caller JWT and ownership/first-preview before signing R2 URLs.
+verify_jwt = false
+
 [functions.cron-room-maintenance]
 # Verifies x-cron-secret or service_role bearer token server-side.
 verify_jwt = false

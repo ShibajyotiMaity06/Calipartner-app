@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { Avatar, Button, Card, Text, onboardingLayout } from '@calipartner/ui';
-import { roomCap, type SocialProfile } from '@calipartner/core';
+import { roomCap, type CompanionId, type SocialProfile } from '@calipartner/core';
 import { PlanTextField, planStyles } from '@/components/onboarding/PlanPrimitives';
 import { t } from '@/i18n';
 
@@ -18,6 +18,7 @@ export interface SquadConnectFlowProps {
   onCreateSquad: (
     name: string,
     friendIds: string[],
+    companionId?: CompanionId,
   ) => Promise<{ room_id: string; code?: string } | void>;
   onJoinSquad: () => void;
   onSquadCreatedAndReady?: (roomId: string) => void;

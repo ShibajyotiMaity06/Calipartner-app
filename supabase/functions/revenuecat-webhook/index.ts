@@ -162,8 +162,34 @@ export async function handleRevenueCatWebhook(
 
     const adminClient = makeClient(supabaseUrl, supabaseServiceKey);
 
-    // Non-subscription consumables (CaliCash packs).
+    // Non-subscription consumables & one-time unlocks (CaliCash packs + Companion unlocks).
     if (eventType === 'NON_RENEWING_PURCHASE' || eventType === 'CANCELLATION') {
+      if (productId === 'companion_marlo' || productId === 'companion_bean') {
+        if (!['APP_STORE', 'PLAY_STORE'].includes(store.toUpperCase()) || !event.transaction_id) {
+          return new Response(JSON.stringify({ error: 'INVALID_COMPANION_TRANSACTION' }), {
+            status: 400,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          });
+        }
+        const companionId = productId.replace('companion_', '');
+        const source = store.toUpperCase() === 'PLAY_STORE' ? 'google_play' : 'apple_iap';
+        const { data: result, error: syncError } = await adminClient.rpc(
+          'sync_companion_store_purchase',
+          {
+            p_user_id: appUserId,
+            p_companion_id: companionId,
+            p_source: source,
+            p_tx_id: `${store.toUpperCase()}:${event.transaction_id}`,
+            p_refund: eventType === 'CANCELLATION',
+          },
+        );
+        if (syncError) throw new Error('COMPANION_SYNC_FAILED');
+        return new Response(JSON.stringify({ success: true, event_id: eventId, result }), {
+          status: 200,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+
       const { data: pack, error: packError } = await adminClient
         .from('cc_packs')
         .select('id')

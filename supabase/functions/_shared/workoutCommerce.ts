@@ -9,7 +9,7 @@ export const workoutUuid = (v: unknown): v is string =>
 export type WorkoutCommerceOrder = {
   id: string;
   user_id: string;
-  kind: 'rebuild_pack_3' | 'program_unlock';
+  kind: 'rebuild_pack_3' | 'program_unlock' | 'companion_unlock';
   target_id: string;
   provider: 'dodo' | 'razorpay' | 'apple_iap' | 'google_play';
   product_id: string | null;
@@ -84,6 +84,24 @@ export async function workoutCommerceCatalog(
     };
   });
 
+  const companionAmount = currency === 'INR' ? 19900 : 400;
+  const companions = [
+    {
+      id: 'marlo',
+      title: 'Marlo',
+      currency,
+      amount: companionAmount,
+      product_id: 'companion_marlo',
+    },
+    {
+      id: 'bean',
+      title: 'Bean',
+      currency,
+      amount: companionAmount,
+      product_id: 'companion_bean',
+    },
+  ];
+
   return {
     currency,
     is_pro: isPro,
@@ -96,6 +114,7 @@ export async function workoutCommerceCatalog(
       product_id: REBUILD_PACK_OFFER.storeProductId,
     },
     programs,
+    companions,
   };
 }
 
@@ -130,14 +149,31 @@ export async function createDodoWorkoutOrder(
   email: string,
   config = dodoConfig(),
 ) {
-  const envKey = `DODO_WORKOUT_PRODUCTS_${order.currency}_JSON`;
+  const envKey =
+    order.kind === 'companion_unlock'
+      ? `DODO_COMPANION_PRODUCTS_${order.currency}_JSON`
+      : `DODO_WORKOUT_PRODUCTS_${order.currency}_JSON`;
   const mapping = JSON.parse(Deno.env.get(envKey) ?? '{}') as Record<string, string>;
-  const dodoProductId = mapping[order.target_id] ?? mapping[order.kind];
+  const fallbackMapping =
+    order.kind === 'companion_unlock'
+      ? (JSON.parse(Deno.env.get(`DODO_WORKOUT_PRODUCTS_${order.currency}_JSON`) ?? '{}') as Record<
+          string,
+          string
+        >)
+      : {};
+  const dodoProductId =
+    mapping[order.target_id] ??
+    mapping[order.kind] ??
+    fallbackMapping[order.target_id] ??
+    fallbackMapping[order.kind];
   if (!dodoProductId || !dodoProductId.startsWith('pdt_')) {
     throw new Error('DODO_WORKOUT_PRODUCTS_NOT_CONFIGURED');
   }
 
-  const returnQuery = `today?workout_checkout=${order.id}`;
+  const returnQuery =
+    order.kind === 'companion_unlock'
+      ? `companions?companion_checkout=${order.id}`
+      : `today?workout_checkout=${order.id}`;
 
   const session = await config.dodo.checkoutSessions.create(
     {

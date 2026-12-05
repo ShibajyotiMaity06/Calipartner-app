@@ -31,7 +31,6 @@ vi.mock('@calipartner/ui/v1', () => {
     return Comp;
   };
   return {
-    AvatarRing: 'AvatarRing',
     Badge: passThrough('Badge'),
     Card: ({
       children,
@@ -43,15 +42,8 @@ vi.mock('@calipartner/ui/v1', () => {
       testID?: string;
     }) => React.createElement('Pressable', { onPress, testID }, children),
     CheckIcon: 'CheckIcon',
-    Chip: ({
-      label,
-      onPress,
-      testID,
-    }: {
-      label: string;
-      onPress?: () => void;
-      testID?: string;
-    }) => React.createElement('Pressable', { onPress, testID }, label),
+    Chip: ({ label, onPress, testID }: { label: string; onPress?: () => void; testID?: string }) =>
+      React.createElement('Pressable', { onPress, testID }, label),
     CloseIcon: 'CloseIcon',
     IconButton: passThrough('IconButton'),
     PrimaryButton: passThrough('PrimaryButton'),
@@ -67,7 +59,7 @@ vi.mock('@calipartner/ui/v1', () => {
     }) => (visible ? React.createElement('View', { testID }, children) : null),
     Switch: 'Switch',
     Text: passThrough('Text'),
-    borders: { width: 1 },
+    borders: { hair: 1 },
     colors: {
       textHi: '#FFF',
       textLo: '#AAA',
@@ -76,17 +68,21 @@ vi.mock('@calipartner/ui/v1', () => {
       bg0: '#0E0B08',
       hairline: '#3A3228',
     },
-    layout: { screenPaddingX: 20 },
-    radius: { full: 99, control: 12 },
+    layout: { screenX: 20 },
+    radius: { full: 99, sm: 8 },
     space: { xs: 4, sm: 8, md: 14, xl: 32 },
   };
 });
+
+vi.mock('@/components/companions/Companion', () => ({
+  Companion: 'Companion',
+}));
 
 vi.mock('@/hooks/useBrowserModalBack', () => ({
   useBrowserModalBack: vi.fn(),
 }));
 
-vi.mock('@/services/squadXpAndBrowseService', () => ({
+vi.mock('@/services/companionService', () => ({
   fetchDiscoverableSquads: (...args: unknown[]) => mockFetchDiscoverableSquads(...args),
   requestToJoinDiscoverableSquad: (...args: unknown[]) => mockRequestToJoin(...args),
   fetchSquadJoinInbox: (...args: unknown[]) => mockFetchJoinInbox(...args),
@@ -96,7 +92,7 @@ vi.mock('@/services/squadXpAndBrowseService', () => ({
 
 vi.mock('@/i18n', () => ({
   t: (key: string, params?: Record<string, string | number>) => {
-    if (key === 'squadXpV1.browseSquadMeta') {
+    if (key === 'companionsV1.browseSquadMeta') {
       return `Level ${params?.level} · ${params?.members} members · ${params?.activity}`;
     }
     return key;
@@ -112,6 +108,8 @@ describe('SquadBrowseV1 (Screens 149, 150, 151)', () => {
       {
         id: 'sq-1',
         name: 'Dawn Patrol',
+        companion_id: 'ember',
+        companion_name: 'Ember',
         level: 6,
         xp_total: 520,
         created_at: '2026-10-01T00:00:00Z',

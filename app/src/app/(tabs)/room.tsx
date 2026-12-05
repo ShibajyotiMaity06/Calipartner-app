@@ -20,7 +20,9 @@ import {
 } from '@calipartner/ui/v1';
 import {
   evaluateTrialDayProgress,
+  getCompanionDefinition,
   roomCap,
+  type CompanionId,
   type RankedSquadMember,
   type RoomMemberSnapshot,
 } from '@calipartner/core';
@@ -58,12 +60,13 @@ import {
 } from '@/components/rooms/SquadTrialModalsV1';
 import { SquadVisibilityModal } from '@/components/rooms/SquadVisibilityModal';
 import {
+  SquadCharacterCardV1,
+  SquadCharacterDetailSheetV1,
   SquadLevelUpModalV1,
-  SquadXpCardV1,
-  SquadXpDetailSheetV1,
-} from '@/components/rooms/SquadXpAndLeaderboardV1';
+} from '@/components/rooms/SquadCompanionAndXpV1';
 import { SquadJoinRequestsSheetV1 } from '@/components/friends/v1/SquadBrowseV1';
 import { secureStoreAdapter } from '@/lib/secureStore';
+import { setRoomCompanion } from '@/services/companionService';
 import {
   dismissTrialEndingUntilTomorrow,
   hasDismissedTrialEndingToday,
@@ -153,6 +156,8 @@ export default function RoomScreen() {
   const [showCharDetail, setShowCharDetail] = useState(false);
   const [levelUpCelebration, setLevelUpCelebration] = useState<{
     level: number;
+    companionId: CompanionId;
+    companionName: string;
     squadName: string;
   } | null>(null);
 
@@ -167,8 +172,12 @@ export default function RoomScreen() {
       if (!active) return;
       const seen = raw ? parseInt(raw, 10) : 0;
       if (Number.isFinite(seen) && seen > 0 && room.level! > seen) {
+        const compId = room.companion_id ?? 'ember';
+        const compName = room.companion_name?.trim() || getCompanionDefinition(compId).name;
         setLevelUpCelebration({
           level: room.level!,
+          companionId: compId,
+          companionName: compName,
           squadName: room.name,
         });
       }
@@ -474,7 +483,7 @@ export default function RoomScreen() {
               />
               <Button
                 variant="secondary"
-                label={t('squadXpV1.finderTabSquads')}
+                label={t('companionsV1.finderTabSquads')}
                 onPress={() => router.push('/friends?tab=squads' as Href)}
                 testID="open-squad-browse-modal"
               />
@@ -549,8 +558,9 @@ export default function RoomScreen() {
                 onPress={() => selectSegment('chat')}
               />
 
-              <SquadXpCardV1
-                squadName={room.name}
+              <SquadCharacterCardV1
+                companionId={room.companion_id ?? 'ember'}
+                companionName={room.companion_name}
                 xpTotal={room.xp_total ?? 0}
                 level={room.level ?? 1}
                 streakDays={room.squad_streak_days ?? 0}
@@ -656,15 +666,23 @@ export default function RoomScreen() {
             router.push('/friends' as Href);
           }}
           onOpenPaywall={() => setModal('paywall')}
-          onStartTrialSquad={async (name, ids) => {
+          onStartTrialSquad={async (name, ids, companionId) => {
             const result = await roomsHook.createTrialSquad(name, ids);
+            if (result?.room_id && companionId && companionId !== 'ember') {
+              await setRoomCompanion(result.room_id, companionId).catch(() => {});
+              await roomsHook.refresh();
+            }
             entryFromHome.current = false;
             router.setParams({ room: result.room_id, mention: undefined, returnTo: undefined });
             setModal(null);
             return result;
           }}
-          onCreateSquad={async (name, ids) => {
+          onCreateSquad={async (name, ids, companionId) => {
             const result = await roomsHook.createRoom(name, ids);
+            if (result?.room_id && companionId && companionId !== 'ember') {
+              await setRoomCompanion(result.room_id, companionId).catch(() => {});
+              await roomsHook.refresh();
+            }
             entryFromHome.current = false;
             router.setParams({ room: result.room_id, mention: undefined, returnTo: undefined });
             setModal(null);
@@ -756,20 +774,25 @@ export default function RoomScreen() {
         />
       )}
       {room ? (
-        <SquadXpDetailSheetV1
+        <SquadCharacterDetailSheetV1
           visible={showCharDetail}
           roomId={room.id}
           onClose={() => setShowCharDetail(false)}
+          onCompanionSwitched={() => {
+            void roomsHook.refresh();
+          }}
         />
       ) : null}
       {levelUpCelebration ? (
         <SquadLevelUpModalV1
           visible
+          companionId={levelUpCelebration.companionId}
+          companionName={levelUpCelebration.companionName}
           squadName={levelUpCelebration.squadName}
           level={levelUpCelebration.level}
           onShareWithSquad={() => {
             setChatPrefill(
-              `${levelUpCelebration.squadName} reached Level ${levelUpCelebration.level}.`,
+              `${levelUpCelebration.companionName} grew to Level ${levelUpCelebration.level}.`,
             );
             setLevelUpCelebration(null);
             selectSegment('chat');
