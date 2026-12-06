@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Tabs, useGlobalSearchParams, usePathname, useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,15 +16,19 @@ import {
 } from '@calipartner/ui/v1';
 import { LogSheetModalV1, type LogFlowState } from '@/components/diary/LogSheetModalV1';
 import { QuickAddOverlayV1, type QuickAddAction } from '@/components/diary/QuickAddOverlayV1';
+import { HOME_TOUR_STEPS, HomeTourOverlayV1 } from '@/components/home/HomeTourOverlayV1';
+import { useAuth } from '@/contexts/AuthContext';
 import { closeBrowserModalsThen } from '@/hooks/useBrowserModalBack';
 import { useCurrentLocalDate } from '@/hooks/useCurrentLocalDate';
 import { useNavigationBadges } from '@/hooks/useNavigationBadges';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
 import { useWater } from '@/hooks/useWater';
 import { diaryEvents } from '@/services/diaryEvents';
+import { hasSeenHomeTour, markHomeTourSeen } from '@/services/homeTourService';
 import { t } from '@/i18n';
 
 export default function TabsLayout() {
+  const { user, profile } = useAuth();
   const { isOnline } = useNetworkStatus();
   const badges = useNavigationBadges();
   const insets = useSafeAreaInsets();
@@ -36,6 +40,38 @@ export default function TabsLayout() {
   const [logSheetOpen, setLogSheetOpen] = useState(false);
   const [logInitialFlow, setLogInitialFlow] = useState<LogFlowState>('picker');
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [tourStep, setTourStep] = useState<number | null>(null);
+
+  const isTodayRoute =
+    pathname === '/' || pathname.endsWith('/today') || pathname.endsWith('/index');
+
+  useEffect(() => {
+    if (!isTodayRoute) return;
+    let active = true;
+    void hasSeenHomeTour(user?.id).then((seen) => {
+      if (!active || seen) return;
+      setTourStep((curr) => (curr === null ? 0 : curr));
+    });
+    return () => {
+      active = false;
+    };
+  }, [isTodayRoute, user?.id]);
+
+  const finishTour = () => {
+    setTourStep(null);
+    void markHomeTourSeen(user?.id);
+  };
+
+  const advanceTour = () => {
+    setTourStep((curr) => {
+      if (curr === null) return null;
+      if (curr >= HOME_TOUR_STEPS.length - 1) {
+        void markHomeTourSeen(user?.id);
+        return null;
+      }
+      return curr + 1;
+    });
+  };
 
   const handleQuickAddSelect = (action: QuickAddAction) => {
     setQuickAddOpen(false);
@@ -174,6 +210,28 @@ export default function TabsLayout() {
         bottomOffset={Math.max(v1Layout.floatingBottomOffset, insets.bottom)}
         onClose={() => setQuickAddOpen(false)}
         onSelectAction={handleQuickAddSelect}
+      />
+
+      <HomeTourOverlayV1
+        visible={
+          tourStep !== null && isTodayRoute && !isFullScreenFlow && !logSheetOpen && !quickAddOpen
+        }
+        stepIndex={tourStep ?? 0}
+        bottomOffset={Math.max(v1Layout.floatingBottomOffset, insets.bottom)}
+        topInset={insets.top}
+        userInitial={profile?.nickname || profile?.username || 'Y'}
+        onNext={advanceTour}
+        onSkip={advanceTour}
+        onClose={finishTour}
+        onTryLog={() => {
+          advanceTour();
+          setLogInitialFlow('picker');
+          setLogSheetOpen(true);
+        }}
+        onOpenProfile={() => {
+          finishTour();
+          router.push('/(tabs)/me' as Href);
+        }}
       />
     </View>
   );

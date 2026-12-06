@@ -37,6 +37,17 @@ vi.mock('@/components/diary/LogSheetModalV1', () => ({
 vi.mock('@/components/diary/QuickAddOverlayV1', () => ({
   QuickAddOverlayV1: 'QuickAddOverlayV1',
 }));
+vi.mock('@/contexts/AuthContext', () => ({
+  useAuth: () => ({ user: { id: 'u1' }, profile: { nickname: 'Sam' } }),
+}));
+vi.mock('@/components/home/HomeTourOverlayV1', () => ({
+  HOME_TOUR_STEPS: ['log', 'today', 'squad', 'progress', 'feed', 'profile'],
+  HomeTourOverlayV1: 'HomeTourOverlayV1',
+}));
+vi.mock('@/services/homeTourService', () => ({
+  hasSeenHomeTour: vi.fn().mockResolvedValue(true),
+  markHomeTourSeen: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock('expo-router', () => {
   const Tabs = ({ tabBar }: { tabBar: (props: unknown) => React.ReactNode }) =>
     tabBar({ state: { routes: [{ name: 'room' }], index: 0 }, navigation: { emit: vi.fn() } });

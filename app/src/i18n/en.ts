@@ -22,10 +22,12 @@ import { repairMessages } from './repairs';
 import { feed } from './feed';
 import { squadTrialV1 } from './squadTrialV1';
 import { companionsV1 } from './companionsV1';
+import { homeTourV1 } from './homeTourV1';
 export const en = {
   feed,
   squadTrialV1,
   companionsV1,
+  homeTourV1,
   discountOffer: {
     badge: 'SPECIAL OFFER',
     title: 'Wait! Special 3-Month Offer',
