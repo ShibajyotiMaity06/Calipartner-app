@@ -399,7 +399,11 @@ export default function RoomScreen() {
         currentRoom={room}
         allRooms={roomsHook.rooms}
         currentUserId={user?.id}
-        pendingRequestsCount={requests.incoming.length + (friends.inbox?.incoming.length ?? 0)}
+        pendingRequestsCount={
+          requests.incoming.length +
+          (friends.inbox?.incoming.length ?? 0) +
+          (requests.incomingTransfers?.length ?? 0)
+        }
         activeSegment={segment}
         chatUnreadCount={canChat ? preview.unreadCount : 0}
         typingText={segment === 'chat' ? chatTypingName : null}
@@ -410,7 +414,6 @@ export default function RoomScreen() {
           selectSegment(nextSeg);
         }}
         onOpenInbox={() => {
-          if (locked) return;
           setModal('inbox');
         }}
         onOpenSettings={() => {
@@ -541,6 +544,7 @@ export default function RoomScreen() {
               }}
               onDeclineTransfer={async () => {
                 await roomsHook.declineOwnershipTransfer(room.id);
+                await requests.refresh?.();
               }}
               onLeaveRoom={async () => {
                 await roomsHook.leaveRoom(room.id);
@@ -761,12 +765,33 @@ export default function RoomScreen() {
           visible
           incoming={requests.incoming}
           outgoing={requests.outgoing}
+          incomingTransfers={requests.incomingTransfers ?? []}
+          outgoingTransfers={requests.outgoingTransfers ?? []}
           onClose={() => setModal(null)}
           onRespond={async (id, accept) => {
             await requests.respondToRequest(id, accept);
             await refresh();
           }}
           onCancel={requests.cancelRequest}
+          onAcceptTransfer={(transferRoomId) => {
+            if (isPro) {
+              void sponsor(transferRoomId).then(async () => {
+                await refresh();
+                await requests.refresh?.();
+              });
+              return;
+            }
+            const targetRoom = roomsHook.rooms.find((r) => r.id === transferRoomId);
+            setTakeoverTarget({
+              roomId: transferRoomId,
+              name: targetRoom?.name ?? transferRoomId,
+            });
+            setModal('paywall');
+          }}
+          onDeclineTransfer={async (transferRoomId) => {
+            await roomsHook.declineOwnershipTransfer(transferRoomId);
+            await requests.refresh?.();
+          }}
           onOpenPaywall={() => setModal('paywall')}
         />
       )}
@@ -860,6 +885,7 @@ export default function RoomScreen() {
           onClose={() => setModal(null)}
           onSendRequest={async (targetUserId) => {
             await roomsHook.requestOwnershipTransfer(room.id, targetUserId);
+            await requests.refresh?.();
           }}
         />
       )}

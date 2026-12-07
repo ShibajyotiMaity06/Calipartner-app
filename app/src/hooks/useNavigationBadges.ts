@@ -26,6 +26,7 @@ export function useNavigationBadges(): Partial<Record<TabId, number>> {
   const userId = user?.id;
   const [badges, setBadges] = useState<TabBadges>(DEFAULT_BADGES);
   const isFetching = useRef(false);
+  const syncedTokenUserRef = useRef<string | null>(null);
 
   const fetchBadges = useCallback(async () => {
     if (!userId || isFetching.current) return;
@@ -54,9 +55,16 @@ export function useNavigationBadges(): Partial<Record<TabId, number>> {
   useEffect(() => {
     if (!userId) {
       setBadges(DEFAULT_BADGES);
+      syncedTokenUserRef.current = null;
       return;
     }
     void fetchBadges();
+    if (syncedTokenUserRef.current !== userId) {
+      syncedTokenUserRef.current = userId;
+      void import('@/services/notificationPermissionService')
+        .then((mod) => mod.syncExistingPushTokenIfGranted?.())
+        .catch(() => {});
+    }
   }, [userId, fetchBadges]);
 
   // Subscribe to friend & room request inbox invalidation events

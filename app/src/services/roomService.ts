@@ -9,6 +9,7 @@ import type {
 } from '@calipartner/core';
 import {
   parseRoomError,
+  type PendingOwnershipTransfer,
   type RoomCodeLookupPreview,
   type RoomRequestWithDetails,
   type RoomSummary,
@@ -753,6 +754,35 @@ export async function takeOwnershipByCode(
   }
 }
 
+async function dispatchQueuedRoomNotification(
+  client: SupabaseClient,
+  notificationId?: string | null,
+): Promise<void> {
+  if (!notificationId || typeof client.functions?.invoke !== 'function') return;
+  try {
+    await client.functions.invoke('send-push', {
+      body: { notification_id: notificationId },
+    });
+  } catch {
+    // Cron delivery acts as a fallback if immediate Edge invocation fails.
+  }
+}
+
+/**
+ * List pending squad ownership transfer requests involving the signed-in user.
+ */
+export async function getPendingOwnershipTransfers(
+  client: SupabaseClient,
+): Promise<PendingOwnershipTransfer[]> {
+  try {
+    const { data, error } = await client.rpc('get_pending_ownership_transfers');
+    if (error) throw parseRoomError(error);
+    return Array.isArray(data) ? (data as PendingOwnershipTransfer[]) : [];
+  } catch {
+    return [];
+  }
+}
+
 /**
  * Request another squad member to accept ownership of this squad (requires them to go Pro).
  */
@@ -760,14 +790,21 @@ export async function requestOwnershipTransfer(
   client: SupabaseClient,
   roomId: string,
   targetUserId: string,
-): Promise<{ status: string; room_id: string; to_user_id: string }> {
+): Promise<{ status: string; room_id: string; to_user_id: string; notification_id?: string }> {
   try {
     const { data, error } = await client.rpc('request_ownership_transfer', {
       p_room_id: roomId,
       p_target_user_id: targetUserId,
     });
     if (error) throw parseRoomError(error);
-    return data as { status: string; room_id: string; to_user_id: string };
+    const result = data as {
+      status: string;
+      room_id: string;
+      to_user_id: string;
+      notification_id?: string;
+    };
+    void dispatchQueuedRoomNotification(client, result?.notification_id);
+    return result;
   } catch (err) {
     throw parseRoomError(err);
   }
@@ -797,13 +834,15 @@ export async function declineOwnershipTransfer(
 export async function nudgeHostToResume(
   client: SupabaseClient,
   roomId: string,
-): Promise<{ sent: boolean; room_id: string }> {
+): Promise<{ sent: boolean; room_id: string; notification_id?: string }> {
   try {
     const { data, error } = await client.rpc('nudge_host_to_resume', {
       p_room_id: roomId,
     });
     if (error) throw parseRoomError(error);
-    return data as { sent: boolean; room_id: string };
+    const result = data as { sent: boolean; room_id: string; notification_id?: string };
+    void dispatchQueuedRoomNotification(client, result?.notification_id);
+    return result;
   } catch (err) {
     throw parseRoomError(err);
   }

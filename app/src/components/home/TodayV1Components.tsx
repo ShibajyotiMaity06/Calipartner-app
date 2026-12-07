@@ -642,6 +642,30 @@ export function TodaySquadCardV1({
         </View>
       ) : null}
 
+      {room.pending_transfer_to_me ? (
+        <Pressable
+          onPress={() => router.push({ pathname: '/(tabs)/room', params: { room: room.id } })}
+          accessibilityRole="button"
+          accessibilityLabel={t('squadTrialV1.paused.homeTransferBanner', {
+            from:
+              room.pending_transfer_from_name ||
+              room.plan_holder_name ||
+              t('squadTrialV1.paused.ownerFallback'),
+          })}
+          style={styles.transferNoticeBanner}
+          testID="today-squad-transfer-banner"
+        >
+          <Text variant="meta" color="apricot" style={styles.flexOne}>
+            {t('squadTrialV1.paused.homeTransferBanner', {
+              from:
+                room.pending_transfer_from_name ||
+                room.plan_holder_name ||
+                t('squadTrialV1.paused.ownerFallback'),
+            })}
+          </Text>
+        </Pressable>
+      ) : null}
+
       <View style={styles.squadRingsRow}>
         {members.slice(0, 4).map((member) => {
           const pct = member.score;
@@ -1408,6 +1432,17 @@ const styles = StyleSheet.create({
   squadCard: {
     gap: space.md,
     marginBottom: space.xl,
+  },
+  transferNoticeBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.s2,
+    borderWidth: borders.width,
+    borderColor: colors.apricot,
+    borderRadius: radius.chip,
+    paddingVertical: space.sm,
+    paddingHorizontal: space.md,
+    minHeight: 44,
   },
   squadTopRow: {
     flexDirection: 'row',

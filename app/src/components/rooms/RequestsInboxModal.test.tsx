@@ -81,4 +81,81 @@ describe('free room invitations', () => {
     expect(paywall).not.toHaveBeenCalled();
     await act(async () => renderer.unmount());
   });
+
+  it('shows incoming and outgoing ownership transfers and invokes accept and decline handlers', async () => {
+    (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
+      true;
+    const onAcceptTransfer = vi.fn();
+    const onDeclineTransfer = vi.fn(async () => {});
+    let renderer!: ReactTestRenderer;
+    const incomingTransfer = {
+      id: 'transfer-in-1',
+      room_id: 'room-1',
+      room_name: 'Our pair',
+      from_user_id: 'dipak-1',
+      from_name: 'Dipak',
+      to_user_id: 'naveen-1',
+      to_name: 'Naveen',
+      direction: 'incoming' as const,
+      status: 'pending',
+      created_at: '2026-12-07T13:57:20Z',
+    };
+    const outgoingTransfer = {
+      id: 'transfer-out-1',
+      room_id: 'room-2',
+      room_name: 'Morning crew',
+      from_user_id: 'naveen-1',
+      from_name: 'Naveen',
+      to_user_id: 'pav-1',
+      to_name: 'Pav',
+      direction: 'outgoing' as const,
+      status: 'pending',
+      created_at: '2026-12-07T14:00:00Z',
+    };
+
+    await act(async () => {
+      renderer = create(
+        <RequestsInboxModal
+          visible
+          incoming={[]}
+          outgoing={[]}
+          incomingTransfers={[incomingTransfer]}
+          outgoingTransfers={[outgoingTransfer]}
+          onClose={vi.fn()}
+          onRespond={vi.fn(async () => {})}
+          onCancel={vi.fn(async () => {})}
+          onAcceptTransfer={onAcceptTransfer}
+          onDeclineTransfer={onDeclineTransfer}
+          onOpenPaywall={vi.fn()}
+        />,
+      );
+    });
+
+    expect(
+      renderer.root.findByProps({ testID: 'card-incoming-transfer-transfer-in-1' }),
+    ).toBeTruthy();
+
+    await act(async () => {
+      await renderer.root
+        .findByProps({ testID: 'btn-accept-transfer-inbox-transfer-in-1' })
+        .props.onPress();
+    });
+    expect(onAcceptTransfer).toHaveBeenCalledWith('room-1');
+
+    await act(async () => {
+      await renderer.root
+        .findByProps({ testID: 'btn-decline-transfer-inbox-transfer-in-1' })
+        .props.onPress();
+    });
+    expect(onDeclineTransfer).toHaveBeenCalledWith('room-1');
+
+    await act(async () => {
+      renderer.root.findByProps({ testID: 'tab-inbox-outgoing' }).props.onPress();
+    });
+    expect(
+      renderer.root.findByProps({ testID: 'card-outgoing-transfer-transfer-out-1' }),
+    ).toBeTruthy();
+
+    await act(async () => renderer.unmount());
+  });
 });

@@ -17,15 +17,19 @@ import { Ionicons } from '@expo/vector-icons';
 import { t } from '@/i18n';
 import { fontSize, radius, spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
-import type { RoomRequestWithDetails } from '@/types/rooms';
+import type { PendingOwnershipTransfer, RoomRequestWithDetails } from '@/types/rooms';
 
 interface RequestsInboxModalProps {
   visible: boolean;
   incoming: RoomRequestWithDetails[];
   outgoing: RoomRequestWithDetails[];
+  incomingTransfers?: PendingOwnershipTransfer[];
+  outgoingTransfers?: PendingOwnershipTransfer[];
   onClose: () => void;
   onRespond: (requestId: string, accept: boolean) => Promise<unknown>;
   onCancel: (requestId: string) => Promise<unknown>;
+  onAcceptTransfer?: (roomId: string) => Promise<unknown> | void;
+  onDeclineTransfer?: (roomId: string) => Promise<unknown>;
   onOpenPaywall?: () => void;
 }
 
@@ -33,9 +37,13 @@ export function RequestsInboxModal({
   visible,
   incoming,
   outgoing,
+  incomingTransfers = [],
+  outgoingTransfers = [],
   onClose,
   onRespond,
   onCancel,
+  onAcceptTransfer,
+  onDeclineTransfer,
   onOpenPaywall,
 }: RequestsInboxModalProps) {
   const { colors } = useTheme();
@@ -143,9 +151,158 @@ export function RequestsInboxModal({
             {visible ? (
               <FriendRequests
                 tab={activeTab}
-                hideEmpty={(activeTab === 'incoming' ? incoming : outgoing).length > 0}
+                hideEmpty={
+                  (activeTab === 'incoming'
+                    ? incoming.length + incomingTransfers.length
+                    : outgoing.length + outgoingTransfers.length) > 0
+                }
               />
             ) : null}
+
+            {activeTab === 'incoming' &&
+              incomingTransfers.map((transfer) => {
+                const isActing = actingId === transfer.id;
+                return (
+                  <View
+                    key={`transfer-in-${transfer.id}`}
+                    style={[
+                      styles.card,
+                      { backgroundColor: colors.surfaceAlt, borderColor: colors.accent },
+                    ]}
+                    testID={`card-incoming-transfer-${transfer.id}`}
+                  >
+                    <View style={styles.cardHeader}>
+                      <View style={styles.cardTextGroup}>
+                        <View style={[styles.typeChip, { backgroundColor: colors.surface }]}>
+                          <Text style={[styles.typeChipText, { color: colors.accent }]}>
+                            {t('rooms.inboxModal.typeOwnershipTransfer')}
+                          </Text>
+                        </View>
+                        <Text style={[styles.cardTitle, { color: colors.text }]}>
+                          {t('rooms.inboxModal.ownershipIncomingCard', {
+                            room: transfer.room_name,
+                          })}
+                        </Text>
+                        <Text style={[styles.cardSubtitle, { color: colors.textMuted }]}>
+                          {t('requestIdentity.from', { name: transfer.from_name })}
+                        </Text>
+                        <Text style={[styles.cardSubtitle, { color: colors.textMuted }]}>
+                          {t('rooms.inboxModal.ownershipIncomingNote')}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View style={styles.actionRow}>
+                      {onDeclineTransfer ? (
+                        <Button
+                          variant="secondary"
+                          fullWidth={false}
+                          label={t('squadTrialV1.paused.pendingTransferDecline')}
+                          onPress={async () => {
+                            setActingId(transfer.id);
+                            setErrorState(null);
+                            try {
+                              await onDeclineTransfer(transfer.room_id);
+                            } catch {
+                              setErrorState({
+                                requestId: transfer.id,
+                                message: t('common.errorBody'),
+                                showUpgrade: false,
+                              });
+                            } finally {
+                              setActingId(null);
+                            }
+                          }}
+                          disabled={actingId !== null}
+                          style={[
+                            styles.actionBtn,
+                            styles.declineBtn,
+                            { backgroundColor: colors.surface },
+                          ]}
+                          accessibilityRole="button"
+                          accessibilityLabel={t('requestIdentity.decline', {
+                            name: transfer.from_name,
+                          })}
+                          testID={`btn-decline-transfer-inbox-${transfer.id}`}
+                        />
+                      ) : null}
+
+                      <Pressable
+                        onPress={async () => {
+                          setActingId(transfer.id);
+                          setErrorState(null);
+                          try {
+                            await (onAcceptTransfer ?? onOpenPaywall)?.(transfer.room_id);
+                            onClose();
+                          } catch {
+                            setErrorState({
+                              requestId: transfer.id,
+                              message: t('common.errorBody'),
+                              showUpgrade: false,
+                            });
+                          } finally {
+                            setActingId(null);
+                          }
+                        }}
+                        disabled={actingId !== null}
+                        style={[
+                          styles.actionBtn,
+                          styles.acceptBtn,
+                          { backgroundColor: colors.accent },
+                        ]}
+                        accessibilityRole="button"
+                        accessibilityLabel={t('squadTrialV1.paused.pendingTransferAccept')}
+                        testID={`btn-accept-transfer-inbox-${transfer.id}`}
+                      >
+                        {isActing ? (
+                          <ActivityIndicator size="small" color={colors.onAccent} />
+                        ) : (
+                          <Text style={[styles.actionBtnText, { color: colors.onAccent }]}>
+                            {t('squadTrialV1.paused.pendingTransferAccept')}
+                          </Text>
+                        )}
+                      </Pressable>
+                    </View>
+                  </View>
+                );
+              })}
+
+            {activeTab === 'outgoing' &&
+              outgoingTransfers.map((transfer) => (
+                <View
+                  key={`transfer-out-${transfer.id}`}
+                  style={[
+                    styles.card,
+                    { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
+                  ]}
+                  testID={`card-outgoing-transfer-${transfer.id}`}
+                >
+                  <View style={styles.cardHeader}>
+                    <View style={styles.cardTextGroup}>
+                      <View style={[styles.typeChip, { backgroundColor: colors.surface }]}>
+                        <Text style={[styles.typeChipText, { color: colors.accent }]}>
+                          {t('rooms.inboxModal.typeOwnershipTransfer')}
+                        </Text>
+                      </View>
+                      <Text style={[styles.cardTitle, { color: colors.text }]}>
+                        {t('rooms.inboxModal.ownershipOutgoingCard', {
+                          room: transfer.room_name,
+                        })}
+                      </Text>
+                      <Text style={[styles.cardSubtitle, { color: colors.textMuted }]}>
+                        {t('rooms.inboxModal.ownershipOutgoingNote', {
+                          name: transfer.to_name,
+                        })}
+                      </Text>
+                    </View>
+                    <View style={[styles.statusPill, { backgroundColor: colors.surface }]}>
+                      <Text style={[styles.statusPillText, { color: colors.textMuted }]}>
+                        {t('rooms.inboxModal.statusPending')}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+              ))}
 
             {activeTab === 'incoming' ? (
               incoming.length === 0 ? null : (

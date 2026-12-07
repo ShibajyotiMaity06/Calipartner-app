@@ -108,6 +108,8 @@ export const squadTrialV1 = {
       '{from} invited you to take ownership of {name}. Go Pro to keep everyone running.',
     pendingTransferAccept: 'Go Pro and accept',
     pendingTransferDecline: 'Decline',
+    ownerFallback: 'The owner',
+    homeTransferBanner: '{from} invited you to take ownership. Open Squad to respond.',
   },
   transferModal: {
     header: 'Transfer ownership',

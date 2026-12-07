@@ -15,6 +15,7 @@ vi.mock('expo-router', () => ({
 vi.mock('@/lib/supabase', () => ({ getSupabase: () => ({}) }));
 vi.mock('@/services/roomService', () => ({
   getRequestsInbox: api.inbox,
+  getPendingOwnershipTransfers: vi.fn().mockResolvedValue([]),
   respondToRoomRequest: api.respond,
   cancelRoomRequest: api.cancel,
   sendRoomInvitation: vi.fn(),

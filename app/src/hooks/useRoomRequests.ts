@@ -7,13 +7,19 @@ import type { PublicUserProfile } from '@calipartner/core';
 import { getSupabase } from '@/lib/supabase';
 import {
   cancelRoomRequest as apiCancelRequest,
+  getPendingOwnershipTransfers,
   getRequestsInbox,
   requestToJoinRoom as apiRequestToJoin,
   respondToRoomRequest as apiRespondToRequest,
   searchUserByUsername as apiSearchUser,
   sendRoomInvitation as apiSendInvitation,
 } from '@/services/roomService';
-import { parseRoomError, RoomServiceError, type RoomRequestWithDetails } from '@/types/rooms';
+import {
+  parseRoomError,
+  RoomServiceError,
+  type PendingOwnershipTransfer,
+  type RoomRequestWithDetails,
+} from '@/types/rooms';
 
 export function useRoomRequests() {
   const { user } = useAuth();
@@ -22,6 +28,8 @@ export function useRoomRequests() {
   const acting = useRef(false);
   const [incoming, setIncoming] = useState<RoomRequestWithDetails[]>([]);
   const [outgoing, setOutgoing] = useState<RoomRequestWithDetails[]>([]);
+  const [incomingTransfers, setIncomingTransfers] = useState<PendingOwnershipTransfer[]>([]);
+  const [outgoingTransfers, setOutgoingTransfers] = useState<PendingOwnershipTransfer[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<RoomServiceError | null>(null);
   const cancelRefresh = useCallback(() => {
@@ -33,6 +41,8 @@ export function useRoomRequests() {
     if (!actor) {
       setIncoming([]);
       setOutgoing([]);
+      setIncomingTransfers([]);
+      setOutgoingTransfers([]);
       setLoading(false);
       return;
     }
@@ -40,10 +50,17 @@ export function useRoomRequests() {
     setError(null);
     try {
       const supabase = getSupabase();
-      const inbox = await getRequestsInbox(supabase);
+      const [inbox, transfers] = await Promise.all([
+        getRequestsInbox(supabase),
+        typeof getPendingOwnershipTransfers === 'function'
+          ? getPendingOwnershipTransfers(supabase).catch(() => [])
+          : Promise.resolve([]),
+      ]);
       if (requestVersion !== version.current) return;
       setIncoming(inbox.incoming);
       setOutgoing(inbox.outgoing);
+      setIncomingTransfers(transfers.filter((item) => item.direction === 'incoming'));
+      setOutgoingTransfers(transfers.filter((item) => item.direction === 'outgoing'));
     } catch (err: unknown) {
       if (requestVersion !== version.current) return;
       const serviceErr = err instanceof RoomServiceError ? err : parseRoomError(err);
@@ -56,6 +73,8 @@ export function useRoomRequests() {
   useEffect(() => {
     setIncoming([]);
     setOutgoing([]);
+    setIncomingTransfers([]);
+    setOutgoingTransfers([]);
     return cancelRefresh;
   }, [actor, cancelRefresh]);
   useEffect(
@@ -188,6 +207,8 @@ export function useRoomRequests() {
   return {
     incoming,
     outgoing,
+    incomingTransfers,
+    outgoingTransfers,
     loading,
     error,
     refresh,

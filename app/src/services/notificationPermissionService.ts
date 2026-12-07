@@ -135,3 +135,28 @@ export async function requestNotificationPermissions(
     return false;
   }
 }
+
+/**
+ * If native OS notifications are already granted, silently sync the current
+ * push token to Supabase without showing a prompt.
+ */
+export async function syncExistingPushTokenIfGranted(): Promise<boolean> {
+  try {
+    const status = await getNotificationPermissionStatus();
+    if (status !== Notifications.PermissionStatus.GRANTED) {
+      return false;
+    }
+    if (typeof Notifications.getDevicePushTokenAsync !== 'function') {
+      return false;
+    }
+    const tokenResult = await Notifications.getDevicePushTokenAsync();
+    if (!tokenResult?.data) {
+      return false;
+    }
+    await registerPushDevice(tokenResult.data);
+    return true;
+  } catch (err) {
+    log.warn(`Error syncing push token: ${err}`);
+    return false;
+  }
+}

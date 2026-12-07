@@ -177,6 +177,19 @@ export interface RoomRequestWithDetails extends RoomRequest {
   recipient_profile?: UserSummary;
 }
 
+export interface PendingOwnershipTransfer {
+  id: string;
+  room_id: string;
+  room_name: string;
+  from_user_id: string;
+  from_name: string;
+  to_user_id: string;
+  to_name: string;
+  direction: 'incoming' | 'outgoing';
+  status: string;
+  created_at: string;
+}
+
 export interface TagSharedMealInput {
   roomId: string;
   foodEntryId: string;

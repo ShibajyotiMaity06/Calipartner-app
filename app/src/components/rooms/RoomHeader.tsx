@@ -233,7 +233,7 @@ export function RoomHeader({
             </View>
 
             <View style={localStyles.iconGroup}>
-              {currentRoom?.state !== 'locked' ? (
+              {currentRoom?.state !== 'locked' || pendingRequestsCount > 0 ? (
                 <View style={localStyles.badgeAnchor}>
                   <IconButton
                     icon={<BellIcon size={18} color={colors.textHi} />}

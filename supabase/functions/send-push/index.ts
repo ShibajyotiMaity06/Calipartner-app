@@ -267,7 +267,172 @@ async function validWorkerSignature(req: Request, body: string, secret: string):
   );
 }
 
-export async function handleSendPush(req: Request): Promise<Response> {
+export interface SendPushDeps {
+  fetcher?: typeof fetch;
+  getEnv?: (key: string) => string | undefined;
+  createSupabase?: typeof createClient;
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const EMAIL_FALLBACK_TYPES = new Set([
+  'room_state_change',
+  'nudge',
+  'room_invitation',
+  'room_request',
+]);
+const IMMEDIATE_ROOM_NOTIFICATION_TYPES = EMAIL_FALLBACK_TYPES;
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+}
+
+export function buildNotificationEmail(
+  title: string,
+  body: string,
+  nickname: string,
+  data: Record<string, unknown>,
+): { subject: string; html: string; text: string } {
+  const cleanTitle = title.trim() || 'CaliPartner update';
+  const cleanBody = body.trim();
+  const isTakeOver = data?.action === 'take_over';
+  const ctaLabel = isTakeOver ? 'Review ownership request' : 'Open CaliPartner';
+  const roomId = typeof data?.room_id === 'string' ? data.room_id : '';
+  const targetUrl = roomId
+    ? `https://app.calipartner.site/room?room=${encodeURIComponent(roomId)}`
+    : 'https://app.calipartner.site/room';
+
+  const text = [
+    `Hi ${nickname},`,
+    '',
+    cleanBody,
+    '',
+    `${ctaLabel}: ${targetUrl}`,
+    '',
+    '— CaliPartner',
+  ].join('\n');
+
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background:#0E0B08; color:#F7F0E7; padding:24px; border-radius:16px; max-width:520px; margin:0 auto;">
+      <p style="color:#F4B67D; font-size:12px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; margin:0 0 8px;">CALIPARTNER SQUAD</p>
+      <h1 style="font-size:22px; margin:0 0 12px; color:#F7F0E7;">${escapeHtml(cleanTitle)}</h1>
+      <p style="color:#C9BCAC; line-height:1.5; margin:0 0 16px;">Hi ${escapeHtml(nickname)},</p>
+      <p style="color:#C9BCAC; line-height:1.5; margin:0 0 20px;">${escapeHtml(cleanBody)}</p>
+      <a href="${escapeHtml(targetUrl)}" style="display:inline-block; background:#F4B67D; color:#1C1109; text-decoration:none; font-weight:700; padding:12px 20px; border-radius:999px;">${escapeHtml(ctaLabel)}</a>
+      <p style="color:#9A8E7F; font-size:12px; margin:20px 0 0;">Open CaliPartner -> Squad to respond right away.</p>
+    </div>
+  `.trim();
+
+  return { subject: cleanTitle, html, text };
+}
+
+async function sendEmailFallback(
+  adminClient: SupabaseClient,
+  item: {
+    id: string;
+    user_id: string;
+    notification_type: string;
+  },
+  sanitized: PushPayload,
+  getEnv: (key: string) => string | undefined,
+  fetcher: typeof fetch,
+): Promise<{ attempted: boolean; sent: boolean; error?: string }> {
+  const resendApiKey = getEnv('RESEND_API_KEY')?.trim() || '';
+  if (!resendApiKey || !EMAIL_FALLBACK_TYPES.has(item.notification_type)) {
+    return { attempted: false, sent: false };
+  }
+
+  const { data: target, error: targetErr } = await adminClient.rpc(
+    'get_notification_email_target',
+    {
+      p_user_id: item.user_id,
+    },
+  );
+  if (targetErr || !target || typeof target !== 'object') {
+    return {
+      attempted: false,
+      sent: false,
+      error: targetErr?.message,
+    };
+  }
+
+  const record = target as {
+    email?: string | null;
+    nickname?: string | null;
+    pause_all?: boolean;
+    room_requests_enabled?: boolean;
+    nudge_enabled?: boolean;
+  };
+  if (!record.email || record.pause_all) {
+    return { attempted: false, sent: false };
+  }
+  if (item.notification_type === 'nudge' && record.nudge_enabled === false) {
+    return { attempted: false, sent: false };
+  }
+  if (
+    (item.notification_type === 'room_state_change' ||
+      item.notification_type === 'room_invitation' ||
+      item.notification_type === 'room_request') &&
+    record.room_requests_enabled === false
+  ) {
+    return { attempted: false, sent: false };
+  }
+
+  const rawFrom = getEnv('RESEND_FROM_EMAIL')?.trim() || '';
+  const rawReplyTo = getEnv('RESEND_REPLY_TO')?.trim() || '';
+  const isPersonalWebmail = /@(gmail|googlemail|yahoo|outlook|hotmail)\./i.test(rawFrom);
+  const fromEmail =
+    rawFrom && !isPersonalWebmail ? rawFrom : 'CaliPartner <hello@calipartner.site>';
+  const replyToEmail = rawReplyTo || (isPersonalWebmail ? rawFrom : '');
+  const nickname = record.nickname?.trim() || 'there';
+  const emailContent = buildNotificationEmail(
+    sanitized.title,
+    sanitized.body,
+    nickname,
+    sanitized.data,
+  );
+
+  try {
+    const emailRes = await fetcher('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${resendApiKey}`,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': `push-email-${item.id}`,
+      },
+      body: JSON.stringify({
+        from: fromEmail,
+        ...(replyToEmail ? { reply_to: replyToEmail } : {}),
+        to: [record.email],
+        subject: emailContent.subject,
+        html: emailContent.html,
+        text: emailContent.text,
+      }),
+    });
+
+    if (!emailRes.ok) {
+      const errBody = await emailRes.text();
+      return {
+        attempted: true,
+        sent: false,
+        error: `Resend error ${emailRes.status}: ${errBody}`,
+      };
+    }
+
+    return { attempted: true, sent: true };
+  } catch (err) {
+    return {
+      attempted: true,
+      sent: false,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+}
+
+export async function handleSendPush(req: Request, deps: SendPushDeps = {}): Promise<Response> {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
   }
@@ -275,25 +440,51 @@ export async function handleSendPush(req: Request): Promise<Response> {
   if (req.method !== 'POST') {
     return new Response(JSON.stringify({ error: 'METHOD_NOT_ALLOWED' }), { status: 405 });
   }
+  const getEnv =
+    deps.getEnv ?? ((key: string) => (typeof Deno !== 'undefined' ? Deno.env.get(key) : undefined));
+  const fetcher = deps.fetcher ?? fetch;
+  const makeClient = deps.createSupabase ?? createClient;
+
   const rawBody = await req.text();
   if (rawBody.length > 4096) return new Response('Request too large', { status: 413 });
-  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-  const workerSecret = Deno.env.get('PUSH_WORKER_SECRET');
+  const serviceKey = getEnv('SUPABASE_SERVICE_ROLE_KEY');
+  const workerSecret = getEnv('PUSH_WORKER_SECRET');
+  let parsedBody: Record<string, unknown> = {};
+  if (rawBody) {
+    try {
+      const candidate = JSON.parse(rawBody);
+      if (candidate && typeof candidate === 'object') {
+        parsedBody = candidate as Record<string, unknown>;
+      }
+    } catch {
+      return new Response(JSON.stringify({ error: 'INVALID_JSON' }), { status: 400 });
+    }
+  }
+
   // Hosted runtimes can inject an internal database key that differs from the
   // project's external service-role JWT. A scoped worker credential also keeps
   // database administrator credentials out of scheduled HTTP requests.
-  const authorized = workerSecret
+  const workerAuthorized = workerSecret
     ? req.headers.get('x-push-worker-secret') === workerSecret ||
       (await validWorkerSignature(req, rawBody, workerSecret))
     : Boolean(serviceKey && req.headers.get('authorization') === `Bearer ${serviceKey}`);
-  if (!authorized) {
+
+  const requestedNotificationId =
+    typeof parsedBody.notification_id === 'string' && UUID_RE.test(parsedBody.notification_id)
+      ? parsedBody.notification_id
+      : null;
+
+  const authHeader = req.headers.get('authorization')?.trim() || '';
+  const bearerToken = authHeader.toLowerCase().startsWith('bearer ')
+    ? authHeader.slice(7).trim()
+    : '';
+
+  if (!workerAuthorized && (!bearerToken || !requestedNotificationId)) {
     return new Response(JSON.stringify({ error: 'NOT_AUTHORIZED' }), { status: 401 });
   }
 
   try {
-    const supabaseUrl = Deno.env.get('SUPABASE_URL') || '';
-    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
-    const serviceAccountJson = Deno.env.get('FIREBASE_SERVICE_ACCOUNT');
+    const serviceAccountJson = getEnv('FIREBASE_SERVICE_ACCOUNT');
     let serviceAccount: ServiceAccount | null = null;
     if (serviceAccountJson) {
       try {
@@ -303,34 +494,75 @@ export async function handleSendPush(req: Request): Promise<Response> {
       }
     }
 
-    if (
-      !serviceAccount?.private_key ||
-      !serviceAccount.project_id ||
-      !serviceAccount.client_email
-    ) {
+    const hasFirebase = Boolean(
+      serviceAccount?.private_key && serviceAccount.project_id && serviceAccount.client_email,
+    );
+    if (workerAuthorized && !hasFirebase) {
       return new Response(JSON.stringify({ error: 'FIREBASE_NOT_CONFIGURED' }), { status: 503 });
     }
-    const adminClient = createClient(supabaseUrl, supabaseServiceKey);
 
-    const body = rawBody ? JSON.parse(rawBody) : {};
-    const { limit = 50, notification_id } = body;
-    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+    const supabaseUrl = getEnv('SUPABASE_URL') || '';
+    const supabaseServiceKey = getEnv('SUPABASE_SERVICE_ROLE_KEY') || '';
+    const adminClient = makeClient(supabaseUrl, supabaseServiceKey);
+
+    let scopedNotificationId = requestedNotificationId;
+    if (!workerAuthorized) {
+      const { data: callerData, error: callerErr } = await adminClient.auth.getUser(bearerToken);
+      const callerId = callerData?.user?.id;
+      if (callerErr || !callerId) {
+        return new Response(JSON.stringify({ error: 'NOT_AUTHORIZED' }), { status: 401 });
+      }
+      const { data: targetItem, error: itemErr } = await adminClient
+        .from('push_notification_queue')
+        .select('id, user_id, notification_type, data, status')
+        .eq('id', requestedNotificationId!)
+        .maybeSingle();
+
+      if (itemErr || !targetItem) {
+        return new Response(JSON.stringify({ error: 'NOT_FOUND' }), { status: 404 });
+      }
+      const itemData = (targetItem.data ?? {}) as Record<string, unknown>;
+      const roomId = typeof itemData.room_id === 'string' ? itemData.room_id : null;
+      const fromUserId = typeof itemData.from_user_id === 'string' ? itemData.from_user_id : null;
+      let isMember = false;
+      if (roomId && UUID_RE.test(roomId)) {
+        const { data: memberRow } = await adminClient
+          .from('room_members')
+          .select('user_id')
+          .eq('room_id', roomId)
+          .eq('user_id', callerId)
+          .in('status', ['active', 'paused', 'locked'])
+          .maybeSingle();
+        isMember = Boolean(memberRow);
+      }
+      const allowedType = IMMEDIATE_ROOM_NOTIFICATION_TYPES.has(
+        String(targetItem.notification_type),
+      );
+      if (!allowedType || (fromUserId !== callerId && !isMember)) {
+        return new Response(JSON.stringify({ error: 'FORBIDDEN' }), { status: 403 });
+      }
+      scopedNotificationId = targetItem.id;
+    }
+
+    if (!hasFirebase || !serviceAccount) {
+      return new Response(JSON.stringify({ error: 'FIREBASE_NOT_CONFIGURED' }), { status: 503 });
+    }
+
+    const { limit = 50 } = parsedBody as { limit?: unknown };
+    if (!Number.isInteger(limit) || (limit as number) < 1 || (limit as number) > 100) {
       return new Response(JSON.stringify({ error: 'INVALID_LIMIT' }), { status: 400 });
     }
 
     // 1. Fetch pending notifications from queue
-    let query = adminClient
-      .from('push_notification_queue')
-      .select('*')
-      .eq('status', 'pending')
-      .order('created_at', { ascending: true })
-      .limit(limit);
+    let baseQuery = adminClient.from('push_notification_queue').select('*').eq('status', 'pending');
 
-    if (notification_id) {
-      query = query.eq('id', notification_id);
+    if (scopedNotificationId) {
+      baseQuery = baseQuery.eq('id', scopedNotificationId);
     }
 
-    const { data: queueItems, error: queueErr } = await query;
+    const { data: queueItems, error: queueErr } = await baseQuery
+      .order('created_at', { ascending: true })
+      .limit(limit as number);
     if (queueErr) {
       return new Response(JSON.stringify({ error: queueErr.message }), {
         status: 500,
@@ -345,11 +577,12 @@ export async function handleSendPush(req: Request): Promise<Response> {
       );
     }
 
-    // 2. Real FCM HTTP v1 delivery
-    const accessToken = await getGoogleAccessToken(serviceAccount);
+    // 2. Real FCM HTTP v1 delivery (+ email fallback for critical squad notifications)
+    let accessToken: string | null = null;
     const projectId = serviceAccount.project_id;
     const invalidTokens: string[] = [];
     let sentCount = 0;
+    let emailSentCount = 0;
     let failedCount = 0;
 
     for (const item of queueItems) {
@@ -368,19 +601,6 @@ export async function handleSendPush(req: Request): Promise<Response> {
           .eq('id', item.id);
         continue;
       }
-      // Find devices for the recipient user
-      const { data: devices } = await adminClient
-        .from('devices')
-        .select('fcm_token')
-        .eq('user_id', item.user_id);
-
-      if (!devices || devices.length === 0) {
-        await adminClient
-          .from('push_notification_queue')
-          .update({ status: 'skipped', skip_reason: 'no_devices' })
-          .eq('id', item.id);
-        continue;
-      }
 
       // Sanitize payload (safety & privacy check)
       const sanitized = sanitizePushPayload(
@@ -392,27 +612,48 @@ export async function handleSendPush(req: Request): Promise<Response> {
         false,
       );
 
+      // Find devices for the recipient user
+      const { data: devices } = await adminClient
+        .from('devices')
+        .select('fcm_token')
+        .eq('user_id', item.user_id);
+
       let itemDelivered = false;
       let lastErrMsg = '';
 
-      for (const device of devices) {
-        const result = await sendFcmMessage(
-          accessToken,
-          projectId,
-          device.fcm_token,
-          sanitized.title,
-          sanitized.body,
-          sanitized.data,
-        );
+      if (devices && devices.length > 0) {
+        if (!accessToken) {
+          accessToken = await getGoogleAccessToken(serviceAccount);
+        }
+        for (const device of devices) {
+          const result = await sendFcmMessage(
+            accessToken,
+            projectId,
+            device.fcm_token,
+            sanitized.title,
+            sanitized.body,
+            sanitized.data,
+          );
 
-        if (result.success) {
-          itemDelivered = true;
-          sentCount++;
-        } else {
-          lastErrMsg = result.error || 'Failed to deliver';
-          if (result.isInvalidToken) {
-            invalidTokens.push(device.fcm_token);
+          if (result.success) {
+            itemDelivered = true;
+            sentCount++;
+          } else {
+            lastErrMsg = result.error || 'Failed to deliver';
+            if (result.isInvalidToken) {
+              invalidTokens.push(device.fcm_token);
+            }
           }
+        }
+      }
+
+      if (!itemDelivered) {
+        const emailResult = await sendEmailFallback(adminClient, item, sanitized, getEnv, fetcher);
+        if (emailResult.sent) {
+          itemDelivered = true;
+          emailSentCount++;
+        } else if (emailResult.error) {
+          lastErrMsg = emailResult.error;
         }
       }
 
@@ -421,9 +662,28 @@ export async function handleSendPush(req: Request): Promise<Response> {
           .from('push_notification_queue')
           .update({
             status: 'sent',
+            skip_reason: null,
+            last_error: null,
             sent_at: new Date().toISOString(),
           })
           .eq('id', item.id);
+      } else if (!devices || devices.length === 0) {
+        if (lastErrMsg) {
+          failedCount++;
+          await adminClient
+            .from('push_notification_queue')
+            .update({
+              status: 'failed',
+              last_error: lastErrMsg,
+              attempts: (item.attempts || 0) + 1,
+            })
+            .eq('id', item.id);
+        } else {
+          await adminClient
+            .from('push_notification_queue')
+            .update({ status: 'skipped', skip_reason: 'no_devices' })
+            .eq('id', item.id);
+        }
       } else {
         failedCount++;
         await adminClient
@@ -449,6 +709,7 @@ export async function handleSendPush(req: Request): Promise<Response> {
       JSON.stringify({
         success: true,
         sent: sentCount,
+        email_sent: emailSentCount,
         failed: failedCount,
         invalid_tokens_cleaned: invalidTokens.length,
       }),
@@ -465,5 +726,5 @@ export async function handleSendPush(req: Request): Promise<Response> {
 }
 
 if (import.meta.main) {
-  Deno.serve(handleSendPush);
+  Deno.serve((req) => handleSendPush(req));
 }
