@@ -1,6 +1,6 @@
 import { useTheme as useAppearance } from '@calipartner/ui/theme';
 import React from 'react';
-import { Modal, Pressable, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { Button, radius, space, Text } from '@calipartner/ui';
 import { t } from '@/i18n';
 import { playClickSound } from '@/lib/sound';
@@ -17,7 +17,6 @@ export function SignOutSheet({
   visible,
   onClose,
   onConfirmSignOut,
-  onOpenDeleteAccount,
   testID = 'sheet-sign-out-confirm',
 }: SignOutSheetProps) {
   const { colors: dark } = useAppearance();
@@ -47,21 +46,31 @@ export function SignOutSheet({
               {t('me.signOutSheet.consequence')}
             </Text>
 
-            <Button
-              variant="cancel"
-              label={t('me.signOutSheet.cancelBtn')}
-              onPress={onClose}
-              testID="btn-cancel-sign-out"
-            />
+            <View style={styles.actionsRow}>
+              <Pressable
+                onPress={onClose}
+                accessibilityRole="button"
+                accessibilityLabel={t('me.signOutSheet.cancelBtn')}
+                testID="btn-cancel-sign-out"
+                style={({ pressed }) => [
+                  styles.cancelOutlineBtn,
+                  pressed ? styles.cancelOutlinePressed : null,
+                ]}
+              >
+                <Text variant="button" color={dark.apricot}>
+                  {t('me.signOutSheet.cancelBtn')}
+                </Text>
+              </Pressable>
 
-            {/* Destructive Sign Out */}
-            <Button
-              variant="destructive"
-              label={t('me.signOutSheet.signOutBtn')}
-              onPress={handleSignOut}
-              testID="btn-confirm-sign-out"
-              style={styles.actionBtn}
-            />
+              <View style={styles.halfBtn}>
+                <Button
+                  variant="destructiveFill"
+                  label={t('me.signOutSheet.signOutBtn')}
+                  onPress={handleSignOut}
+                  testID="btn-confirm-sign-out"
+                />
+              </View>
+            </View>
           </View>
         </Pressable>
       </Pressable>
@@ -98,14 +107,28 @@ const createStyles = (dark: ReturnType<typeof useAppearance>['colors']) =>
       lineHeight: 22,
       color: dark.textMid,
     },
-    actionBtn: {
+    actionsRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space[3],
       width: '100%',
-      marginBottom: space[3],
     },
-    deleteLinkWrap: {
-      minHeight: 44,
+    halfBtn: {
+      flex: 1,
+    },
+    cancelOutlineBtn: {
+      flex: 1,
+      minHeight: 48,
+      borderRadius: radius.button,
+      borderWidth: 1,
+      borderColor: dark.apricot,
+      backgroundColor: 'transparent',
       alignItems: 'center',
       justifyContent: 'center',
-      marginTop: space[1],
+      paddingHorizontal: space[3],
+      paddingVertical: space[2],
+    },
+    cancelOutlinePressed: {
+      opacity: 0.8,
     },
   });

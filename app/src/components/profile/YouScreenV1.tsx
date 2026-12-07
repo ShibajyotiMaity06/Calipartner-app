@@ -16,8 +16,10 @@ import {
   PrimaryButton,
   SecondaryButton,
   SettingsIcon,
+  SignOutIcon,
   Text,
   TimerIcon,
+  TrashIcon,
   UsersIcon,
   UtensilsIcon,
   borders,
@@ -27,7 +29,9 @@ import {
   radius,
   space,
 } from '@calipartner/ui/v1';
+import { DeleteAccountModal } from '@/components/profile/DeleteAccountModal';
 import { PlanBillingModal } from '@/components/profile/PlanBillingModal';
+import { SignOutSheet } from '@/components/profile/SignOutSheet';
 import { WorkoutHubModal } from '@/components/workouts/WorkoutHubModal';
 import { useAuth } from '@/contexts/AuthContext';
 // CaliCash hidden from UI for now (keep code commented out)
@@ -57,7 +61,7 @@ export function YouScreenV1(): React.JSX.Element {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
-  const { profile, user } = useAuth();
+  const { profile, user, signOut, deleteAccount } = useAuth();
   // CaliCash hidden from UI for now (keep code commented out)
   // const { totalBalance: coinBalance } = useCaliCash();
   const { entitlement } = useSubscription();
@@ -69,6 +73,8 @@ export function YouScreenV1(): React.JSX.Element {
   } = useIndividualProgress('all');
 
   const [billingOpen, setBillingOpen] = useState(false);
+  const [showSignOut, setShowSignOut] = useState(false);
+  const [showDeleteAccount, setShowDeleteAccount] = useState(false);
   const [workoutModalScreen, setWorkoutModalScreen] = useState<'programs' | 'your_plan' | null>(
     null,
   );
@@ -464,6 +470,52 @@ export function YouScreenV1(): React.JSX.Element {
               ))}
             </Card>
           </View>
+
+          {/* ACCOUNT ACTIONS */}
+          <View style={styles.sectionBlock}>
+            <Text variant="eyebrow" color="textLo" style={styles.sectionEyebrow}>
+              {t('settingsV1.sectionAccount')}
+            </Text>
+            <Card style={styles.zeroPadCard}>
+              <Pressable
+                onPress={() => setShowSignOut(true)}
+                accessibilityRole="button"
+                accessibilityLabel={t('settingsV1.signOut')}
+                style={({ pressed }) => [
+                  styles.exploreRow,
+                  styles.rowDivider,
+                  pressed ? styles.pressedBg : null,
+                ]}
+                testID="btn-sign-out"
+              >
+                <View style={styles.dangerIconBox}>
+                  <SignOutIcon size={18} color={colors.danger} />
+                </View>
+                <View style={styles.exploreTextCol}>
+                  <Text variant="label" color="danger" style={styles.semiText}>
+                    {t('settingsV1.signOut')}
+                  </Text>
+                </View>
+              </Pressable>
+
+              <Pressable
+                onPress={() => setShowDeleteAccount(true)}
+                accessibilityRole="button"
+                accessibilityLabel={t('settingsV1.deleteAccount')}
+                style={({ pressed }) => [styles.exploreRow, pressed ? styles.pressedBg : null]}
+                testID="btn-delete-account"
+              >
+                <View style={styles.dangerIconBox}>
+                  <TrashIcon size={18} color={colors.danger} />
+                </View>
+                <View style={styles.exploreTextCol}>
+                  <Text variant="label" color="danger" style={styles.semiText}>
+                    {t('settingsV1.deleteAccount')}
+                  </Text>
+                </View>
+              </Pressable>
+            </Card>
+          </View>
         </View>
       </ScrollView>
 
@@ -473,6 +525,27 @@ export function YouScreenV1(): React.JSX.Element {
         onUpgrade={() => {
           setBillingOpen(false);
           router.push('/paywall' as Href);
+        }}
+      />
+
+      <SignOutSheet
+        visible={showSignOut}
+        onClose={() => setShowSignOut(false)}
+        onConfirmSignOut={async () => {
+          await signOut();
+          setShowSignOut(false);
+          router.replace('/welcome' as Href);
+        }}
+      />
+
+      <DeleteAccountModal
+        visible={showDeleteAccount}
+        onClose={() => setShowDeleteAccount(false)}
+        onConfirmDelete={async () => {
+          const res = await deleteAccount();
+          if (res.error) throw res.error;
+          setShowDeleteAccount(false);
+          router.replace('/welcome' as Href);
         }}
       />
 
@@ -676,6 +749,14 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.s2,
   },
   exploreIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.chip,
+    backgroundColor: colors.s2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dangerIconBox: {
     width: 36,
     height: 36,
     borderRadius: radius.chip,

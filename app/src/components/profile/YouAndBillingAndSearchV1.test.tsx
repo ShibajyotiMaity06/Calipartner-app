@@ -117,11 +117,13 @@ vi.mock('@calipartner/ui/v1', async () => {
     SearchIcon: 'SearchIcon',
     SecondaryButton: 'SecondaryButton',
     SettingsIcon: 'SettingsIcon',
+    SignOutIcon: 'SignOutIcon',
     SlidersIcon: 'SlidersIcon',
     SparkIcon: 'SparkIcon',
     Text: ({ children, ...rest }: Record<string, unknown>) =>
       React.createElement('Text', rest, children as React.ReactNode),
     TimerIcon: 'TimerIcon',
+    TrashIcon: 'TrashIcon',
     UsersIcon: 'UsersIcon',
     UtensilsIcon: 'UtensilsIcon',
   };
@@ -132,7 +134,14 @@ vi.mock('@/contexts/AuthContext', () => ({
     user: authUser,
     profile: authProfile,
     updateProfile: mocks.updateProfile,
+    signOut: vi.fn().mockResolvedValue(undefined),
+    deleteAccount: vi.fn().mockResolvedValue({ error: null }),
   }),
+}));
+
+vi.mock('@/components/profile/SignOutSheet', () => ({ SignOutSheet: 'SignOutSheet' }));
+vi.mock('@/components/profile/DeleteAccountModal', () => ({
+  DeleteAccountModal: 'DeleteAccountModal',
 }));
 
 vi.mock('@/hooks/useCaliCash', () => ({
@@ -265,6 +274,8 @@ describe('You, Billing, Visibility, Search Everything & Quick Add v1', () => {
     });
     expect(tree!.root.findByProps({ testID: 'you-display-name' }).props.children).toBe('Priya');
     expect(tree!.root.findByProps({ testID: 'you-plan-title' }).props.children).toBe('Free');
+    expect(tree!.root.findByProps({ testID: 'btn-sign-out' })).toBeDefined();
+    expect(tree!.root.findByProps({ testID: 'btn-delete-account' })).toBeDefined();
 
     await act(async () => {
       tree!.root.findByProps({ testID: 'you-settings-button' }).props.onPress();

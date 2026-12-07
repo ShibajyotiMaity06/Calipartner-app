@@ -71,13 +71,17 @@ vi.mock('@calipartner/ui/v1', () => {
       children?: React.ReactNode;
     }) => (visible ? React.createElement('Sheet', { testID }, children) : null),
     CheckIcon: 'CheckIcon',
+    ChartBarIcon: 'ChartBarIcon',
+    ChatBubbleIcon: 'ChatBubbleIcon',
     ChevronLeftIcon: 'ChevronLeftIcon',
     CloseIcon: 'CloseIcon',
+    DumbbellIcon: 'DumbbellIcon',
     FlameIcon: 'FlameIcon',
     InfoCircleIcon: 'InfoCircleIcon',
     LockIcon: 'LockIcon',
     PauseIcon: 'PauseIcon',
     UsersIcon: 'UsersIcon',
+    UtensilsIcon: 'UtensilsIcon',
     borders: { width: 1, selectedWidth: 1.5 },
     colors: {
       bg0: '#0E0B08',
@@ -358,12 +362,21 @@ describe('Squad trial, pause, ownership transfer & soft prompt v1 flows', () => 
     });
 
     expect(tree!.root.findByProps({ testID: 'paused-pending-transfer-banner' })).toBeDefined();
+    const motivationCard = tree!.root.findByProps({ testID: 'paused-motivation-card' });
+    expect(motivationCard).toBeDefined();
+    expect(
+      tree!.root
+        .findAllByType('Text' as React.ElementType)
+        .some((n) => String(n.props.children).includes('logged a workout')),
+    ).toBe(true);
     await act(async () => {
       await tree!.root.findByProps({ testID: 'btn-ask-owner-resume' }).props.onPress();
       tree!.root.findByProps({ testID: 'btn-take-over-squad' }).props.onPress();
       await tree!.root.findByProps({ testID: 'btn-send-transfer-request' }).props.onPress();
       tree!.root.findByProps({ testID: 'btn-confirm-take-over' }).props.onPress();
     });
+    expect(tree!.root.findByProps({ testID: 'transfer-sent-confirmation' })).toBeDefined();
+    expect(tree!.root.findAllByProps({ testID: 'transfer-member-member-1' })).toHaveLength(0);
 
     expect(askOwner).toHaveBeenCalledTimes(1);
     expect(takeOver).toHaveBeenCalledTimes(1);

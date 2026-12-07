@@ -16,7 +16,6 @@ import {
   ChevronLeftIcon,
   CloseIcon,
   IconButton,
-  InfoCircleIcon,
   PrimaryButton,
   ProgressBar,
   Radio,
@@ -634,75 +633,84 @@ export function TransferOwnershipModalV1({
         </View>
 
         <ScrollView contentContainerStyle={styles.fullScreenScroll}>
-          <ScreenTitle
-            eyebrow={roomName.toUpperCase()}
-            title={`${t('squadTrialV1.transferModal.titlePrefix')}${t('squadTrialV1.transferModal.titleAccent')}`}
-            accentWord={t('squadTrialV1.transferModal.titleAccent')}
-            subtitle={t('squadTrialV1.transferModal.subtitle')}
-          />
-
-          {candidates.length === 0 ? (
-            <Card variant="default">
-              <Text variant="body" color="textMid">
-                {t('squadTrialV1.transferModal.emptyMembers')}
-              </Text>
-            </Card>
-          ) : (
-            <Card variant="default" style={styles.memberPickerCard}>
-              {candidates.map((member, index) => {
-                const isSelected = selectedMember?.user_id === member.user_id;
-                const displayName = member.nickname || member.username || 'Member';
-                return (
-                  <Pressable
-                    key={member.user_id}
-                    onPress={() => setSelectedId(member.user_id)}
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: isSelected }}
-                    style={[styles.memberRadioRow, index > 0 ? styles.memberRadioDivider : null]}
-                    testID={`transfer-member-${member.user_id}`}
-                  >
-                    <AvatarRing
-                      size={44}
-                      progress={isSelected ? 1 : 0.45}
-                      initial={displayName}
-                      isSelf={isSelected}
-                    />
-                    <View style={styles.flex}>
-                      <Text variant="rowTitle" color="textHi">
-                        {displayName}
-                      </Text>
-                      <Text variant="meta" color="textLo">
-                        {t('squadTrialV1.transferModal.activeRecently')}
-                      </Text>
-                    </View>
-                    <Radio selected={isSelected} onSelect={() => setSelectedId(member.user_id)} />
-                  </Pressable>
-                );
-              })}
-            </Card>
-          )}
-
-          {selectedMember ? (
-            <Card variant="inner" style={styles.infoNoteCard}>
-              <InfoCircleIcon size={18} color={colors.textLo} />
-              <Text variant="meta" color="textMid" style={styles.flex}>
-                {t('squadTrialV1.transferModal.note', {
-                  name: selectedMember.nickname || selectedMember.username,
-                })}
-              </Text>
-            </Card>
-          ) : null}
-
           {sentToName ? (
-            <Card variant="highlight" testID="transfer-sent-confirmation">
-              <Text variant="rowTitle" color="textHi">
-                {t('squadTrialV1.transferModal.sentTitle')}
-              </Text>
-              <Text variant="meta" color="textMid" style={styles.mtXs}>
-                {t('squadTrialV1.transferModal.sentBody', { name: sentToName })}
-              </Text>
-            </Card>
-          ) : null}
+            <View style={styles.sentSuccessWrap} testID="transfer-sent-confirmation">
+              <View style={styles.sentCheckBadge}>
+                <CheckIcon size={24} color={colors.apricot} strokeWidth={2.5} />
+              </View>
+              <ScreenTitle
+                eyebrow={roomName.toUpperCase()}
+                title={`Request sent to ${sentToName}`}
+                accentWord={sentToName}
+                subtitle={t('squadTrialV1.transferModal.sentBody', { name: sentToName })}
+                align="center"
+                size="titleM"
+                spacingBottom={space.sm}
+              />
+            </View>
+          ) : (
+            <>
+              <ScreenTitle
+                eyebrow={roomName.toUpperCase()}
+                title={`${t('squadTrialV1.transferModal.titlePrefix')}${t('squadTrialV1.transferModal.titleAccent')}`}
+                accentWord={t('squadTrialV1.transferModal.titleAccent')}
+                subtitle={t('squadTrialV1.transferModal.subtitle')}
+              />
+
+              {candidates.length === 0 ? (
+                <Text variant="body" color="textMid">
+                  {t('squadTrialV1.transferModal.emptyMembers')}
+                </Text>
+              ) : (
+                <Card variant="default" style={styles.memberPickerCard}>
+                  {candidates.map((member, index) => {
+                    const isSelected = selectedMember?.user_id === member.user_id;
+                    const displayName = member.nickname || member.username || 'Member';
+                    return (
+                      <Pressable
+                        key={member.user_id}
+                        onPress={() => setSelectedId(member.user_id)}
+                        accessibilityRole="radio"
+                        accessibilityState={{ checked: isSelected }}
+                        style={[
+                          styles.memberRadioRow,
+                          index > 0 ? styles.memberRadioDivider : null,
+                        ]}
+                        testID={`transfer-member-${member.user_id}`}
+                      >
+                        <AvatarRing
+                          size={44}
+                          progress={isSelected ? 1 : 0.45}
+                          initial={displayName}
+                          isSelf={isSelected}
+                        />
+                        <View style={styles.flex}>
+                          <Text variant="rowTitle" color="textHi">
+                            {displayName}
+                          </Text>
+                          <Text variant="meta" color="textLo">
+                            {t('squadTrialV1.transferModal.activeRecently')}
+                          </Text>
+                        </View>
+                        <Radio
+                          selected={isSelected}
+                          onSelect={() => setSelectedId(member.user_id)}
+                        />
+                      </Pressable>
+                    );
+                  })}
+                </Card>
+              )}
+
+              {selectedMember ? (
+                <Text variant="meta" color="textLo" style={styles.quietNote}>
+                  {t('squadTrialV1.transferModal.note', {
+                    name: selectedMember.nickname || selectedMember.username,
+                  })}
+                </Text>
+              ) : null}
+            </>
+          )}
 
           {errorText ? (
             <Text variant="meta" color="danger" accessibilityRole="alert">
@@ -981,10 +989,24 @@ const styles = StyleSheet.create({
     borderTopWidth: borders.width,
     borderTopColor: colors.hairline,
   },
-  infoNoteCard: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: space.sm,
+  quietNote: {
+    paddingHorizontal: space.xs,
+    lineHeight: 20,
+  },
+  sentSuccessWrap: {
+    alignItems: 'center',
+    paddingVertical: space.xxl,
+    gap: space.md,
+  },
+  sentCheckBadge: {
+    width: 56,
+    height: 56,
+    borderRadius: radius.full,
+    backgroundColor: colors.s2,
+    borderWidth: borders.width,
+    borderColor: colors.apricot,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   footerPad: {
     paddingHorizontal: layout.screenPaddingX,

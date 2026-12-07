@@ -2,12 +2,15 @@ import React, { useState } from 'react';
 import { Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
 import {
   Card,
-  LockIcon,
+  ChartBarIcon,
+  ChatBubbleIcon,
+  DumbbellIcon,
   PauseIcon,
   PrimaryButton,
   ScreenTitle,
   SecondaryButton,
   Text,
+  UtensilsIcon,
   borders,
   colors,
   fonts,
@@ -22,6 +25,7 @@ import { formatShortSquadDate } from './SquadTrialModalsV1';
 export interface LockedRoomPausedStateProps {
   room?: RoomSummary | null;
   currentUserId?: string | null;
+  members?: Array<{ user_id?: string; nickname?: string | null; username?: string | null }>;
   onKeepRoomGoing: () => void;
   onTransferOwnership?: () => void;
   onTakeOverSquad?: () => void;
@@ -37,6 +41,7 @@ export interface LockedRoomPausedStateProps {
 export function LockedRoomPausedState({
   room,
   currentUserId,
+  members,
   onKeepRoomGoing,
   onTransferOwnership,
   onTakeOverSquad,
@@ -95,11 +100,34 @@ export function LockedRoomPausedState({
     }
   };
 
-  const pausedRows = [
-    t('squadTrialV1.paused.rowLeaderboard'),
-    t('squadTrialV1.paused.rowChat'),
-    t('squadTrialV1.paused.rowCompare'),
-    t('squadTrialV1.paused.rowChallenges'),
+  const otherNames = (members ?? [])
+    .filter((m) => m.user_id !== currentUserId)
+    .map((m) => (m.nickname || m.username || '').trim())
+    .filter(Boolean);
+  const firstMember = otherNames[0] || 'Rahul';
+  const secondMember = otherNames[1] || 'Priya';
+
+  const motivationRows = [
+    {
+      key: 'workout',
+      icon: <DumbbellIcon size={16} color={colors.apricot} />,
+      text: t('squadTrialV1.paused.motiveWorkout', { name: firstMember }),
+    },
+    {
+      key: 'protein',
+      icon: <UtensilsIcon size={16} color={colors.apricot} />,
+      text: t('squadTrialV1.paused.motiveProtein', { name: secondMember }),
+    },
+    {
+      key: 'streak',
+      icon: <ChartBarIcon size={16} color={colors.apricot} />,
+      text: t('squadTrialV1.paused.motiveStreak'),
+    },
+    {
+      key: 'chat',
+      icon: <ChatBubbleIcon size={16} color={colors.apricot} />,
+      text: t('squadTrialV1.paused.motiveChat'),
+    },
   ];
 
   return (
@@ -237,22 +265,16 @@ export function LockedRoomPausedState({
         </View>
       </Card>
 
-      <Text variant="eyebrow" color="textLo" style={styles.sectionLabel}>
-        {t('squadTrialV1.paused.whatsOnPause')}
-      </Text>
-
-      <Card variant="default" style={styles.pauseListCard}>
-        {pausedRows.map((label, index) => (
-          <View key={label} style={[styles.pausedRow, index > 0 ? styles.pausedRowDivider : null]}>
-            <View style={styles.lockTile}>
-              <LockIcon size={16} color={colors.textLo} />
-            </View>
+      <Card variant="default" style={styles.pauseListCard} testID="paused-motivation-card">
+        {motivationRows.map((item, index) => (
+          <View
+            key={item.key}
+            style={[styles.pausedRow, index > 0 ? styles.pausedRowDivider : null]}
+          >
+            <View style={styles.lockTile}>{item.icon}</View>
             <View style={styles.flex}>
-              <Text variant="rowTitle" color="textHi">
-                {label}
-              </Text>
-              <Text variant="meta" color="textLo">
-                {t('squadTrialV1.paused.backWhenResumes')}
+              <Text variant="body" color="textHi">
+                {item.text}
               </Text>
             </View>
           </View>
@@ -314,11 +336,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: space.md,
   },
-  sectionLabel: {
-    marginTop: space.xl,
-    marginBottom: space.sm,
-  },
   pauseListCard: {
+    marginTop: space.lg,
     paddingVertical: space.xs,
   },
   pausedRow: {

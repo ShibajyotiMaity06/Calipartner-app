@@ -203,13 +203,6 @@ export function RoomHeader({
                   </V1Text>
                   <ChevronDownIcon size={18} color={colors.textMid} />
                 </Pressable>
-                {currentRoom?.state === 'locked' ? (
-                  <Badge
-                    label={t('squadTrialV1.paused.badge')}
-                    variant="outlinePro"
-                    testID="badge-room-paused"
-                  />
-                ) : null}
                 {currentRoom && activeSegment === 'today' && currentRoom.state !== 'locked' ? (
                   <EditSquadName room={currentRoom} location="squad" />
                 ) : null}

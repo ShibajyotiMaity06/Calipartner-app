@@ -268,8 +268,8 @@ describe('SettingsScreenV1', () => {
     expect(tree!.root.findByProps({ testID: 'settings-row-email' })).toBeDefined();
     expect(tree!.root.findByProps({ testID: 'settings-row-password' })).toBeDefined();
     expect(tree!.root.findByProps({ testID: 'settings-row-methods' })).toBeDefined();
-    expect(tree!.root.findByProps({ testID: 'btn-sign-out' })).toBeDefined();
-    expect(tree!.root.findByProps({ testID: 'btn-delete-account' })).toBeDefined();
+    expect(tree!.root.findAllByProps({ testID: 'btn-sign-out' })).toHaveLength(0);
+    expect(tree!.root.findAllByProps({ testID: 'btn-delete-account' })).toHaveLength(0);
 
     await act(async () => {
       tree!.root.findByProps({ testID: 'settings-row-custom-macros' }).props.onPress();

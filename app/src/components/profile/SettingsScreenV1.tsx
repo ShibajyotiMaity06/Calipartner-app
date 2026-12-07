@@ -29,11 +29,9 @@ import {
   RulerIcon,
   ScaleIcon,
   SearchIcon,
-  SignOutIcon,
   SlidersIcon,
   StarIcon,
   Text,
-  TrashIcon,
   UsersIcon,
   ProfileIcon,
   borders,
@@ -46,7 +44,6 @@ import {
 import { AboutLegalModal } from '@/components/profile/AboutLegalModal';
 import { CustomMacrosModal } from '@/components/profile/CustomMacrosModal';
 import { DailyGoalsModal } from '@/components/profile/DailyGoalsModal';
-import { DeleteAccountModal } from '@/components/profile/DeleteAccountModal';
 import { DiscoverabilityModal } from '@/components/profile/DiscoverabilityModal';
 import { GoalsAndBodyModal } from '@/components/profile/GoalsAndBodyModal';
 import { HealthSyncModal } from '@/components/profile/HealthSyncModal';
@@ -59,7 +56,6 @@ import {
   PasswordSettingsSheet,
   SignInMethodsSheet,
 } from '@/components/profile/SettingsAccountSheets';
-import { SignOutSheet } from '@/components/profile/SignOutSheet';
 import { UnitsLanguageModal } from '@/components/profile/UnitsLanguageModal';
 import { TrackingPreferencesSheet } from '@/components/rooms/TrackingPreferencesSheet';
 import { useAuth } from '@/contexts/AuthContext';
@@ -185,16 +181,7 @@ export function SettingsScreenV1({ inTabs = false }: { inTabs?: boolean }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
-  const {
-    user,
-    profile,
-    signOut,
-    deleteAccount,
-    updateProfile,
-    updateEmail,
-    updatePassword,
-    resetPassword,
-  } = useAuth();
+  const { user, profile, updateProfile, updateEmail, updatePassword, resetPassword } = useAuth();
   const {
     currentGoalProfile,
     calculate,
@@ -225,8 +212,6 @@ export function SettingsScreenV1({ inTabs = false }: { inTabs?: boolean }) {
   const [showHelp, setShowHelp] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
-  const [showSignOut, setShowSignOut] = useState(false);
-  const [showDeleteAccount, setShowDeleteAccount] = useState(false);
 
   const loadNotificationSummary = useCallback(async () => {
     try {
@@ -504,25 +489,6 @@ export function SettingsScreenV1({ inTabs = false }: { inTabs?: boolean }) {
     },
   ];
 
-  const destructiveRows: SettingsRowItem[] = [
-    {
-      id: 'sign-out',
-      label: t('settingsV1.signOut'),
-      danger: true,
-      icon: <SignOutIcon size={18} color={colors.danger} />,
-      onPress: () => setShowSignOut(true),
-      testID: 'btn-sign-out',
-    },
-    {
-      id: 'delete-account',
-      label: t('settingsV1.deleteAccount'),
-      danger: true,
-      icon: <TrashIcon size={18} color={colors.danger} />,
-      onPress: () => setShowDeleteAccount(true),
-      testID: 'btn-delete-account',
-    },
-  ];
-
   const bottomPadding = inTabs
     ? getTabBarHeight(fontScale) + insets.bottom + space.lg
     : Math.max(space.lg, insets.bottom + space.md);
@@ -556,7 +522,6 @@ export function SettingsScreenV1({ inTabs = false }: { inTabs?: boolean }) {
           <SettingsSection title={t('settingsV1.sectionPrivacy')} rows={privacyRows} />
           <SettingsSection title={t('settingsV1.sectionAccount')} rows={accountRows} />
           <SettingsSection title={t('settingsV1.sectionHelp')} rows={helpRows} />
-          <SettingsSection rows={destructiveRows} />
 
           <Text variant="meta" color="textLo" style={styles.versionFooter}>
             {t('settingsV1.versionFooter', { version: appVersion })}
@@ -761,26 +726,6 @@ export function SettingsScreenV1({ inTabs = false }: { inTabs?: boolean }) {
       <HelpCentreModal visible={showHelp} onClose={() => setShowHelp(false)} />
       <ReportFeedbackModal visible={showFeedback} onClose={() => setShowFeedback(false)} />
       <AboutLegalModal visible={showAbout} onClose={() => setShowAbout(false)} />
-
-      <SignOutSheet
-        visible={showSignOut}
-        onClose={() => setShowSignOut(false)}
-        onConfirmSignOut={async () => {
-          await signOut();
-          router.replace('/welcome' as Href);
-        }}
-        onOpenDeleteAccount={() => setShowDeleteAccount(true)}
-      />
-
-      <DeleteAccountModal
-        visible={showDeleteAccount}
-        onClose={() => setShowDeleteAccount(false)}
-        onConfirmDelete={async () => {
-          const res = await deleteAccount();
-          if (res.error) throw res.error;
-          router.replace('/welcome' as Href);
-        }}
-      />
     </View>
   );
 }

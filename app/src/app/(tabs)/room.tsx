@@ -514,6 +514,7 @@ export default function RoomScreen() {
             <LockedRoomPausedState
               room={room}
               currentUserId={user?.id}
+              members={managementMembers}
               onKeepRoomGoing={() => {
                 if (isPro) {
                   void sponsor(room.id).then(() => refresh());

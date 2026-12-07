@@ -230,7 +230,7 @@ export default function TabsLayout() {
         topInset={insets.top}
         userInitial={profile?.nickname || profile?.username || 'Y'}
         onNext={advanceTour}
-        onSkip={advanceTour}
+        onSkip={finishTour}
         onClose={finishTour}
         onTryLog={() => {
           advanceTour();
