@@ -106,7 +106,7 @@ export default function RoomScreen() {
   const roomsHook = useRooms();
   const requests = useRoomRequests();
   const friends = useFriends();
-  const { hasActiveAccess, currentTier } = useSubscription();
+  const { hasActiveAccess, currentTier, isTrial, sponsor } = useSubscription();
 
   const params = useLocalSearchParams<{
     room?: string;
@@ -301,8 +301,9 @@ export default function RoomScreen() {
   }, [visible, segment, params.returnTo, router]);
 
   const waiting = room?.state === 'dormant' || (room ? room.member_count < 2 : false);
-  const locked = room?.state === 'locked';
+  const locked = Boolean(room && (room.state === 'locked' || room.host_lapsed_reason != null));
   const canChat = Boolean(roomId && room?.state === 'active' && !waiting && !locked);
+  const isPro = Boolean(hasActiveAccess && currentTier === 'pro' && !isTrial);
   const chatPreviewOptions = useMemo(
     () => ({
       userId: user?.id,
@@ -401,10 +402,22 @@ export default function RoomScreen() {
         typingText={segment === 'chat' ? chatTypingName : null}
         collapsed={segment !== 'chat' && scrolledHeader && !waiting && !locked && Boolean(room)}
         isWaiting={waiting}
-        onSelectSegment={selectSegment}
-        onOpenInbox={() => setModal('inbox')}
-        onOpenSettings={() => setModal('settings')}
-        onOpenPrivacy={() => setModal('privacy')}
+        onSelectSegment={(nextSeg) => {
+          if (locked) return;
+          selectSegment(nextSeg);
+        }}
+        onOpenInbox={() => {
+          if (locked) return;
+          setModal('inbox');
+        }}
+        onOpenSettings={() => {
+          if (locked) return;
+          setModal('settings');
+        }}
+        onOpenPrivacy={() => {
+          if (locked) return;
+          setModal('privacy');
+        }}
         onOpenProfile={() => router.push('/(tabs)/me' as Href)}
         profileInitial={profile?.nickname || profile?.username || user?.email?.slice(0, 1) || 'Y'}
         onOpenSwitcher={() => setModal('switcher')}
@@ -493,6 +506,10 @@ export default function RoomScreen() {
               room={room}
               currentUserId={user?.id}
               onKeepRoomGoing={() => {
+                if (isPro) {
+                  void sponsor(room.id).then(() => refresh());
+                  return;
+                }
                 setTakeoverTarget({ roomId: room.id, name: room.name });
                 setModal('paywall');
               }}
@@ -505,6 +522,10 @@ export default function RoomScreen() {
                 await roomsHook.nudgeHostToResume(room.id);
               }}
               onAcceptTransferWithPro={() => {
+                if (isPro) {
+                  void sponsor(room.id).then(() => refresh());
+                  return;
+                }
                 setTakeoverTarget({ roomId: room.id, name: room.name });
                 setModal('paywall');
               }}

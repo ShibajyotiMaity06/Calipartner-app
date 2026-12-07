@@ -345,7 +345,7 @@ export default function TodayScreen() {
           // CaliCash hidden from UI for now
           // coinBalance={coinBalance}
           onSearchPress={() => setSearchOpen(true)}
-          onUpgradePress={() => router.push('/paywall' as Href)}
+          onUpgradePress={() => router.push((isPro ? '/(tabs)/me' : '/paywall') as Href)}
           // onCoinPress={() => router.push('/wallet' as Href)}
           onProfilePress={() => router.push('/(tabs)/me' as Href)}
         />
@@ -704,7 +704,7 @@ export default function TodayScreen() {
       ) : null}
 
       <PaywallModal
-        visible={coachPaywallOpen}
+        visible={coachPaywallOpen && !isPro}
         preselectedTier="pro"
         context="coach"
         onClose={() => setCoachPaywallOpen(false)}

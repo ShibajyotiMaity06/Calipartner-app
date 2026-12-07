@@ -1,15 +1,22 @@
-import { CHECKOUT_DURATIONS, type CheckoutDuration, type RoomPeriod } from '@calipartner/core';
-import React, { useRef } from 'react';
+import {
+  CHECKOUT_DURATIONS,
+  hasPlan,
+  type CheckoutDuration,
+  type RoomPeriod,
+} from '@calipartner/core';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { closeBrowserModalsThen } from '@/hooks/useBrowserModalBack';
 import { PaywallV1Step } from '@/components/onboarding/PaywallV1Step';
 import { useAuth } from '@/contexts/AuthContext';
+import { useSubscription } from '@/hooks/useSubscription';
 import { loadOnboardingDraft } from '@/services/onboardingDraft';
 import { getDb } from '@/db';
 
 export default function PaywallScreen() {
   const router = useRouter();
   const { user } = useAuth();
+  const { entitlement, hasActiveAccess, isTrial } = useSubscription();
   const closing = useRef(false);
   const params = useLocalSearchParams<{
     checkout?: string;
@@ -19,19 +26,22 @@ export default function PaywallScreen() {
     feature?: string;
   }>();
   const checkoutReturn:
-    { tier: 'plus' | 'pro'; duration: RoomPeriod; requestId: string } | undefined =
-    params.checkout &&
-    (params.tier === 'plus' || params.tier === 'pro') &&
-    (params.duration === 'monthly' ||
-      CHECKOUT_DURATIONS.some((duration) => duration === params.duration))
-      ? {
-          tier: params.tier,
-          duration: params.duration as CheckoutDuration | 'monthly',
-          requestId: params.checkout,
-        }
-      : undefined;
+    { tier: 'plus' | 'pro'; duration: RoomPeriod; requestId: string } | undefined = useMemo(
+    () =>
+      params.checkout &&
+      (params.tier === 'plus' || params.tier === 'pro') &&
+      (params.duration === 'monthly' ||
+        CHECKOUT_DURATIONS.some((duration) => duration === params.duration))
+        ? {
+            tier: params.tier,
+            duration: params.duration as CheckoutDuration | 'monthly',
+            requestId: params.checkout,
+          }
+        : undefined,
+    [params.checkout, params.tier, params.duration],
+  );
 
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
     if (closing.current) return;
     closing.current = true;
     const resolveNavigation = async () => {
@@ -54,7 +64,24 @@ export default function PaywallScreen() {
       });
     };
     void resolveNavigation();
-  };
+  }, [checkoutReturn, router, user]);
+
+  const isSubscribedPro = Boolean(
+    hasActiveAccess &&
+    !isTrial &&
+    (hasPlan(entitlement) || entitlement?.status === 'paid') &&
+    entitlement?.tier === 'pro',
+  );
+
+  useEffect(() => {
+    if (isSubscribedPro && !checkoutReturn) {
+      handleClose();
+    }
+  }, [isSubscribedPro, checkoutReturn, handleClose]);
+
+  if (isSubscribedPro && !checkoutReturn) {
+    return null;
+  }
 
   return (
     <PaywallV1Step

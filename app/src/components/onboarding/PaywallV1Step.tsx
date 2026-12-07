@@ -11,22 +11,20 @@ import {
 import {
   Badge,
   Card,
-  CheckIcon,
   ChevronLeftIcon,
-  CloseIcon,
   IconButton,
-  LinkButton,
   PrimaryButton,
   Radio,
   ScreenTitle,
+  SecondaryButton,
   Text,
   borders,
   colors,
-  fonts,
   layout,
   radius,
   space,
 } from '@calipartner/ui/v1';
+import { PAYWALL_FEATURES, PaywallContentV1 } from '@/components/subscription/PaywallContentV1';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSubscription } from '@/hooks/useSubscription';
 import { getLocale, t, type TranslationKey } from '@/i18n';
@@ -61,29 +59,12 @@ export type PaywallV1TableRow = {
   isNew?: boolean;
 };
 
-export const PAYWALL_V1_COMPARISON_ROWS: readonly PaywallV1TableRow[] = [
-  { id: 'coach', labelKey: 'onboardingV1.paywallRowCoach' },
-  { id: 'adaptive', labelKey: 'onboardingV1.paywallRowAdaptive', isNew: true },
-  { id: 'finder', labelKey: 'onboardingV1.paywallRowFinder' },
-  {
-    id: 'squads',
-    labelKey: 'onboardingV1.paywallRowSquads',
-    freeValue: 'onboardingV1.paywallRowSquadsFree',
-    proValue: 'onboardingV1.paywallRowSquadsPro',
-  },
-  { id: 'friendsFree', labelKey: 'onboardingV1.paywallRowFriendsFree' },
-  { id: 'program', labelKey: 'onboardingV1.paywallRowProgram' },
-  {
-    id: 'fasting',
-    labelKey: 'onboardingV1.paywallRowFasting',
-    freeValue: 'onboardingV1.paywallRowFastingFree',
-    proValue: 'onboardingV1.paywallRowFastingPro',
-  },
-  { id: 'recipes', labelKey: 'onboardingV1.paywallRowRecipes' },
-  { id: 'macros', labelKey: 'onboardingV1.paywallRowMacros' },
-  { id: 'photos', labelKey: 'onboardingV1.paywallRowPhotos' },
-  { id: 'recaps', labelKey: 'onboardingV1.paywallRowRecaps' },
-];
+export const PAYWALL_V1_COMPARISON_ROWS: readonly PaywallV1TableRow[] = PAYWALL_FEATURES.map(
+  (labelKey, idx) => ({
+    id: `feature_${idx}`,
+    labelKey,
+  }),
+);
 
 export const PAYWALL_V1_DURATIONS: readonly {
   id: PaywallV1Duration;
@@ -140,16 +121,21 @@ export function PaywallV1Step({
   initialDuration,
   checkoutReturn,
   checkoutCancelled = false,
-}: PaywallV1StepProps): React.JSX.Element {
+}: PaywallV1StepProps): React.JSX.Element | null {
   const { session, profile } = useAuth();
   const {
     offerings,
+    entitlement,
     purchase,
     restore,
     refresh,
     hasActiveAccess,
     loading: subLoading,
   } = useSubscription();
+
+  const isSubscribedPro = Boolean(
+    hasActiveAccess && entitlement?.tier === 'pro' && entitlement?.status !== 'trial',
+  );
 
   const [internalMode, setInternalMode] = useState<'compare' | 'all_plans'>('compare');
   const viewMode = controlledMode ?? internalMode;
@@ -178,6 +164,12 @@ export function PaywallV1Step({
       ? { key: `${checkoutReturn.tier}_${checkoutReturn.duration}`, id: checkoutReturn.requestId }
       : null,
   );
+
+  useEffect(() => {
+    if (isSubscribedPro && !checkoutReturn) {
+      onContinueProSuccess();
+    }
+  }, [isSubscribedPro, checkoutReturn, onContinueProSuccess]);
 
   useEffect(() => {
     if (Platform.OS !== 'web' || !profile?.id) return;
@@ -277,6 +269,10 @@ export function PaywallV1Step({
 
   const selectedQuote = getPlanQuote(selectedDuration);
 
+  if (isSubscribedPro && !awaitingWebhook) {
+    return null;
+  }
+
   const handleContinuePro = async () => {
     if (actionLoading) return;
     setActionLoading(true);
@@ -372,7 +368,7 @@ export function PaywallV1Step({
 
     return (
       <SafeAreaView style={styles.safe} testID="onboarding-screen-all-plans">
-        <View style={styles.navRowWrap}>
+        <View style={styles.compareTopBar}>
           <IconButton
             icon={<ChevronLeftIcon size={18} color={colors.textHi} />}
             size={44}
@@ -384,6 +380,18 @@ export function PaywallV1Step({
             accessibilityLabel={t('onboarding.back')}
             testID="btn-all-plans-back"
           />
+          <Pressable
+            onPress={onClose ?? onContinueFree}
+            disabled={actionLoading}
+            accessibilityRole="button"
+            accessibilityLabel={t('onboardingV1.paywallContinueFreePill')}
+            style={styles.continueFreePill}
+            testID="btn-all-plans-free"
+          >
+            <Text variant="label" color="textMid">
+              {t('onboardingV1.paywallContinueFreePill')}
+            </Text>
+          </Pressable>
         </View>
 
         <ScrollView
@@ -454,21 +462,18 @@ export function PaywallV1Step({
           </Text>
         </ScrollView>
 
-        <View style={styles.footerDock}>
-          <PrimaryButton
-            title={continueTitle}
-            showArrow
-            loading={actionLoading || subLoading}
-            onPress={() => void handleContinuePro()}
-            testID="btn-all-plans-continue"
-          />
-          <View style={styles.centeredSecondary}>
-            <LinkButton
-              title={t('onboardingV1.paywallContinueFree')}
-              disabled={actionLoading}
-              onPress={onContinueFree}
-              testID="btn-all-plans-free"
+        <View style={styles.floatingDockOuter} pointerEvents="box-none">
+          <View style={styles.floatingDockCard}>
+            <PrimaryButton
+              title={continueTitle}
+              showArrow
+              loading={actionLoading || subLoading}
+              onPress={() => void handleContinuePro()}
+              testID="btn-all-plans-continue"
             />
+            <Text variant="micro" color="textLo" style={styles.legalRenewalText}>
+              {t(selectedQuote.renewalKey)}
+            </Text>
           </View>
         </View>
       </SafeAreaView>
@@ -491,15 +496,18 @@ export function PaywallV1Step({
               {t('onboardingV1.paywallRestore')}
             </Text>
           </Pressable>
-          {onClose ? (
-            <IconButton
-              icon={<CloseIcon size={16} color={colors.textHi} />}
-              size={44}
-              onPress={onClose}
-              accessibilityLabel={t('setup.closePremium')}
-              testID="btn-paywall-close"
-            />
-          ) : null}
+          <Pressable
+            onPress={onClose ?? onContinueFree}
+            disabled={actionLoading}
+            accessibilityRole="button"
+            accessibilityLabel={t('onboardingV1.paywallContinueFreePill')}
+            style={styles.continueFreePill}
+            testID="continue-free-onboarding"
+          >
+            <Text variant="label" color="textMid">
+              {t('onboardingV1.paywallContinueFreePill')}
+            </Text>
+          </Pressable>
         </View>
       </View>
 
@@ -508,14 +516,6 @@ export function PaywallV1Step({
         contentContainerStyle={styles.compareScroll}
         showsVerticalScrollIndicator={false}
       >
-        <ScreenTitle
-          title={t('onboardingV1.paywallTitle')}
-          accentWord={t('onboardingV1.paywallAccent')}
-          subtitle={t('onboardingV1.paywallSubtitle')}
-          spacingBottom={space.xl}
-          testID="paywall-header"
-        />
-
         {statusMessage ? (
           <View style={styles.statusBanner} testID="paywall-status-banner">
             <Text variant="meta" color="textHi" accessibilityRole="alert">
@@ -524,139 +524,67 @@ export function PaywallV1Step({
           </View>
         ) : null}
 
-        <View style={styles.tableWrapper}>
-          <View style={styles.proHighlightColumn} pointerEvents="none" />
-
-          <View style={styles.tableHeaderRow}>
-            <View style={styles.featureCol}>
-              <Text variant="meta" color="textLo">
-                {t('onboardingV1.paywallColIncluded')}
-              </Text>
-            </View>
-            <View style={styles.freeCol}>
-              <Text variant="meta" color="textLo" style={styles.centerText}>
-                {t('onboardingV1.paywallColFree')}
-              </Text>
-            </View>
-            <View style={styles.proCol}>
-              <Badge variant="pro" label={t('onboardingV1.paywallColPro')} mini />
-            </View>
-          </View>
-
-          {PAYWALL_V1_COMPARISON_ROWS.map((row, idx) => (
-            <View
-              key={row.id}
-              style={[
-                styles.tableRow,
-                idx < PAYWALL_V1_COMPARISON_ROWS.length - 1 ? styles.tableRowDivider : null,
-              ]}
-            >
-              <View style={styles.featureCol}>
-                <View style={styles.featureTitleWrap}>
-                  <Text variant="rowTitle" color="textHi" style={styles.featureText}>
-                    {t(row.labelKey)}
-                  </Text>
-                  {row.isNew ? <Badge variant="new" mini /> : null}
-                </View>
-              </View>
-              <View style={styles.freeCol}>
-                <Text variant="meta" color="textLo" style={styles.centerText}>
-                  {row.freeValue ? t(row.freeValue) : '—'}
-                </Text>
-              </View>
-              <View style={styles.proCol}>
-                {row.proValue ? (
-                  <Text variant="label" color="apricot" style={styles.proValueText}>
-                    {t(row.proValue)}
-                  </Text>
-                ) : (
-                  <View style={styles.proCheckDot}>
-                    <CheckIcon size={12} color={colors.onBrand} strokeWidth={2.8} />
-                  </View>
-                )}
-              </View>
-            </View>
-          ))}
-        </View>
+        <PaywallContentV1 />
       </ScrollView>
 
-      <View style={styles.footerDock}>
-        <Card variant="highlight" style={styles.summaryOfferCard} testID="paywall-selected-offer">
-          <Radio selected />
-          <View style={styles.summaryOfferMiddle}>
-            <View style={styles.planOptionTitleRow}>
-              <Text variant="rowTitle" color="textHi">
-                {t(selectedQuote.titleKey)}
+      <View style={styles.floatingDockOuter} pointerEvents="box-none">
+        <View style={styles.floatingDockCard}>
+          <Card variant="highlight" style={styles.summaryOfferCard} testID="paywall-selected-offer">
+            <Radio selected />
+            <View style={styles.summaryOfferMiddle}>
+              <View style={styles.planOptionTitleRow}>
+                <Text variant="rowTitle" color="textHi">
+                  {t(selectedQuote.titleKey)}
+                </Text>
+                {selectedDuration === 'annual' ? <Badge variant="bestValue" mini /> : null}
+              </View>
+              <Text variant="meta" color="textLo" tabular>
+                {selectedDuration === 'monthly'
+                  ? t('onboardingV1.paywallBilledMonthly')
+                  : t('onboardingV1.paywallSavePercent', {
+                      perMonth: selectedQuote.formattedPerMonth,
+                      percent: selectedQuote.savePercent,
+                    })}
               </Text>
-              {selectedDuration === 'annual' ? <Badge variant="bestValue" mini /> : null}
             </View>
-            <Text variant="meta" color="textLo" tabular>
-              {selectedDuration === 'monthly'
-                ? t('onboardingV1.paywallBilledMonthly')
-                : t('onboardingV1.paywallSavePercent', {
-                    perMonth: selectedQuote.formattedPerMonth,
-                    percent: selectedQuote.savePercent,
-                  })}
-            </Text>
-          </View>
-          <View style={styles.priceRightCol}>
-            {selectedQuote.formattedRegular ? (
-              <Text variant="micro" color="textOff" tabular style={styles.strikePrice}>
-                {selectedQuote.formattedRegular}
+            <View style={styles.priceRightCol}>
+              {selectedQuote.formattedRegular ? (
+                <Text variant="micro" color="textOff" tabular style={styles.strikePrice}>
+                  {selectedQuote.formattedRegular}
+                </Text>
+              ) : null}
+              <Text variant="numM" color="textHi" tabular testID="paywall-selected-price">
+                {selectedQuote.formattedTotal}
               </Text>
-            ) : null}
-            <Text variant="numM" color="textHi" tabular testID="paywall-selected-price">
-              {selectedQuote.formattedTotal}
-            </Text>
-          </View>
-        </Card>
+            </View>
+          </Card>
 
-        <PrimaryButton
-          title={t('onboardingV1.paywallProCta')}
-          showArrow
-          loading={actionLoading || subLoading}
-          onPress={() => void handleContinuePro()}
-          testID="btn-paywall-pro-continue"
-        />
+          <PrimaryButton
+            title={t('onboardingV1.paywallProCta')}
+            showArrow
+            loading={actionLoading || subLoading}
+            onPress={() => void handleContinuePro()}
+            testID="btn-paywall-pro-continue"
+          />
 
-        <View style={styles.dualLinksRow}>
-          <Pressable
+          <SecondaryButton
+            title={t('onboardingV1.paywallSeeOtherPlans')}
+            disabled={actionLoading}
             onPress={() => {
               setStatusMessage(null);
               setViewMode('all_plans');
             }}
-            disabled={actionLoading}
-            accessibilityRole="button"
-            style={styles.dualLinkHit}
             testID="btn-see-other-plans"
-          >
-            <Text variant="meta" color="textMid">
-              {t('onboardingV1.paywallSeeOtherPlans')}
-            </Text>
-          </Pressable>
+          />
 
-          <Pressable
-            onPress={onContinueFree}
-            disabled={actionLoading}
-            accessibilityRole="button"
-            style={styles.dualLinkHit}
-            testID="continue-free-onboarding"
-          >
-            <Text variant="meta" color="textMid">
-              {t('onboardingV1.paywallContinueFree')}
-            </Text>
-          </Pressable>
+          <Text variant="micro" color="textLo" style={styles.legalRenewalText}>
+            {t(selectedQuote.renewalKey)}
+          </Text>
         </View>
-
-        <Text variant="micro" color="textLo" style={styles.legalRenewalText}>
-          {t(selectedQuote.renewalKey)}
-        </Text>
       </View>
     </SafeAreaView>
   );
 }
-
-const PRO_COL_WIDTH = 72;
 
 const styles = StyleSheet.create({
   safe: {
@@ -665,13 +593,6 @@ const styles = StyleSheet.create({
   },
   flexOne: {
     flex: 1,
-  },
-  navRowWrap: {
-    paddingHorizontal: layout.screenPaddingX,
-    paddingTop: space.md,
-    minHeight: layout.minTouchTarget,
-    justifyContent: 'center',
-    alignItems: 'flex-start',
   },
   compareTopBar: {
     paddingHorizontal: layout.screenPaddingX,
@@ -691,15 +612,25 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: space.xs,
   },
+  continueFreePill: {
+    minHeight: 36,
+    paddingHorizontal: space.md,
+    borderRadius: radius.full,
+    backgroundColor: colors.s2,
+    borderWidth: borders.width,
+    borderColor: colors.hairline,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   compareScroll: {
     paddingHorizontal: layout.screenPaddingX,
     paddingTop: space.md,
-    paddingBottom: space.xl,
+    paddingBottom: 270,
   },
   allPlansScroll: {
     paddingHorizontal: layout.screenPaddingX,
     paddingTop: layout.navToTitle,
-    paddingBottom: space.xl,
+    paddingBottom: 170,
   },
   statusBanner: {
     backgroundColor: colors.s2,
@@ -710,85 +641,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     marginBottom: space.lg,
   },
-  tableWrapper: {
-    position: 'relative',
-    paddingVertical: space.xs,
-  },
-  proHighlightColumn: {
+  floatingDockOuter: {
     position: 'absolute',
-    top: 0,
-    bottom: 0,
+    left: 0,
     right: 0,
-    width: PRO_COL_WIDTH,
-    borderRadius: radius.card,
-    borderWidth: borders.selectedWidth,
-    borderColor: colors.apricot,
-    backgroundColor: colors.s1,
-  },
-  tableHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: space.sm,
-    paddingRight: 0,
-  },
-  tableRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: space.optical10,
-  },
-  tableRowDivider: {
-    borderBottomWidth: borders.width,
-    borderBottomColor: colors.s2,
-  },
-  featureCol: {
-    flex: 1,
-    paddingRight: space.sm,
-  },
-  featureTitleWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: space.sm,
-  },
-  featureText: {
-    fontFamily: fonts.semibold,
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  freeCol: {
-    width: 52,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  proCol: {
-    width: PRO_COL_WIDTH,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  centerText: {
-    textAlign: 'center',
-    fontSize: 12,
-  },
-  proValueText: {
-    fontFamily: fonts.bold,
-    fontSize: 12,
-    textAlign: 'center',
-  },
-  proCheckDot: {
-    width: 20,
-    height: 20,
-    borderRadius: radius.full,
-    backgroundColor: colors.apricot,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  footerDock: {
+    bottom: 0,
     paddingHorizontal: layout.screenPaddingX,
-    paddingTop: space.md,
     paddingBottom: layout.ctaBottomMin,
-    borderTopWidth: borders.width,
-    borderTopColor: colors.s2,
-    backgroundColor: colors.bg0,
+  },
+  floatingDockCard: {
+    backgroundColor: colors.glassMax,
+    borderWidth: borders.width,
+    borderColor: colors.hairlineLit,
+    borderRadius: radius.heroCard,
+    padding: space.md,
     gap: space.sm,
   },
   summaryOfferCard: {

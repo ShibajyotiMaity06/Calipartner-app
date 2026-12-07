@@ -254,7 +254,7 @@ it('annual Pro change-plan opens the existing subscription manager without creat
   expect(change).not.toHaveBeenCalled();
   expect(billing.create).not.toHaveBeenCalled();
 });
-it('an active Pro paywall offers management and never starts a new subscription checkout', async () => {
+it('never shows the paywall UI or starts checkout for an active Pro subscriber', async () => {
   billing.active = true;
   billing.entitlement = {
     tier: 'pro',
@@ -264,11 +264,9 @@ it('an active Pro paywall offers management and never starts a new subscription 
     period_end: '2099-01-01',
   };
   await render();
-  const cta = renderer!.root.findByProps({ testID: 'btn-paywall-cta' });
-  expect(cta.props.label).toBe('Manage current plan');
-  await act(async () => cta.props.onPress());
-  expect(billing.portal).toHaveBeenCalledOnce();
+  expect(renderer!.toJSON()).toBeNull();
   expect(billing.create).not.toHaveBeenCalled();
+  expect(billing.start).not.toHaveBeenCalled();
 });
 it('confirmed Pro success has only its unlocked title and Done action', async () => {
   billing.refresh.mockResolvedValue({
@@ -286,7 +284,7 @@ it('confirmed Pro success has only its unlocked title and Done action', async ()
 });
 
 it.each(['ios', 'android'] as const)(
-  'active native %s subscriptions open management without another purchase',
+  'active native %s subscriptions open management on account and hide paywall',
   async (platform) => {
     Platform.OS = platform;
     billing.active = true;
@@ -299,8 +297,13 @@ it.each(['ios', 'android'] as const)(
     };
     vi.mocked(Linking.openURL).mockResolvedValue(true);
     await render();
+    expect(renderer!.toJSON()).toBeNull();
+
+    await act(async () => {
+      renderer = create(<MeRoomPlanCard compact onChangePlan={vi.fn()} />);
+    });
     await act(async () =>
-      renderer!.root.findByProps({ testID: 'btn-paywall-cta' }).props.onPress(),
+      renderer!.root.findByProps({ testID: 'btn-me-change-plan' }).props.onPress(),
     );
     expect(Linking.openURL).toHaveBeenCalledWith(
       platform === 'ios'
@@ -395,8 +398,8 @@ it('offers the three-month term via See other plans without an intrusive exit po
     renderer = create(<PaywallModal visible onClose={close} />);
   });
   const root = renderer!.root;
-  // Default compare screen shows Annual offer card and "See other plans"
-  expect(JSON.stringify(renderer!.toJSON())).toContain('Everything in');
+  // Default view shows Annual offer card and "See other plans"
+  expect(JSON.stringify(renderer!.toJSON())).toContain('Your free ');
   expect(JSON.stringify(renderer!.toJSON())).toContain('₹2,499');
 
   // Switch to All plans and pick 3 months (₹899)
@@ -440,15 +443,19 @@ it('offers the onboarding Free action on the standard paywall without starting c
   expect(billing.trial).not.toHaveBeenCalled();
 });
 
-it('shows current Pro comparison table matching Everything in Pro design', async () => {
+it('shows trial reminder timeline, team note, and clean Unlock CaliPartner features without comparison table', async () => {
   await render();
   const content = JSON.stringify(renderer!.toJSON());
+  expect(content).toContain('Day 5: Trial reminder');
+  expect(content).toContain('A note from the team');
+  expect(content).toContain('Unlock ');
+  expect(content).toContain('CaliPartner');
   expect(content).toContain('AI coach and photo meal scans');
   expect(content).toContain('Adaptive targets');
   expect(content).toContain('Partner Finder');
-  expect(content).toContain('Free program, 30% off more');
+  expect(content).toContain('Free workout program, 30% off more');
   expect(content).toContain('All taxes included');
-  expect(content).not.toMatch(/CaliPartner Plus|20 rooms/);
+  expect(content).not.toMatch(/CaliPartner Plus|What's included/);
 });
 
 it.each(['dodo', 'razorpay', 'apple', 'google'])(
@@ -481,7 +488,7 @@ it.each(['dodo', 'razorpay', 'apple', 'google'])(
 );
 
 it.each(['paywall', 'account'] as const)(
-  'Android %s management never opens an Apple URL, even for an Apple entitlement',
+  'Android %s respects platform URLs and hides paywall for Pro',
   async (surface) => {
     Platform.OS = 'android';
     billing.active = true;
@@ -494,17 +501,15 @@ it.each(['paywall', 'account'] as const)(
     vi.mocked(Linking.openURL).mockResolvedValue(true);
     if (surface === 'paywall') {
       await render();
-      await act(async () =>
-        renderer!.root.findByProps({ testID: 'btn-paywall-cta' }).props.onPress(),
-      );
-    } else {
-      await act(async () => {
-        renderer = create(<MeRoomPlanCard compact onChangePlan={vi.fn()} />);
-      });
-      await act(async () =>
-        renderer!.root.findByProps({ testID: 'btn-me-change-plan' }).props.onPress(),
-      );
+      expect(renderer!.toJSON()).toBeNull();
+      return;
     }
+    await act(async () => {
+      renderer = create(<MeRoomPlanCard compact onChangePlan={vi.fn()} />);
+    });
+    await act(async () =>
+      renderer!.root.findByProps({ testID: 'btn-me-change-plan' }).props.onPress(),
+    );
     expect(Linking.openURL).toHaveBeenCalledWith(
       'https://play.google.com/store/account/subscriptions',
     );

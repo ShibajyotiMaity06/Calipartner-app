@@ -18,25 +18,23 @@ import { Button, Card, controls, space, Text, useReducedMotion } from '@calipart
 import {
   Badge,
   Card as V1Card,
-  CheckIcon,
   ChevronLeftIcon,
-  CloseIcon,
   IconButton,
   Radio as V1Radio,
   ScreenTitle,
+  SecondaryButton,
   Text as V1Text,
   borders as v1Borders,
   colors as v1Colors,
-  fonts as v1Fonts,
   layout as v1Layout,
   radius as v1Radius,
   space as v1Space,
 } from '@calipartner/ui/v1';
 import {
-  PAYWALL_V1_COMPARISON_ROWS,
   PAYWALL_V1_DURATIONS,
   type PaywallV1Duration,
 } from '@/components/onboarding/PaywallV1Step';
+import { PaywallContentV1 } from '@/components/subscription/PaywallContentV1';
 import { getLocale, t } from '@/i18n';
 import { useAuth } from '@/contexts/AuthContext';
 import { openDodoPortal } from '@/services/dodoService';
@@ -343,14 +341,53 @@ export function PaywallModal({
   const activeDuration: PaywallV1Duration = selectedDuration;
   const selectedV1Quote = getV1PlanQuote(activeDuration);
   const managing = (hasActiveAccess && !cardlessActive) || requiresWebManagement;
+  const isSubscribedPro = Boolean(
+    hasActiveAccess &&
+    !cardlessActive &&
+    entitlement?.tier === 'pro' &&
+    !awaitingEntitlement &&
+    !showSuccessModal,
+  );
   const requestClose = () => {
     if (completionPending || actionInFlight.current) return;
     onClose();
   };
-  useBrowserModalBack(visible, requestClose, {
+  useBrowserModalBack(visible && !isSubscribedPro, requestClose, {
     depth: 1,
     onDepthChange: requestClose,
   });
+
+  useEffect(() => {
+    if (!visible || !isSubscribedPro) return;
+    let active = true;
+    const handleProSponsorOrClose = async () => {
+      if (sponsorRoomId) {
+        const ok = await sponsor(sponsorRoomId).catch(() => false);
+        if (!active) return;
+        if (ok) onSuccess?.();
+        onClose();
+        return;
+      }
+      if (sponsorRoomCode) {
+        await takeOwnershipByCode(getSupabase(), sponsorRoomCode)
+          .then(() => {
+            if (active) onSuccess?.();
+          })
+          .catch(() => undefined);
+        if (active) onClose();
+        return;
+      }
+      onClose();
+    };
+    void handleProSponsorOrClose();
+    return () => {
+      active = false;
+    };
+  }, [visible, isSubscribedPro, sponsorRoomId, sponsorRoomCode, sponsor, onSuccess, onClose]);
+
+  if (visible && isSubscribedPro) {
+    return null;
+  }
 
   const handlePurchase = async (durationOverride?: RoomPeriod) => {
     if (completionPending || actionInFlight.current) return;
@@ -632,20 +669,33 @@ export function PaywallModal({
                   {t('onboardingV1.paywallRestore')}
                 </V1Text>
               </TouchableOpacity>
-              <IconButton
-                icon={<CloseIcon size={16} color={v1Colors.textHi} />}
-                size={44}
-                onPress={requestClose}
-                disabled={completionPending}
-                accessibilityLabel={t('setup.closePremium')}
-                testID="btn-close-paywall"
-              />
+              <Pressable
+                onPress={onContinueFree ?? requestClose}
+                disabled={completionPending || actionLoading}
+                accessibilityRole="button"
+                accessibilityLabel={t('onboardingV1.paywallContinueFreePill')}
+                style={styles.continueFreePill}
+                testID={
+                  onContinueFree
+                    ? 'continue-free-onboarding'
+                    : trialExpired
+                      ? 'continue-free-after-trial'
+                      : 'btn-close-paywall'
+                }
+              >
+                <V1Text variant="label" color="textMid">
+                  {t('onboardingV1.paywallContinueFreePill')}
+                </V1Text>
+              </Pressable>
             </View>
           </View>
 
           <ScrollView
             style={styles.flexOne}
-            contentContainerStyle={styles.scrollContent}
+            contentContainerStyle={[
+              styles.scrollContent,
+              viewMode === 'compare' ? styles.compareScrollPad : styles.allPlansScrollPad,
+            ]}
             showsVerticalScrollIndicator={false}
           >
             {viewMode === 'all_plans' ? (
@@ -657,17 +707,7 @@ export function PaywallModal({
                 spacingBottom={v1Space.xl}
                 testID="all-plans-header"
               />
-            ) : (
-              <ScreenTitle
-                title={
-                  trialExpired ? t('cardlessTrial.expiredTitle') : t('onboardingV1.paywallTitle')
-                }
-                accentWord={trialExpired ? undefined : t('onboardingV1.paywallAccent')}
-                subtitle={contextualSubtitle}
-                spacingBottom={v1Space.xl}
-                testID="text-paywall-title"
-              />
-            )}
+            ) : null}
 
             {/* Status / Error Banner if any */}
             {(statusMessage || subError || catalogError) && (
@@ -770,226 +810,133 @@ export function PaywallModal({
                 </V1Text>
               </>
             ) : (
-              <View style={styles.tableWrapper}>
-                <View style={styles.proHighlightColumn} pointerEvents="none" />
-
-                <View style={styles.tableHeaderRow}>
-                  <View style={styles.featureCol}>
-                    <V1Text variant="meta" color="textLo">
-                      {t('onboardingV1.paywallColIncluded')}
-                    </V1Text>
-                  </View>
-                  <View style={styles.freeCol}>
-                    <V1Text variant="meta" color="textLo" style={styles.centerText}>
-                      {t('onboardingV1.paywallColFree')}
-                    </V1Text>
-                  </View>
-                  <View style={styles.proCol}>
-                    <Badge variant="pro" label={t('onboardingV1.paywallColPro')} mini />
-                  </View>
-                </View>
-
-                {PAYWALL_V1_COMPARISON_ROWS.map((row, idx) => (
-                  <View
-                    key={row.id}
-                    style={[
-                      styles.tableRow,
-                      idx < PAYWALL_V1_COMPARISON_ROWS.length - 1 ? styles.tableRowDivider : null,
-                    ]}
-                  >
-                    <View style={styles.featureCol}>
-                      <View style={styles.featureTitleWrap}>
-                        <V1Text variant="rowTitle" color="textHi" style={styles.featureText}>
-                          {t(row.labelKey)}
-                        </V1Text>
-                        {row.isNew ? <Badge variant="new" mini /> : null}
-                      </View>
-                    </View>
-                    <View style={styles.freeCol}>
-                      <V1Text variant="meta" color="textLo" style={styles.centerText}>
-                        {row.freeValue ? t(row.freeValue) : '—'}
-                      </V1Text>
-                    </View>
-                    <View style={styles.proCol}>
-                      {row.proValue ? (
-                        <V1Text variant="label" color="apricot" style={styles.proValueText}>
-                          {t(row.proValue)}
-                        </V1Text>
-                      ) : (
-                        <View style={styles.proCheckDot}>
-                          <CheckIcon size={12} color={v1Colors.onBrand} strokeWidth={2.8} />
-                        </View>
-                      )}
-                    </View>
-                  </View>
-                ))}
-              </View>
+              <PaywallContentV1
+                trialExpired={trialExpired}
+                contextualSubtitle={contextualSubtitle}
+              />
             )}
           </ScrollView>
 
-          {/* Bottom Dock matching Screenshot 2 */}
-          <View style={styles.ctaBottomBar}>
-            {viewMode === 'compare' && !managing ? (
-              <V1Card
-                variant="highlight"
-                style={styles.summaryOfferCard}
-                testID="paywall-selected-offer"
-              >
-                <V1Radio selected />
-                <View style={styles.summaryOfferMiddle}>
-                  <View style={styles.planOptionTitleRow}>
-                    <V1Text variant="rowTitle" color="textHi">
-                      {t(selectedV1Quote.titleKey)}
+          {/* Floating Bottom Dock */}
+          <View style={styles.floatingDockOuter} pointerEvents="box-none">
+            <View style={styles.floatingDockCard}>
+              {viewMode === 'compare' && !managing ? (
+                <V1Card
+                  variant="highlight"
+                  style={styles.summaryOfferCard}
+                  testID="paywall-selected-offer"
+                >
+                  <V1Radio selected />
+                  <View style={styles.summaryOfferMiddle}>
+                    <View style={styles.planOptionTitleRow}>
+                      <V1Text variant="rowTitle" color="textHi">
+                        {t(selectedV1Quote.titleKey)}
+                      </V1Text>
+                      {activeDuration === 'annual' ? <Badge variant="bestValue" mini /> : null}
+                    </View>
+                    <V1Text variant="meta" color="textLo" tabular>
+                      {activeDuration === 'monthly'
+                        ? t('onboardingV1.paywallBilledMonthly')
+                        : t('onboardingV1.paywallSavePercent', {
+                            perMonth: selectedV1Quote.formattedPerMonth,
+                            percent: selectedV1Quote.savePercent,
+                          })}
                     </V1Text>
-                    {activeDuration === 'annual' ? <Badge variant="bestValue" mini /> : null}
                   </View>
-                  <V1Text variant="meta" color="textLo" tabular>
-                    {activeDuration === 'monthly'
-                      ? t('onboardingV1.paywallBilledMonthly')
-                      : t('onboardingV1.paywallSavePercent', {
-                          perMonth: selectedV1Quote.formattedPerMonth,
-                          percent: selectedV1Quote.savePercent,
-                        })}
-                  </V1Text>
-                </View>
-                <View style={styles.priceRightCol}>
-                  {selectedV1Quote.formattedRegular ? (
-                    <V1Text variant="micro" color="textOff" tabular style={styles.strikePrice}>
-                      {selectedV1Quote.formattedRegular}
-                    </V1Text>
-                  ) : null}
-                  {catalogLoading ? (
-                    <Text
-                      testID="paywall-pro-price-placeholder"
-                      variant="micro"
-                      accessibilityLiveRegion="polite"
-                    >
-                      {t('fixes.loadingPrices')}
-                    </Text>
-                  ) : (
-                    <V1Text variant="numM" color="textHi" tabular testID="paywall-selected-price">
-                      {selectedV1Quote.formattedTotal}
-                    </V1Text>
-                  )}
-                </View>
-              </V1Card>
-            ) : catalogLoading && !managing ? (
-              <Text
-                testID="paywall-pro-price-placeholder"
-                variant="micro"
-                accessibilityLiveRegion="polite"
-                style={styles.renewalSentence}
-              >
-                {t('fixes.loadingPrices')}
-              </Text>
-            ) : null}
+                  <View style={styles.priceRightCol}>
+                    {selectedV1Quote.formattedRegular ? (
+                      <V1Text variant="micro" color="textOff" tabular style={styles.strikePrice}>
+                        {selectedV1Quote.formattedRegular}
+                      </V1Text>
+                    ) : null}
+                    {catalogLoading ? (
+                      <Text
+                        testID="paywall-pro-price-placeholder"
+                        variant="micro"
+                        accessibilityLiveRegion="polite"
+                      >
+                        {t('fixes.loadingPrices')}
+                      </Text>
+                    ) : (
+                      <V1Text variant="numM" color="textHi" tabular testID="paywall-selected-price">
+                        {selectedV1Quote.formattedTotal}
+                      </V1Text>
+                    )}
+                  </View>
+                </V1Card>
+              ) : catalogLoading && !managing ? (
+                <Text
+                  testID="paywall-pro-price-placeholder"
+                  variant="micro"
+                  accessibilityLiveRegion="polite"
+                  style={styles.renewalSentence}
+                >
+                  {t('fixes.loadingPrices')}
+                </Text>
+              ) : null}
 
-            <Button
-              variant="primary"
-              label={primaryCtaLabel}
-              onPress={() => void handlePurchase()}
-              disabled={isCtaDisabled}
-              testID="btn-paywall-cta"
-              style={styles.ctaButton}
-            />
-
-            {awaitingEntitlement ? (
               <Button
-                variant="secondary"
-                size="md"
-                label={t('fixes.choosePlanAgain')}
-                onPress={() => {
-                  setAwaitingEntitlement(false);
-                  setStatusMessage(null);
-                }}
-                testID="btn-resume-plan-selection"
+                variant="primary"
+                label={primaryCtaLabel}
+                onPress={() => void handlePurchase()}
+                disabled={isCtaDisabled}
+                testID="btn-paywall-cta"
+                style={styles.ctaButton}
               />
-            ) : null}
 
-            {viewMode === 'compare' ? (
-              <View style={styles.dualLinksRow}>
-                <Pressable
+              {awaitingEntitlement ? (
+                <Button
+                  variant="secondary"
+                  size="md"
+                  label={t('fixes.choosePlanAgain')}
+                  onPress={() => {
+                    setAwaitingEntitlement(false);
+                    setStatusMessage(null);
+                  }}
+                  testID="btn-resume-plan-selection"
+                />
+              ) : null}
+
+              {viewMode === 'compare' ? (
+                <SecondaryButton
+                  title={t('onboardingV1.paywallSeeOtherPlans')}
+                  disabled={actionLoading}
                   onPress={() => {
                     setStatusMessage(null);
                     setViewMode('all_plans');
                   }}
-                  disabled={actionLoading}
-                  accessibilityRole="button"
-                  style={styles.dualLinkHit}
                   testID="btn-see-other-plans"
-                >
-                  <V1Text variant="meta" color="textMid">
-                    {t('onboardingV1.paywallSeeOtherPlans')}
-                  </V1Text>
-                </Pressable>
+                />
+              ) : null}
 
-                <Pressable
-                  onPress={onContinueFree ?? onClose}
-                  disabled={completionPending || actionLoading}
-                  accessibilityRole="button"
-                  style={styles.dualLinkHit}
-                  testID={
-                    onContinueFree
-                      ? 'continue-free-onboarding'
-                      : trialExpired
-                        ? 'continue-free-after-trial'
-                        : 'continue-free-paywall'
-                  }
-                >
-                  <V1Text variant="meta" color="textMid">
-                    {t('onboardingV1.paywallContinueFree')}
-                  </V1Text>
-                </Pressable>
-              </View>
-            ) : (
-              <View style={styles.centeredSecondary}>
-                <Pressable
-                  onPress={onContinueFree ?? onClose}
-                  disabled={completionPending || actionLoading}
-                  accessibilityRole="button"
-                  style={styles.dualLinkHit}
-                  testID={
-                    onContinueFree
-                      ? 'continue-free-onboarding'
-                      : trialExpired
-                        ? 'continue-free-after-trial'
-                        : 'continue-free-paywall'
-                  }
-                >
-                  <V1Text variant="meta" color="textMid">
-                    {t('onboardingV1.paywallContinueFree')}
-                  </V1Text>
-                </Pressable>
-              </View>
-            )}
-
-            <View style={styles.footerLinksRow}>
-              <V1Text variant="micro" color="textLo" style={styles.renewalSentence}>
-                {t(selectedV1Quote.renewalKey)} · {t('proPlan.tax')}
-              </V1Text>
-              <TouchableOpacity
-                onPress={() => openUrl('https://app.calipartner.site/terms')}
-                accessibilityRole="link"
-                style={styles.footerLink}
-                testID="link-paywall-terms"
-              >
-                <V1Text variant="micro" color="textLo">
-                  Terms
+              <View style={styles.footerLinksRow}>
+                <V1Text variant="micro" color="textLo" style={styles.renewalSentence}>
+                  {t(selectedV1Quote.renewalKey)} · {t('proPlan.tax')}
                 </V1Text>
-              </TouchableOpacity>
-              <V1Text variant="micro" color="textOff">
-                •
-              </V1Text>
-              <TouchableOpacity
-                onPress={() => openUrl('https://app.calipartner.site/privacy')}
-                accessibilityRole="link"
-                style={styles.footerLink}
-                testID="link-paywall-privacy"
-              >
-                <V1Text variant="micro" color="textLo">
-                  Privacy
+                <TouchableOpacity
+                  onPress={() => openUrl('https://app.calipartner.site/terms')}
+                  accessibilityRole="link"
+                  style={styles.footerLink}
+                  testID="link-paywall-terms"
+                >
+                  <V1Text variant="micro" color="textLo">
+                    Terms
+                  </V1Text>
+                </TouchableOpacity>
+                <V1Text variant="micro" color="textOff">
+                  •
                 </V1Text>
-              </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => openUrl('https://app.calipartner.site/privacy')}
+                  accessibilityRole="link"
+                  style={styles.footerLink}
+                  testID="link-paywall-privacy"
+                >
+                  <V1Text variant="micro" color="textLo">
+                    Privacy
+                  </V1Text>
+                </TouchableOpacity>
+              </View>
             </View>
           </View>
 
@@ -1064,8 +1011,6 @@ export function PaywallModal({
   );
 }
 
-const PRO_COL_WIDTH = 72;
-
 const createStyles = (dark: ReturnType<typeof useAppearance>['colors']) =>
   StyleSheet.create({
     safeArea: {
@@ -1097,87 +1042,31 @@ const createStyles = (dark: ReturnType<typeof useAppearance>['colors']) =>
       justifyContent: 'center',
       paddingHorizontal: v1Space.xs,
     },
+    continueFreePill: {
+      minHeight: 36,
+      paddingHorizontal: v1Space.md,
+      borderRadius: v1Radius.full,
+      backgroundColor: v1Colors.s2,
+      borderWidth: v1Borders.width,
+      borderColor: v1Colors.hairline,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     scrollContent: {
       paddingHorizontal: v1Layout.screenPaddingX,
       paddingTop: v1Space.md,
-      paddingBottom: v1Space.xl,
+    },
+    compareScrollPad: {
+      paddingBottom: 280,
+    },
+    allPlansScrollPad: {
+      paddingBottom: 190,
     },
     statusBanner: {
       padding: space[3],
       marginBottom: space[3],
       backgroundColor: dark.s2,
       borderRadius: v1Radius.card,
-    },
-    tableWrapper: {
-      position: 'relative',
-    },
-    proHighlightColumn: {
-      position: 'absolute',
-      top: 0,
-      bottom: 0,
-      right: 0,
-      width: PRO_COL_WIDTH,
-      backgroundColor: v1Colors.s1,
-      borderRadius: v1Radius.control,
-      borderWidth: v1Borders.width,
-      borderColor: v1Colors.hairlineLit,
-    },
-    tableHeaderRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingVertical: v1Space.md,
-    },
-    tableRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingVertical: v1Space.sm + 2,
-      minHeight: 40,
-    },
-    tableRowDivider: {
-      borderBottomWidth: v1Borders.width,
-      borderBottomColor: v1Colors.s2,
-    },
-    featureCol: {
-      flex: 1,
-      paddingRight: v1Space.sm,
-    },
-    featureTitleWrap: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: v1Space.xs + 2,
-      flexWrap: 'wrap',
-    },
-    featureText: {
-      fontFamily: v1Fonts.medium,
-      fontSize: 13,
-      lineHeight: 18,
-    },
-    freeCol: {
-      width: 56,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    proCol: {
-      width: PRO_COL_WIDTH,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    centerText: {
-      textAlign: 'center',
-      fontSize: 12,
-    },
-    proValueText: {
-      fontFamily: v1Fonts.bold,
-      fontSize: 12,
-      textAlign: 'center',
-    },
-    proCheckDot: {
-      width: 20,
-      height: 20,
-      borderRadius: v1Radius.full,
-      backgroundColor: v1Colors.apricot,
-      alignItems: 'center',
-      justifyContent: 'center',
     },
     planCardsList: {
       gap: v1Space.md,
@@ -1212,16 +1101,20 @@ const createStyles = (dark: ReturnType<typeof useAppearance>['colors']) =>
       textAlign: 'center',
       marginTop: v1Space.xl,
     },
-    centeredSecondary: {
-      alignItems: 'center',
-    },
-    ctaBottomBar: {
+    floatingDockOuter: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: 0,
       paddingHorizontal: v1Layout.screenPaddingX,
-      paddingTop: v1Space.md,
       paddingBottom: v1Space.md,
-      borderTopWidth: v1Borders.width,
-      borderTopColor: v1Colors.s2,
-      backgroundColor: v1Colors.bg0,
+    },
+    floatingDockCard: {
+      backgroundColor: v1Colors.glassMax,
+      borderWidth: v1Borders.width,
+      borderColor: v1Colors.hairlineLit,
+      borderRadius: v1Radius.heroCard,
+      padding: v1Space.md,
       gap: v1Space.sm,
     },
     summaryOfferCard: {
@@ -1244,17 +1137,6 @@ const createStyles = (dark: ReturnType<typeof useAppearance>['colors']) =>
     },
     ctaButton: {
       width: '100%',
-    },
-    dualLinksRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: v1Space.xs,
-    },
-    dualLinkHit: {
-      minHeight: v1Layout.minTouchTarget,
-      justifyContent: 'center',
-      paddingHorizontal: v1Space.xs,
     },
     renewalSentence: {
       textAlign: 'center',

@@ -158,6 +158,15 @@ export async function runSquadTrialLifecycleTests(db) {
       ]);
       assert.equal(reqTransfer.status, 'requested');
 
+      // Member 2 cannot re-enable the locked room with a free 7-day trial until someone pays
+      await admin();
+      await db.query(
+        "insert into public.entitlements(user_id,tier,period,source,status,trial_started_at,period_end) values($1,'plus','monthly','none','trial',now(),now()+interval '7 days') on conflict(user_id) do update set tier='plus',source='none',status='trial',period_end=excluded.period_end",
+        [uid(2)],
+      );
+      await user(2);
+      await rejects(() => db.query('select public.sponsor_room($1)', [rid(1)]), /PLAN_REQUIRED/);
+
       // Member 2 sees pending transfer in get_my_rooms and takes over after buying Pro
       await user(2);
       const memberRooms = await scalar('select public.get_my_rooms()');

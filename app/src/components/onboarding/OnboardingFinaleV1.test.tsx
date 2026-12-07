@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   profile: null as { id: string; username: string; country?: string } | null,
   offerings: null as unknown,
   hasActiveAccess: false,
+  entitlement: null as { tier: string; status: string } | null,
 }));
 
 vi.mock('react-native', () => ({
@@ -50,6 +51,7 @@ vi.mock('@calipartner/ui/v1', async () => {
     AppleIcon: 'AppleIcon',
     AvatarRing: 'AvatarRing',
     Badge: 'Badge',
+    BellIcon: 'BellIcon',
     BrandRingMark: 'BrandRingMark',
     CameraIcon: 'CameraIcon',
     Card: ({ children, ...rest }: Record<string, unknown>) =>
@@ -63,13 +65,17 @@ vi.mock('@calipartner/ui/v1', async () => {
     IconButton: 'IconButton',
     Input: 'Input',
     LinkButton: 'LinkButton',
+    LockIcon: 'LockIcon',
     NotificationPreview: 'NotificationPreview',
+    PinIcon: 'PinIcon',
     PrimaryButton: 'PrimaryButton',
     Radio: 'Radio',
     ScanIcon: 'ScanIcon',
     ScreenTitle: 'ScreenTitle',
+    SecondaryButton: 'SecondaryButton',
     SocialButton: 'SocialButton',
     SquadIcon: 'SquadIcon',
+    StarIcon: 'StarIcon',
     SwitchRow: 'SwitchRow',
     Text: 'Text',
     UtensilsIcon: 'UtensilsIcon',
@@ -94,6 +100,7 @@ vi.mock('@/hooks/useSubscription', () => ({
     restore: mocks.restore,
     refresh: mocks.refresh,
     hasActiveAccess: mocks.hasActiveAccess,
+    entitlement: mocks.entitlement,
     loading: false,
   }),
 }));
@@ -151,6 +158,7 @@ beforeEach(() => {
   mocks.os = 'ios';
   mocks.profile = null;
   mocks.hasActiveAccess = false;
+  mocks.entitlement = null;
   mocks.checkAvailability.mockResolvedValue(true);
   mocks.restore.mockResolvedValue(false);
   mocks.purchase.mockResolvedValue('verified');
@@ -225,7 +233,10 @@ describe('Onboarding Screens 16–25 Design System v1 components', () => {
     });
 
     expect(byId('onboarding-screen-paywall')).toBeTruthy();
-    expect(byId('paywall-header').props.title).toBe('Everything in Pro');
+    expect(byId('paywall-header').props.title).toBe('Your free trial');
+    expect(byId('paywall-trial-timeline')).toBeTruthy();
+    expect(byId('paywall-team-note')).toBeTruthy();
+    expect(byId('paywall-features-list')).toBeTruthy();
 
     // Open Screen 23 All plans via "See other plans"
     await act(async () => byId('btn-see-other-plans').props.onPress());
@@ -238,11 +249,21 @@ describe('Onboarding Screens 16–25 Design System v1 components', () => {
     expect(mocks.purchase).toHaveBeenCalled();
     expect(onPro).toHaveBeenCalledOnce();
 
-    // Navigate back to compare and tap Continue with Free
+    // Navigate back and tap Continue free pill
     await act(async () => byId('btn-all-plans-back').props.onPress());
     expect(byId('onboarding-screen-paywall')).toBeTruthy();
     await act(async () => byId('continue-free-onboarding').props.onPress());
     expect(onFree).toHaveBeenCalledOnce();
+
+    // Subscribed Pro users never see the paywall step
+    const onProSkip = vi.fn();
+    mocks.hasActiveAccess = true;
+    mocks.entitlement = { tier: 'pro', status: 'paid' };
+    await act(async () => {
+      tree.update(<PaywallV1Step onContinueProSuccess={onProSkip} onContinueFree={onFree} />);
+    });
+    expect(tree.toJSON()).toBeNull();
+    expect(onProSkip).toHaveBeenCalledOnce();
   });
 
   it('renders Screen 24 Profile setup with handle preview and optional photo picker', async () => {

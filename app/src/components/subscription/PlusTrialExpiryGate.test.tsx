@@ -6,6 +6,9 @@ const api = vi.hoisted(() => ({
   route: '(tabs)',
 }));
 vi.mock('@/hooks/usePlusTrial', () => ({ usePlusTrial: () => ({ offer: api.offer }) }));
+vi.mock('@/hooks/useSubscription', () => ({
+  useSubscription: () => ({ currentTier: 'free', hasActiveAccess: false, isTrial: false }),
+}));
 vi.mock('expo-router', () => ({ useSegments: () => [api.route] }));
 vi.mock('@/components/rooms/PaywallModal', () => ({ PaywallModal: 'PaywallModal' }));
 import { PlusTrialExpiryGate } from './PlusTrialExpiryGate';
