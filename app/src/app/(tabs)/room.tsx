@@ -34,6 +34,8 @@ import { useRoomRequests } from '@/hooks/useRoomRequests';
 import { useFriends } from '@/hooks/useFriends';
 import { useSubscription } from '@/hooks/useSubscription';
 import { useRoomChat } from '@/hooks/useRoomChat';
+import { OfflineRefreshPill } from '@/components/OfflineRefreshPill';
+import { useNetworkStatus } from '@/hooks/useNetworkStatus';
 import { useSquadActivity, useSquadToday } from '@/hooks/useSquad';
 import { closeBrowserModalsThen, useBrowserModalBack } from '@/hooks/useBrowserModalBack';
 import { ChatView } from '@/components/chat';
@@ -132,6 +134,7 @@ export default function RoomScreen() {
   const roomId = room?.id ?? null;
 
   const { snapshot, refresh: refreshSnapshot } = useRoomSnapshot(roomId, visible, { pageSize: 20 });
+  const { isOnline } = useNetworkStatus();
   const squad = useSquadToday(roomId, visible);
   const activity = useSquadActivity(roomId, visible);
   const actions = useRoomActions(roomId);
@@ -471,13 +474,19 @@ export default function RoomScreen() {
             </V1Text>
           ) : roomsHook.error && !room ? (
             <View style={localStyles.emptyStateCard}>
-              <Text accessibilityRole="alert">{t('common.errorBody')}</Text>
-              <Button
-                variant="secondary"
-                label={t('common.retry')}
-                onPress={() => void refresh()}
-                testID="retry-room-list"
-              />
+              {isOnline === false ? (
+                <OfflineRefreshPill testID="room-offline-pill" />
+              ) : (
+                <>
+                  <Text accessibilityRole="alert">{t('common.errorBody')}</Text>
+                  <Button
+                    variant="secondary"
+                    label={t('common.retry')}
+                    onPress={() => void refresh()}
+                    testID="retry-room-list"
+                  />
+                </>
+              )}
             </View>
           ) : !room ? (
             <View style={localStyles.emptyStateCard}>
@@ -539,15 +548,21 @@ export default function RoomScreen() {
             />
           ) : waiting ? (
             <DormantWaitingState roomCode={room.code} />
-          ) : squad.error ? (
+          ) : squad.error && !squad.data ? (
             <View style={localStyles.emptyStateCard}>
-              <Text accessibilityRole="alert">{t('common.errorBody')}</Text>
-              <Button
-                variant="secondary"
-                label={t('common.retry')}
-                onPress={() => void squad.refresh()}
-                testID="retry-squad-today"
-              />
+              {isOnline === false ? (
+                <OfflineRefreshPill testID="room-offline-pill" />
+              ) : (
+                <>
+                  <Text accessibilityRole="alert">{t('common.errorBody')}</Text>
+                  <Button
+                    variant="secondary"
+                    label={t('common.retry')}
+                    onPress={() => void squad.refresh()}
+                    testID="retry-squad-today"
+                  />
+                </>
+              )}
             </View>
           ) : squad.loading && !squad.data ? (
             <V1Text variant="body" color="textLo">
@@ -563,6 +578,11 @@ export default function RoomScreen() {
             </View>
           ) : (
             <View style={localStyles.stack}>
+              {isOnline === false ? (
+                <View style={{ marginBottom: v1Space.xs }}>
+                  <OfflineRefreshPill testID="room-offline-pill" />
+                </View>
+              ) : null}
               <SquadTrialCardV1
                 room={room}
                 isOwner={room.role === 'host'}

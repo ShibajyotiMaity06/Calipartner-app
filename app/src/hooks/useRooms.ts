@@ -2,6 +2,7 @@ import { invalidateReadCache } from '@/services/readCache';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { generateClientUuid } from '@/services/foodService';
 import { getSupabase } from '@/lib/supabase';
+import { runWithActionRateLimit } from '@/lib/rateLimit';
 import {
   createRoom as apiCreateRoom,
   createTrialSquad as apiCreateTrialSquad,
@@ -68,71 +69,83 @@ export function useRooms() {
   const createRequest = useRef<{ name: string; id: string } | null>(null);
   const createRoom = useCallback(
     async (name: string, friendIds?: string[]) => {
-      setError(null);
-      try {
-        const supabase = getSupabase();
-        if (createRequest.current?.name !== name)
-          createRequest.current = { name, id: generateClientUuid() };
-        const result = await apiCreateRoom(
-          supabase,
-          name,
-          undefined,
-          createRequest.current.id,
-          friendIds,
-        );
-        createRequest.current = null;
-        invalidateReadCache('rooms');
-        invalidateReadCache('room-snapshot:');
-        invalidateReadCache('squad');
-        await refresh();
-        return result;
-      } catch (err: unknown) {
-        const serviceErr = err instanceof RoomServiceError ? err : parseRoomError(err);
-        setError(serviceErr);
-        throw serviceErr;
-      }
+      const guarded = await runWithActionRateLimit('rooms.create', 1000, async () => {
+        setError(null);
+        try {
+          const supabase = getSupabase();
+          if (createRequest.current?.name !== name)
+            createRequest.current = { name, id: generateClientUuid() };
+          const result = await apiCreateRoom(
+            supabase,
+            name,
+            undefined,
+            createRequest.current.id,
+            friendIds,
+          );
+          createRequest.current = null;
+          invalidateReadCache('rooms');
+          invalidateReadCache('room-snapshot:');
+          invalidateReadCache('squad');
+          await refresh();
+          return result;
+        } catch (err: unknown) {
+          const serviceErr = err instanceof RoomServiceError ? err : parseRoomError(err);
+          setError(serviceErr);
+          throw serviceErr;
+        }
+      });
+      if (!guarded) throw parseRoomError('RATE_LIMITED');
+      return guarded;
     },
     [refresh],
   );
 
   const joinByCode = useCallback(
     async (code: string) => {
-      setError(null);
-      try {
-        const supabase = getSupabase();
-        const result = await apiJoinRoomByCode(supabase, code);
-        invalidateReadCache('rooms');
-        invalidateReadCache('room-snapshot:');
-        invalidateReadCache('squad');
-        await refresh();
-        return result;
-      } catch (err: unknown) {
-        const serviceErr = err instanceof RoomServiceError ? err : parseRoomError(err);
-        setError(serviceErr);
-        throw serviceErr;
-      }
+      const guarded = await runWithActionRateLimit('rooms.join', 1000, async () => {
+        setError(null);
+        try {
+          const supabase = getSupabase();
+          const result = await apiJoinRoomByCode(supabase, code);
+          invalidateReadCache('rooms');
+          invalidateReadCache('room-snapshot:');
+          invalidateReadCache('squad');
+          await refresh();
+          return result;
+        } catch (err: unknown) {
+          const serviceErr = err instanceof RoomServiceError ? err : parseRoomError(err);
+          setError(serviceErr);
+          throw serviceErr;
+        }
+      });
+      if (!guarded) throw parseRoomError('RATE_LIMITED');
+      return guarded;
     },
     [refresh],
   );
 
   const createTrialSquad = useCallback(
     async (name: string, friendIds?: string[]) => {
-      setError(null);
-      try {
-        const supabase = getSupabase();
-        const result = await apiCreateTrialSquad(supabase, name, {
-          friendIds,
-        });
-        invalidateReadCache('rooms');
-        invalidateReadCache('room-snapshot:');
-        invalidateReadCache('squad');
-        await refresh();
-        return result;
-      } catch (err: unknown) {
-        const serviceErr = err instanceof RoomServiceError ? err : parseRoomError(err);
-        setError(serviceErr);
-        throw serviceErr;
-      }
+      const guarded = await runWithActionRateLimit('rooms.createTrial', 1000, async () => {
+        setError(null);
+        try {
+          const supabase = getSupabase();
+          const result = await apiCreateTrialSquad(supabase, name, {
+            friendIds,
+          });
+          invalidateReadCache('rooms');
+          invalidateReadCache('room-snapshot:');
+          invalidateReadCache('squad');
+          await refresh();
+          return result;
+        } catch (err: unknown) {
+          const serviceErr = err instanceof RoomServiceError ? err : parseRoomError(err);
+          setError(serviceErr);
+          throw serviceErr;
+        }
+      });
+      if (!guarded) throw parseRoomError('RATE_LIMITED');
+      return guarded;
     },
     [refresh],
   );

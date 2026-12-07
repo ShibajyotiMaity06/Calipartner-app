@@ -36,6 +36,7 @@ import {
   radius,
   space,
 } from '@calipartner/ui/v1';
+import { OfflineRefreshPill } from '@/components/OfflineRefreshPill';
 import { Companion } from '@/components/companions/Companion';
 import { FastingTimerModal } from '@/components/fasting/FastingTimerModal';
 import { SquadMemberSheetV1 } from '@/components/rooms/SquadV1Components';
@@ -43,6 +44,7 @@ import { WorkoutHubModal } from '@/components/workouts/WorkoutHubModal';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCompanion } from '@/hooks/useCompanion';
 import { useFasting } from '@/hooks/useFasting';
+import { useNetworkStatus } from '@/hooks/useNetworkStatus';
 import { useSquadMentions, useSquadToday } from '@/hooks/useSquad';
 import { getLocale, t } from '@/i18n';
 import { workoutEvents } from '@/services/workoutEvents';
@@ -511,6 +513,7 @@ export function TodaySquadCardV1({
   onRetry,
 }: TodaySquadCardV1Props): React.JSX.Element {
   const router = useRouter();
+  const { isOnline } = useNetworkStatus();
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [activeMember, setActiveMember] = useState<RankedSquadMember | null>(null);
   const safeIndex = Math.min(selectedIndex, Math.max(0, rooms.length - 1));
@@ -532,11 +535,15 @@ export function TodaySquadCardV1({
   if (error && !rooms.length) {
     return (
       <Card variant="hero" style={styles.squadCard} testID="today-squad-card">
-        <Pressable onPress={onRetry} accessibilityRole="button" testID="home-squad-retry">
-          <Text variant="meta" color="danger">
-            {`${t('repairs.squadError')} · ${t('common.retry')}`}
-          </Text>
-        </Pressable>
+        {isOnline === false ? (
+          <OfflineRefreshPill testID="today-squad-offline-pill" />
+        ) : (
+          <Pressable onPress={onRetry} accessibilityRole="button" testID="home-squad-retry">
+            <Text variant="meta" color="danger">
+              {`${t('repairs.squadError')} · ${t('common.retry')}`}
+            </Text>
+          </Pressable>
+        )}
       </Card>
     );
   }
@@ -628,6 +635,12 @@ export function TodaySquadCardV1({
           </Pressable>
         </View>
       </View>
+
+      {isOnline === false ? (
+        <View style={{ marginBottom: space.sm }}>
+          <OfflineRefreshPill testID="today-squad-offline-pill" />
+        </View>
+      ) : null}
 
       <View style={styles.squadRingsRow}>
         {members.slice(0, 4).map((member) => {

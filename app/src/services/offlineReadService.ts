@@ -63,8 +63,22 @@ export async function cachedRead<T>(
         .catch(() => undefined);
       return data;
     } catch (error) {
-      // A permission/entitlement response is authoritative. Never serve an older projection for it.
-      if (!(await isDeviceOffline())) {
+      const msg =
+        error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+      const isNetworkFailure =
+        (await isDeviceOffline()) ||
+        msg.includes('network') ||
+        msg.includes('fetch') ||
+        msg.includes('timeout') ||
+        msg.includes('abort');
+      if (isNetworkFailure) {
+        const row = await db.getFirstAsync<{ payload: string }>(
+          'SELECT * FROM local_social_cache WHERE owner_id = ? AND cache_key = ?',
+          [owner, key],
+        );
+        if (row) return JSON.parse(row.payload) as T;
+      } else {
+        // A permission/entitlement response is authoritative. Never serve an older projection for it.
         invalidateReadCache('', owner);
         await db.runAsync('DELETE FROM local_social_cache WHERE owner_id = ?', [owner]);
       }

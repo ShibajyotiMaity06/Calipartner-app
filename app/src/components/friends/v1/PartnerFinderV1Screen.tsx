@@ -30,7 +30,9 @@ import {
   radius,
   space,
 } from '@calipartner/ui/v1';
+import { OfflineRefreshPill } from '@/components/OfflineRefreshPill';
 import { useAuth } from '@/contexts/AuthContext';
+import { useNetworkStatus } from '@/hooks/useNetworkStatus';
 import { t } from '@/i18n';
 import {
   browsePartnerFinder,
@@ -52,6 +54,7 @@ export function PartnerFinderV1Screen({
 }: PartnerFinderV1ScreenProps): React.JSX.Element {
   const router = useRouter();
   const { user } = useAuth();
+  const { isOnline } = useNetworkStatus();
   const userId = user?.id ?? '';
 
   const [finderTab, setFinderTab] = useState<'people' | 'squads'>(initialTab);
@@ -334,7 +337,11 @@ export function PartnerFinderV1Screen({
           </Pressable>
         </View>
 
-        {error ? (
+        {isOnline === false ? (
+          <View style={styles.noticeRow}>
+            <OfflineRefreshPill testID="friends-offline-pill" />
+          </View>
+        ) : error ? (
           <View style={styles.noticeRow}>
             <Text variant="meta" color={colors.danger}>
               {error}

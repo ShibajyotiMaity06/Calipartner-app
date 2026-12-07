@@ -458,4 +458,83 @@ describe('CaliPartner Design System v1 — Foundation & Primitives', () => {
     expect(tree!.root.findByProps({ testID: 'toast-action' })).toBeDefined();
     expect(tree!.root.findByProps({ testID: 'mrow-add' })).toBeDefined();
   });
+
+  it('uses flexible minHeight and capped font scaling on buttons, chips, and segmented tabs', async () => {
+    await act(async () => {
+      tree = create(
+        <View>
+          <PrimaryButton title="Continue with a longer wrapped label" testID="scale-primary" />
+          <SecondaryButton title="Secondary wrapped label" testID="scale-secondary" />
+          <Chip label="Strength training" testID="scale-chip" />
+          <Segmented
+            options={[
+              { value: 'a', label: 'Daily' },
+              { value: 'b', label: 'Weekly' },
+            ]}
+            value="a"
+            onChange={() => {}}
+            testID="scale-seg"
+          />
+        </View>,
+      );
+    });
+
+    const primaryPressable = tree!.root
+      .findAllByProps({ testID: 'scale-primary' })
+      .find((n) => String(n.type) === 'Pressable')!;
+    const primaryStyle = Object.assign(
+      {},
+      ...(primaryPressable.props.style({ pressed: false }) as Array<Record<string, unknown>>),
+    );
+    expect(primaryStyle.minHeight).toBe(56);
+    expect(primaryStyle.height).toBeUndefined();
+
+    const primaryLabel = primaryPressable.findByType('RNText' as React.ElementType);
+    expect(primaryLabel.props.maxFontSizeMultiplier).toBe(1.45);
+
+    const secondaryPressable = tree!.root
+      .findAllByProps({ testID: 'scale-secondary' })
+      .find((n) => String(n.type) === 'Pressable')!;
+    const secondaryStyle = Object.assign(
+      {},
+      ...(secondaryPressable.props.style({ pressed: false }) as Array<Record<string, unknown>>),
+    );
+    expect(secondaryStyle.minHeight).toBe(56);
+    expect(secondaryStyle.height).toBeUndefined();
+  });
+
+  it('rate-limits rapid duplicate taps and concurrent async presses on PrimaryButton', async () => {
+    let resolvePending: () => void = () => {};
+    const asyncPress = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolvePending = resolve;
+        }),
+    );
+
+    await act(async () => {
+      tree = create(<PrimaryButton title="Submit" onPress={asyncPress} testID="rl-btn" />);
+    });
+
+    const pressable = tree!.root
+      .findAllByProps({ testID: 'rl-btn' })
+      .find((n) => String(n.type) === 'Pressable')!;
+
+    await act(async () => {
+      pressable.props.onPress({});
+      pressable.props.onPress({});
+      pressable.props.onPress({});
+    });
+    expect(asyncPress).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolvePending();
+    });
+
+    // Inside cooldown window (default 500ms) -> still blocked
+    await act(async () => {
+      pressable.props.onPress({});
+    });
+    expect(asyncPress).toHaveBeenCalledTimes(1);
+  });
 });

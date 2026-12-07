@@ -550,7 +550,13 @@ export function FloatingTabBar({
                   {badgeCount > 0 && !active ? <View style={styles.tabBadgeDot} /> : null}
                 </View>
                 {active ? (
-                  <Text variant="tabLabel" color="textHi" numberOfLines={1}>
+                  <Text
+                    variant="tabLabel"
+                    color="textHi"
+                    numberOfLines={1}
+                    maxFontSizeMultiplier={1.2}
+                    style={styles.tabLabelFlex}
+                  >
                     {tab.label}
                   </Text>
                 ) : null}
@@ -774,13 +780,17 @@ const styles = StyleSheet.create({
   },
   tabSlot: {
     minWidth: 48,
-    height: 48,
+    minHeight: 48,
     borderRadius: radius.heroCard,
     paddingHorizontal: space.md,
+    paddingVertical: space.xs,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: space.sm,
+  },
+  tabLabelFlex: {
+    flexShrink: 1,
   },
   tabSlotActive: {
     flex: 1,

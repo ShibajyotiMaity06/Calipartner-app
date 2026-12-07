@@ -42,7 +42,7 @@ export function buildTrialDay5Email(target: Day5EmailTarget): {
     '',
     `A quick heads-up: ${squad}'s 7-day free trial ends in 2 days (on ${endsDate}).`,
     '',
-    `If you don't upgrade to CaliPartner Pro by ${endsDate}, the squad will pause — leaderboard, chat, and Compare will wait until you resume or another member takes over ownership. ${membersLine}`,
+    `Upgrade to CaliPartner Pro by ${endsDate} to keep enjoying full CaliPartner and stop your rooms from getting frozen. Once frozen, leaderboard, chat, and Compare stay locked for every member until someone upgrades or you transfer ownership. ${membersLine}`,
     '',
     'Open CaliPartner -> Squad to upgrade to Pro or transfer ownership to another member.',
     '',
@@ -65,7 +65,7 @@ export function buildTrialDay5Email(target: Day5EmailTarget): {
         <strong>${escapeHtml(squad)}</strong> finishes its 7-day free trial on <strong>${escapeHtml(endsDate)}</strong>.
       </p>
       <p style="color:#C9BCAC; line-height:1.5; margin:0 0 16px;">
-        If you don't upgrade to Pro before then, the squad will pause — leaderboard, chat, and Compare stay locked until you resume with Pro or transfer ownership to another member. ${escapeHtml(membersLine)}
+        Upgrade to CaliPartner Pro before <strong>${escapeHtml(endsDate)}</strong> to keep enjoying full CaliPartner and stop your rooms from getting frozen. Once frozen, leaderboard, chat, and Compare stay locked until someone upgrades or you transfer ownership. ${escapeHtml(membersLine)}
       </p>
       <a href="https://app.calipartner.site/room" style="display:inline-block; background:#F4B67D; color:#1C1109; text-decoration:none; font-weight:700; padding:12px 20px; border-radius:999px;">Keep your squad going with Pro</a>
       <p style="color:#9A8E7F; font-size:12px; margin:20px 0 0;">Everyone can keep logging food and workouts for free even while a squad is paused.</p>

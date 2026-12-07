@@ -43,7 +43,9 @@ import {
   radius,
   space,
 } from '@calipartner/ui/v1';
+import { OfflineRefreshPill } from '@/components/OfflineRefreshPill';
 import { useAuth } from '@/contexts/AuthContext';
+import { useNetworkStatus } from '@/hooks/useNetworkStatus';
 import { t } from '@/i18n';
 import { feedPostLink } from '@/services/feedLinks';
 import {
@@ -275,6 +277,7 @@ function FeedMediaPreview({ post }: { post: FeedPost }) {
 export function FeedTabV1(): React.JSX.Element {
   const router = useRouter();
   const { user, profile, isLoading } = useAuth();
+  const { isOnline } = useNetworkStatus();
   const insets = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
 
@@ -686,14 +689,20 @@ export function FeedTabV1(): React.JSX.Element {
             </View>
           ) : error ? (
             <Card style={styles.statusCard}>
-              <Text variant="body" color="danger" accessibilityRole="alert">
-                {error}
-              </Text>
-              <SecondaryButton
-                title={t('common.retry')}
-                onPress={() => void loadFeed()}
-                testID="feed-retry"
-              />
+              {isOnline === false ? (
+                <OfflineRefreshPill testID="feed-offline-pill" />
+              ) : (
+                <>
+                  <Text variant="body" color="danger" accessibilityRole="alert">
+                    {error}
+                  </Text>
+                  <SecondaryButton
+                    title={t('common.retry')}
+                    onPress={() => void loadFeed()}
+                    testID="feed-retry"
+                  />
+                </>
+              )}
             </Card>
           ) : (
             <Card style={styles.statusCard}>

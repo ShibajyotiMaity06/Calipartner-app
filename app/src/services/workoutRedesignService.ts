@@ -1,4 +1,5 @@
 import { getSupabase } from '@/lib/supabase';
+import { isDeviceOffline } from './networkService';
 import {
   type AiWorkoutInputs,
   type CatalogExercise,
@@ -11,6 +12,64 @@ import {
   addCooldownMonths,
 } from '@calipartner/core';
 import { workoutEvents } from './workoutEvents';
+
+async function resolveWorkoutUserId(): Promise<string | null> {
+  const supabase = getSupabase();
+  if (await isDeviceOffline()) {
+    try {
+      const [{ AUTH_STORAGE_KEY, sessionStorage }, { readOfflineSession }] = await Promise.all([
+        import('@/lib/supabase'),
+        import('./sessionPersistence'),
+      ]);
+      const offline = sessionStorage
+        ? await readOfflineSession(sessionStorage, AUTH_STORAGE_KEY).catch(() => null)
+        : null;
+      return offline?.user?.id ?? null;
+    } catch {
+      return null;
+    }
+  }
+  try {
+    const { data } = await supabase.auth.getUser();
+    if (data?.user?.id) return data.user.id;
+  } catch {
+    // Fall back to cached offline session on transient auth fetch errors.
+  }
+  try {
+    const [{ AUTH_STORAGE_KEY, sessionStorage }, { readOfflineSession }] = await Promise.all([
+      import('@/lib/supabase'),
+      import('./sessionPersistence'),
+    ]);
+    const offline = sessionStorage
+      ? await readOfflineSession(sessionStorage, AUTH_STORAGE_KEY).catch(() => null)
+      : null;
+    return offline?.user?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function readWorkoutCache<T>(userId: string, key: string): Promise<T | null> {
+  try {
+    const { secureStoreAdapter } = await import('@/lib/secureStore');
+    const raw = await secureStoreAdapter.getItem(`calipartner.workout_cache.${userId}.${key}`);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function writeWorkoutCache(userId: string, key: string, value: unknown): Promise<void> {
+  try {
+    const { secureStoreAdapter } = await import('@/lib/secureStore');
+    await secureStoreAdapter.setItem(
+      `calipartner.workout_cache.${userId}.${key}`,
+      JSON.stringify(value),
+    );
+  } catch {
+    // Non-fatal cache write
+  }
+}
 
 export interface WorkoutEligibilityResponse {
   eligible: boolean;
@@ -108,6 +167,7 @@ let inMemoryActiveSession: ActiveWorkoutSession | null = null;
 const inMemoryCompletedSessions: ActiveWorkoutSession[] = [];
 
 export const workoutRedesignService = {
+  resolveUserId: resolveWorkoutUserId,
   async fetchEligibility(): Promise<WorkoutEligibilityResponse> {
     const supabase = getSupabase();
     try {
@@ -467,26 +527,38 @@ export const workoutRedesignService = {
   },
 
   async fetchWorkoutSettings(): Promise<WorkoutSettings> {
-    const supabase = getSupabase();
-    const { data: authData } = await supabase.auth.getUser();
-    if (!authData?.user) return localSettings;
+    const userId = await resolveWorkoutUserId();
+    if (!userId) return localSettings;
 
-    const { data } = await supabase
-      .from('workout_settings')
-      .select('*')
-      .eq('user_id', authData.user.id)
-      .maybeSingle();
-
-    if (data) {
-      localSettings = {
-        weight_unit: data.weight_unit === 'lb' || data.weight_unit === 'lbs' ? 'lbs' : 'kg',
-        rest_timer_sound: (data.rest_sound ?? data.rest_timer_sound) !== false,
-        rest_timer_vibrate: (data.rest_haptics ?? data.rest_timer_vibrate) !== false,
-        auto_start_rest_timer: (data.auto_start_rest ?? data.auto_start_rest_timer) !== false,
-        keep_screen_awake: data.keep_screen_awake !== false,
-      };
+    if (await isDeviceOffline()) {
+      const cached = await readWorkoutCache<WorkoutSettings>(userId, 'settings');
+      return cached ?? localSettings;
     }
-    return localSettings;
+
+    try {
+      const supabase = getSupabase();
+      const { data, error } = await supabase
+        .from('workout_settings')
+        .select('*')
+        .eq('user_id', userId)
+        .maybeSingle();
+
+      if (error) throw error;
+      if (data) {
+        localSettings = {
+          weight_unit: data.weight_unit === 'lb' || data.weight_unit === 'lbs' ? 'lbs' : 'kg',
+          rest_timer_sound: (data.rest_sound ?? data.rest_timer_sound) !== false,
+          rest_timer_vibrate: (data.rest_haptics ?? data.rest_timer_vibrate) !== false,
+          auto_start_rest_timer: (data.auto_start_rest ?? data.auto_start_rest_timer) !== false,
+          keep_screen_awake: data.keep_screen_awake !== false,
+        };
+        await writeWorkoutCache(userId, 'settings', localSettings);
+      }
+      return localSettings;
+    } catch {
+      const cached = await readWorkoutCache<WorkoutSettings>(userId, 'settings');
+      return cached ?? localSettings;
+    }
   },
 
   async updateWorkoutSettings(updates: Partial<WorkoutSettings>): Promise<WorkoutSettings> {
@@ -509,70 +581,84 @@ export const workoutRedesignService = {
   },
 
   async fetchActivePlan(): Promise<GeneratedWorkoutPlan | null> {
-    const supabase = getSupabase();
-    const { data: authData } = await supabase.auth.getUser();
-    if (!authData?.user) return null;
+    const userId = await resolveWorkoutUserId();
+    if (!userId) return null;
 
-    const { data: planData } = await supabase
-      .from('user_workout_plans')
-      .select('id, name, source, ai_inputs, status')
-      .eq('user_id', authData.user.id)
-      .eq('status', 'active')
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    if (await isDeviceOffline()) {
+      return readWorkoutCache<GeneratedWorkoutPlan | null>(userId, 'active_plan');
+    }
 
-    if (!planData) return null;
+    try {
+      const supabase = getSupabase();
+      const { data: planData, error: planErr } = await supabase
+        .from('user_workout_plans')
+        .select('id, name, source, ai_inputs, status')
+        .eq('user_id', userId)
+        .eq('status', 'active')
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
 
-    const { data: daysData } = await supabase
-      .from('plan_days')
-      .select('id, weekday, is_rest, name')
-      .eq('plan_id', planData.id)
-      .order('weekday');
+      if (planErr) throw planErr;
+      if (!planData) {
+        await writeWorkoutCache(userId, 'active_plan', null);
+        return null;
+      }
 
-    if (!daysData || daysData.length === 0) return null;
+      const { data: daysData } = await supabase
+        .from('plan_days')
+        .select('id, weekday, is_rest, name')
+        .eq('plan_id', planData.id)
+        .order('weekday');
 
-    const dayIds = daysData.map((d) => d.id);
-    const { data: exercisesData } = await supabase
-      .from('plan_exercises')
-      .select(
-        'id, plan_day_id, exercise_id, exercise_name, position, target_sets, target_reps, target_weight_kg, rest_seconds',
-      )
-      .in('plan_day_id', dayIds)
-      .order('position');
+      if (!daysData || daysData.length === 0) return null;
 
-    const days: GeneratedPlanDay[] = daysData.map((day) => {
-      const exList = (exercisesData || [])
-        .filter((e) => e.plan_day_id === day.id)
-        .map((e) => ({
-          id: e.exercise_id || e.id,
-          name: e.exercise_name,
-          primary_muscle: 'general',
-          equipment: 'bodyweight',
-          target_sets: e.target_sets || 3,
-          target_reps: e.target_reps || 10,
-          target_weight_kg: e.target_weight_kg,
-          rest_seconds: e.rest_seconds || 60,
-          is_compound: false,
-        }));
+      const dayIds = daysData.map((d) => d.id);
+      const { data: exercisesData } = await supabase
+        .from('plan_exercises')
+        .select(
+          'id, plan_day_id, exercise_id, exercise_name, position, target_sets, target_reps, target_weight_kg, rest_seconds',
+        )
+        .in('plan_day_id', dayIds)
+        .order('position');
 
-      return {
-        weekday: day.weekday,
-        is_rest: day.is_rest,
-        name: day.name,
-        exercises: exList,
-        about_minutes: 60,
+      const days: GeneratedPlanDay[] = daysData.map((day) => {
+        const exList = (exercisesData || [])
+          .filter((e) => e.plan_day_id === day.id)
+          .map((e) => ({
+            id: e.exercise_id || e.id,
+            name: e.exercise_name,
+            primary_muscle: 'general',
+            equipment: 'bodyweight',
+            target_sets: e.target_sets || 3,
+            target_reps: e.target_reps || 10,
+            target_weight_kg: e.target_weight_kg,
+            rest_seconds: e.rest_seconds || 60,
+            is_compound: false,
+          }));
+
+        return {
+          weekday: day.weekday,
+          is_rest: day.is_rest,
+          name: day.name,
+          exercises: exList,
+          about_minutes: 60,
+        };
+      });
+
+      const resolved: GeneratedWorkoutPlan = {
+        name: planData.name,
+        source: planData.source as 'ai' | 'custom',
+        ai_inputs: planData.ai_inputs,
+        days,
+        excluded: [],
+        unmatched_limitations: [],
       };
-    });
-
-    return {
-      name: planData.name,
-      source: planData.source as 'ai' | 'custom',
-      ai_inputs: planData.ai_inputs,
-      days,
-      excluded: [],
-      unmatched_limitations: [],
-    };
+      await writeWorkoutCache(userId, 'active_plan', resolved);
+      return resolved;
+    } catch {
+      return readWorkoutCache<GeneratedWorkoutPlan | null>(userId, 'active_plan');
+    }
   },
 
   async saveCustomPlan(
@@ -1170,9 +1256,53 @@ export const workoutRedesignService = {
     weightKg: number | null,
     localDate: string,
   ): Promise<void> {
+    const resolvedUserId = await resolveWorkoutUserId();
+    const userId = resolvedUserId || 'guest-user';
+    if (await isDeviceOffline()) {
+      const [{ getDb }, { logWorkoutExercise }] = await Promise.all([
+        import('@/db'),
+        import('./workoutLogService'),
+      ]);
+      const db = await getDb();
+      const setList = Array.from({ length: Math.max(1, setsCount) }, () => ({
+        reps: Math.max(1, reps),
+        weightKg: Math.max(0, weightKg ?? 0),
+      }));
+      await logWorkoutExercise(db, {
+        userId,
+        localDate,
+        exerciseName,
+        durationMinutes: Math.max(5, setsCount * 2),
+        sets: setList,
+      });
+      const offlineSession: ActiveWorkoutSession = {
+        id: crypto.randomUUID(),
+        name: exerciseName,
+        local_date: localDate,
+        status: 'completed',
+        started_at: new Date().toISOString(),
+        ended_at: new Date().toISOString(),
+        effort: 3,
+        exercises: [],
+      };
+      inMemoryCompletedSessions.unshift(offlineSession);
+      if (resolvedUserId) {
+        const cached = await readWorkoutCache<{
+          workouts: ActiveWorkoutSession[];
+          activities: ActivityLogItem[];
+        }>(resolvedUserId, 'history');
+        await writeWorkoutCache(resolvedUserId, 'history', {
+          workouts: [offlineSession, ...(cached?.workouts ?? [])],
+          activities: cached?.activities ?? [],
+        });
+      }
+      workoutEvents.emitChange();
+      return;
+    }
+
     const supabase = getSupabase();
     const { data: authData } = await supabase.auth.getUser();
-    const userId = authData?.user?.id || '00000000-0000-0000-0000-000000000001';
+    const activeUserId = authData?.user?.id || '00000000-0000-0000-0000-000000000001';
     const workoutId = crypto.randomUUID();
     const weId = crypto.randomUUID();
     const now = new Date().toISOString();
@@ -1221,7 +1351,7 @@ export const workoutRedesignService = {
       if (authData?.user) {
         await supabase.from('workouts').insert({
           id: workoutId,
-          user_id: userId,
+          user_id: activeUserId,
           type: 'strength',
           name: exerciseName,
           local_date: localDate,
@@ -1236,7 +1366,7 @@ export const workoutRedesignService = {
         await supabase.from('workout_exercises').insert({
           id: weId,
           workout_id: workoutId,
-          user_id: userId,
+          user_id: activeUserId,
           exercise_name: exerciseName,
           position: 1,
           order_in_workout: 1,
@@ -1250,7 +1380,7 @@ export const workoutRedesignService = {
           id: s.id,
           workout_exercise_id: weId,
           workout_id: workoutId,
-          user_id: userId,
+          user_id: activeUserId,
           set_number: s.set_number,
           reps: s.reps,
           weight_kg: s.weight_kg,
@@ -1337,45 +1467,56 @@ export const workoutRedesignService = {
   },
 
   async fetchPersonalBests(): Promise<PersonalBestItem[]> {
-    const supabase = getSupabase();
-    const { data: authData } = await supabase.auth.getUser();
-    if (!authData?.user) return [];
+    const userId = await resolveWorkoutUserId();
+    if (!userId) return [];
 
-    const { data } = await supabase
-      .from('personal_bests')
-      .select('exercise_id, best_weight_kg, best_reps, achieved_at')
-      .eq('user_id', authData.user.id)
-      .order('achieved_at', { ascending: false });
-
-    const rows = Array.isArray(data) ? data : [];
-    const byId = new Map<string, string>();
-    for (const c of EXERCISE_CATALOG) {
-      byId.set(c.id, c.name);
+    if (await isDeviceOffline()) {
+      return (await readWorkoutCache<PersonalBestItem[]>(userId, 'pbs')) ?? [];
     }
 
-    const missingIds = rows.map((r) => String(r.exercise_id)).filter((id) => !byId.has(id));
-    if (missingIds.length > 0) {
-      try {
-        const { data: exRows } = await supabase
-          .from('exercises')
-          .select('id, name')
-          .in('id', missingIds);
-        if (Array.isArray(exRows)) {
-          for (const ex of exRows) {
-            byId.set(String(ex.id), String(ex.name));
-          }
-        }
-      } catch {
-        // non-fatal
+    try {
+      const supabase = getSupabase();
+      const { data, error } = await supabase
+        .from('personal_bests')
+        .select('exercise_id, best_weight_kg, best_reps, achieved_at')
+        .eq('user_id', userId)
+        .order('achieved_at', { ascending: false });
+
+      if (error) throw error;
+      const rows = Array.isArray(data) ? data : [];
+      const byId = new Map<string, string>();
+      for (const c of EXERCISE_CATALOG) {
+        byId.set(c.id, c.name);
       }
-    }
 
-    return rows.map((r) => ({
-      exercise_name: byId.get(String(r.exercise_id)) ?? 'Exercise',
-      weight_kg: Number(r.best_weight_kg ?? 0),
-      reps: Number(r.best_reps ?? 0),
-      achieved_at: String(r.achieved_at ?? new Date().toISOString()),
-    }));
+      const missingIds = rows.map((r) => String(r.exercise_id)).filter((id) => !byId.has(id));
+      if (missingIds.length > 0) {
+        try {
+          const { data: exRows } = await supabase
+            .from('exercises')
+            .select('id, name')
+            .in('id', missingIds);
+          if (Array.isArray(exRows)) {
+            for (const ex of exRows) {
+              byId.set(String(ex.id), String(ex.name));
+            }
+          }
+        } catch {
+          // non-fatal
+        }
+      }
+
+      const mapped = rows.map((r) => ({
+        exercise_name: byId.get(String(r.exercise_id)) ?? 'Exercise',
+        weight_kg: Number(r.best_weight_kg ?? 0),
+        reps: Number(r.best_reps ?? 0),
+        achieved_at: String(r.achieved_at ?? new Date().toISOString()),
+      }));
+      await writeWorkoutCache(userId, 'pbs', mapped);
+      return mapped;
+    } catch {
+      return (await readWorkoutCache<PersonalBestItem[]>(userId, 'pbs')) ?? [];
+    }
   },
 
   async fetchUserCustomExercises(): Promise<CatalogExercise[]> {
@@ -1512,57 +1653,92 @@ export const workoutRedesignService = {
     workouts: ActiveWorkoutSession[];
     activities: ActivityLogItem[];
   }> {
-    const supabase = getSupabase();
-    const { data: authData } = await supabase.auth.getUser();
-
+    const userId = await resolveWorkoutUserId();
     let remoteWorkouts: ActiveWorkoutSession[] = [];
     let remoteActivities: ActivityLogItem[] = [];
 
-    if (authData?.user) {
-      let wQuery = supabase
-        .from('workouts')
-        .select('id, name, local_date, status, started_at, ended_at, effort')
-        .eq('user_id', authData.user.id)
-        .eq('status', 'completed')
-        .order('local_date', { ascending: false });
+    if (userId) {
+      if (await isDeviceOffline()) {
+        const cached = await readWorkoutCache<{
+          workouts: ActiveWorkoutSession[];
+          activities: ActivityLogItem[];
+        }>(userId, 'history');
+        if (cached) {
+          remoteWorkouts = cached.workouts;
+          remoteActivities = date
+            ? cached.activities.filter((a) => a.local_date === date)
+            : cached.activities;
+        }
+      } else {
+        try {
+          const supabase = getSupabase();
+          let wQuery = supabase
+            .from('workouts')
+            .select('id, name, local_date, status, started_at, ended_at, effort')
+            .eq('user_id', userId)
+            .eq('status', 'completed')
+            .order('local_date', { ascending: false });
 
-      let aQuery = supabase
-        .from('activity_logs')
-        .select('id, user_id, name, local_date, created_at')
-        .eq('user_id', authData.user.id)
-        .order('local_date', { ascending: false });
+          let aQuery = supabase
+            .from('activity_logs')
+            .select('id, user_id, name, local_date, created_at')
+            .eq('user_id', userId)
+            .order('local_date', { ascending: false });
 
-      if (date) {
-        wQuery = wQuery.eq('local_date', date);
-        aQuery = aQuery.eq('local_date', date);
+          if (date) {
+            wQuery = wQuery.eq('local_date', date);
+            aQuery = aQuery.eq('local_date', date);
+          }
+
+          const [{ data: workouts, error: wErr }, { data: activities, error: aErr }] =
+            await Promise.all([
+              filter === 'activities' ? Promise.resolve({ data: [], error: null }) : wQuery,
+              filter === 'workouts' ? Promise.resolve({ data: [], error: null }) : aQuery,
+            ]);
+
+          if (wErr && aErr) throw wErr;
+
+          remoteWorkouts = (workouts || []).map((w) => ({
+            id: w.id,
+            name: w.name || 'Workout',
+            local_date: w.local_date,
+            status: w.status,
+            started_at: w.started_at,
+            ended_at: w.ended_at,
+            effort: w.effort,
+            exercises: [],
+          }));
+
+          remoteActivities = (activities || []).map((a) => ({
+            id: a.id,
+            user_id: a.user_id,
+            activity_name: a.name || 'Activity',
+            duration_minutes: 30,
+            calories_burned: null,
+            local_date: a.local_date,
+            notes: null,
+            created_at: a.created_at,
+          }));
+
+          if (!date && filter === 'all') {
+            await writeWorkoutCache(userId, 'history', {
+              workouts: remoteWorkouts,
+              activities: remoteActivities,
+            });
+          }
+        } catch {
+          const cached = await readWorkoutCache<{
+            workouts: ActiveWorkoutSession[];
+            activities: ActivityLogItem[];
+          }>(userId, 'history');
+          if (cached) {
+            remoteWorkouts = cached.workouts;
+            remoteActivities = date
+              ? cached.activities.filter((a) => a.local_date === date)
+              : cached.activities;
+          }
+        }
       }
-
-      const [{ data: workouts }, { data: activities }] = await Promise.all([
-        filter === 'activities' ? Promise.resolve({ data: [] }) : wQuery,
-        filter === 'workouts' ? Promise.resolve({ data: [] }) : aQuery,
-      ]);
-
-      remoteWorkouts = (workouts || []).map((w) => ({
-        id: w.id,
-        name: w.name || 'Workout',
-        local_date: w.local_date,
-        status: w.status,
-        started_at: w.started_at,
-        ended_at: w.ended_at,
-        effort: w.effort,
-        exercises: [],
-      }));
-
-      remoteActivities = (activities || []).map((a) => ({
-        id: a.id,
-        user_id: a.user_id,
-        activity_name: a.name || 'Activity',
-        duration_minutes: 30,
-        calories_burned: null,
-        local_date: a.local_date,
-        notes: null,
-        created_at: a.created_at,
-      }));
     }
 
     const seenIds = new Set<string>();

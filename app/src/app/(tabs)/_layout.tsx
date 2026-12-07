@@ -8,7 +8,6 @@ import {
   FloatingTabBar,
   HomeIcon,
   SquadIcon,
-  Text as V1Text,
   colors as v1Colors,
   layout as v1Layout,
   space as v1Space,
@@ -23,7 +22,10 @@ import { useCurrentLocalDate } from '@/hooks/useCurrentLocalDate';
 import { useNavigationBadges } from '@/hooks/useNavigationBadges';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
 import { useWater } from '@/hooks/useWater';
+import { OfflineRefreshPill } from '@/components/OfflineRefreshPill';
 import { diaryEvents } from '@/services/diaryEvents';
+import { flushOfflineQueue } from '@/services/accountDataService';
+import { runWithActionRateLimit } from '@/lib/rateLimit';
 import { hasSeenHomeTour, markHomeTourSeen } from '@/services/homeTourService';
 import { t } from '@/i18n';
 
@@ -44,6 +46,12 @@ export default function TabsLayout() {
 
   const isTodayRoute =
     pathname === '/' || pathname.endsWith('/today') || pathname.endsWith('/index');
+
+  useEffect(() => {
+    if (isOnline === true && user?.id) {
+      void flushOfflineQueue(undefined, user.id).catch(() => undefined);
+    }
+  }, [isOnline, user?.id]);
 
   useEffect(() => {
     if (!isTodayRoute) return;
@@ -76,10 +84,10 @@ export default function TabsLayout() {
   const handleQuickAddSelect = (action: QuickAddAction) => {
     setQuickAddOpen(false);
     if (action === 'water') {
-      void water
-        .addWater(250)
-        .then(() => diaryEvents.emitChange())
-        .catch(() => undefined);
+      void runWithActionRateLimit('water.quickAdd', 600, async () => {
+        await water.addWater(250);
+        diaryEvents.emitChange();
+      }).catch(() => undefined);
       return;
     }
     setLogInitialFlow(action === 'weight' ? 'weight' : 'photo');
@@ -119,18 +127,19 @@ export default function TabsLayout() {
     },
   ];
 
+  const activeTabRoute =
+    pathname.endsWith('/room') || pathname.endsWith('/chat')
+      ? 'room'
+      : pathname.endsWith('/feed')
+        ? 'feed'
+        : 'today';
+
   return (
     <View style={styles.root}>
-      {isOnline === false && (
-        <V1Text
-          variant="label"
-          color="textMid"
-          accessibilityLiveRegion="polite"
-          style={styles.offlineBanner}
-          testID="offline-read-banner"
-        >
-          {t('weightUpdate.offline')}
-        </V1Text>
+      {isOnline === false && (activeTabRoute === 'room' || activeTabRoute === 'feed') && (
+        <View style={styles.offlineBanner}>
+          <OfflineRefreshPill testID="offline-read-banner" />
+        </View>
       )}
 
       <Tabs
@@ -243,6 +252,8 @@ const styles = StyleSheet.create({
     backgroundColor: v1Colors.bg0,
   },
   offlineBanner: {
-    padding: v1Space.md,
+    paddingTop: v1Space.sm,
+    paddingHorizontal: v1Space.md,
+    alignItems: 'center',
   },
 });

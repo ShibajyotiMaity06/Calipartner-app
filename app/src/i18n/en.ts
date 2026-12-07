@@ -1479,6 +1479,7 @@ export const en = {
     delete: 'Delete',
     deleting: 'Deleting…',
     confirm: 'Confirm',
+    connectInternetRefresh: 'Connect internet to refresh',
     errorTitle: 'Something went wrong',
     errorBody: 'Please try again. If the problem continues, restart the app.',
   },

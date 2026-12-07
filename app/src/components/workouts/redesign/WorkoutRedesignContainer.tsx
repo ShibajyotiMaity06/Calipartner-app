@@ -1,6 +1,13 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { StyleSheet, View, Modal, SafeAreaView } from 'react-native';
 import { workoutTokens } from '@calipartner/ui';
+import { runWithActionRateLimit } from '@/lib/rateLimit';
+import {
+  clearWorkoutBuilderDraft,
+  isResumableBuilderScreen,
+  loadWorkoutBuilderDraft,
+  saveWorkoutBuilderDraft,
+} from '@/services/workoutBuilderDraftService';
 import { type WorkoutTabId, InProgressMiniBar } from '../s_common';
 import {
   workoutRedesignService,
@@ -87,6 +94,10 @@ export function WorkoutRedesignContainer({
   defaultDate,
   testID = 'workout-redesign-container',
 }: WorkoutRedesignContainerProps) {
+  const [builderOwnerId, setBuilderOwnerId] = useState<string>('guest-user');
+  const draftHydratedFor = useRef<string | null>(null);
+  const wasInBuilderRef = useRef(false);
+
   // Navigation
   const [activeTab, setActiveTab] = useState<WorkoutTabId>('today');
   const [navStack, setNavStack] = useState<ScreenId[]>(['main']);
@@ -185,6 +196,49 @@ export function WorkoutRedesignContainer({
   };
 
   const currentScreen = navStack[navStack.length - 1];
+
+  useEffect(() => {
+    if (!visible) return;
+    let cancelled = false;
+    void (async () => {
+      const resolvedId =
+        (await workoutRedesignService.resolveUserId().catch(() => null)) ?? 'guest-user';
+      if (cancelled) return;
+      setBuilderOwnerId(resolvedId);
+      if (draftHydratedFor.current === resolvedId) return;
+      const draft = await loadWorkoutBuilderDraft(resolvedId);
+      if (cancelled) return;
+      draftHydratedFor.current = resolvedId;
+      if (!draft) return;
+      setAiInputs(draft.aiInputs);
+      if (draft.customPlanName) setCustomPlanName(draft.customPlanName);
+      if (draft.customPlanDays.length > 0) setCustomPlanDays(draft.customPlanDays);
+      const tail = draft.navStack[draft.navStack.length - 1];
+      if (isResumableBuilderScreen(tail)) {
+        wasInBuilderRef.current = true;
+        setNavStack(draft.navStack as ScreenId[]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [visible]);
+
+  useEffect(() => {
+    if (!visible || draftHydratedFor.current !== builderOwnerId) return;
+    if (isResumableBuilderScreen(currentScreen)) {
+      wasInBuilderRef.current = true;
+      void saveWorkoutBuilderDraft(builderOwnerId, {
+        navStack,
+        aiInputs,
+        customPlanName,
+        customPlanDays,
+      }).catch(() => undefined);
+    } else if (currentScreen === 'main' && wasInBuilderRef.current) {
+      wasInBuilderRef.current = false;
+      void clearWorkoutBuilderDraft(builderOwnerId).catch(() => undefined);
+    }
+  }, [visible, builderOwnerId, currentScreen, navStack, aiInputs, customPlanName, customPlanDays]);
 
   // Load initial data
   const loadData = useCallback(async () => {
@@ -308,20 +362,24 @@ export function WorkoutRedesignContainer({
 
   // AI Generation
   const handleExecuteGenerate = async (isFinal = false) => {
-    pushScreen('s18_generating');
-    try {
-      const res = await workoutRedesignService.generateAiPlan(aiInputs, isFinal);
-      setGeneratedDraft(res);
-      if (isFinal) {
-        setActivePlan(res.plan);
-        pushScreen('s32_final_applied');
-      } else {
-        pushScreen('s12_preview');
+    await runWithActionRateLimit('workout.aiGenerate', 1500, async () => {
+      pushScreen('s18_generating');
+      try {
+        const res = await workoutRedesignService.generateAiPlan(aiInputs, isFinal);
+        setGeneratedDraft(res);
+        if (isFinal) {
+          setActivePlan(res.plan);
+          wasInBuilderRef.current = false;
+          void clearWorkoutBuilderDraft(builderOwnerId).catch(() => undefined);
+          pushScreen('s32_final_applied');
+        } else {
+          pushScreen('s12_preview');
+        }
+      } catch (err: unknown) {
+        popScreen();
+        setError(err instanceof Error ? err.message : 'Generation failed');
       }
-    } catch (err: unknown) {
-      popScreen();
-      setError(err instanceof Error ? err.message : 'Generation failed');
-    }
+    });
   };
 
   const handleTryAgain = () => {
@@ -335,15 +393,19 @@ export function WorkoutRedesignContainer({
 
   const handleUseThisPlan = async () => {
     if (!generatedDraft) return;
-    try {
-      await workoutRedesignService.confirmAiPlan(generatedDraft.draft_id, generatedDraft.plan);
-      setActivePlan(generatedDraft.plan);
-      setNavStack(['main']);
-      setActiveTab('today');
-      loadData();
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Confirmation failed');
-    }
+    await runWithActionRateLimit('workout.confirmPlan', 1000, async () => {
+      try {
+        await workoutRedesignService.confirmAiPlan(generatedDraft.draft_id, generatedDraft.plan);
+        setActivePlan(generatedDraft.plan);
+        wasInBuilderRef.current = false;
+        void clearWorkoutBuilderDraft(builderOwnerId).catch(() => undefined);
+        setNavStack(['main']);
+        setActiveTab('today');
+        loadData();
+      } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : 'Confirmation failed');
+      }
+    });
   };
 
   // Session Handlers
@@ -874,6 +936,8 @@ export function WorkoutRedesignContainer({
             onSavePlan={async (name, days) => {
               const saved = await workoutRedesignService.saveCustomPlan(name, days);
               setActivePlan(saved);
+              wasInBuilderRef.current = false;
+              void clearWorkoutBuilderDraft(builderOwnerId).catch(() => undefined);
               setNavStack(['main']);
               setActiveTab('plan');
               loadData();

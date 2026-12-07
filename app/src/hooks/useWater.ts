@@ -50,7 +50,7 @@ export function useWater(date?: string): UseWaterResult {
       }
       setError(false);
       const db = await getDb();
-      await loadAccountTable(db, 'water_logs', effectiveUserId);
+      await loadAccountTable(db, 'water_logs', effectiveUserId, { allowCacheFallback: true });
       let [fetchedLogs, sum] = await Promise.all([
         getWaterLogsForDate(db, effectiveUserId, localDate),
         getWaterTotalForDate(db, effectiveUserId, localDate),

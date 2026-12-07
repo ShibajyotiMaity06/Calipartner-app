@@ -1,4 +1,5 @@
 import { loadAccountTable } from '@/services/accountDataService';
+import { isDeviceOffline } from '@/services/networkService';
 import { useCallback, useEffect, useState } from 'react';
 import type { DiaryDaySummary } from '@calipartner/core';
 import { useAuth } from '@/contexts/AuthContext';
@@ -102,34 +103,30 @@ export function useDiary(localDate?: string): UseDiaryResult {
       setLoading(true);
       setError(null);
       const db = await getDb();
-      await loadAccountTable(db, 'food_entries', userId);
+      await loadAccountTable(db, 'food_entries', userId, { allowCacheFallback: true });
       await ensureBundledFoodsSeeded(db);
       let summary = await getDiaryDaySummary(db, userId, targetDate);
       const missing = Object.values(summary.sections)
         .flatMap((section) => section.entries)
         .filter((entry) => entry.calories === 0 && entry.protein + entry.carbs + entry.fat > 0);
-      if (missing.length) {
-        const ids = [
-          ...new Set(
-            missing.map((entry) => entry.food_id).filter((id): id is string => Boolean(id)),
-          ),
-        ].slice(0, 5);
-        for (const id of ids) {
-          const { error } = await getSupabase().functions.invoke('food-lookup', {
-            body: { repair_food_id: id },
-          });
-          if (error) throw new Error('FOOD_ENERGY_UNAVAILABLE');
-        }
-        await loadAccountTable(db, 'food_entries', userId);
-        summary = await getDiaryDaySummary(db, userId, targetDate);
-        if (
-          Object.values(summary.sections).some((section) =>
-            section.entries.some(
-              (entry) => entry.calories === 0 && entry.protein + entry.carbs + entry.fat > 0,
+      if (missing.length && !(await isDeviceOffline())) {
+        try {
+          const ids = [
+            ...new Set(
+              missing.map((entry) => entry.food_id).filter((id): id is string => Boolean(id)),
             ),
-          )
-        )
-          throw new Error('FOOD_ENERGY_UNAVAILABLE');
+          ].slice(0, 5);
+          for (const id of ids) {
+            const { error } = await getSupabase().functions.invoke('food-lookup', {
+              body: { repair_food_id: id },
+            });
+            if (error) throw new Error('FOOD_ENERGY_UNAVAILABLE');
+          }
+          await loadAccountTable(db, 'food_entries', userId, { allowCacheFallback: true });
+          summary = await getDiaryDaySummary(db, userId, targetDate);
+        } catch {
+          // Keep cached diary summary visible if repair fails due to connectivity.
+        }
       }
       setDaySummary(summary);
     } catch (err) {

@@ -20,11 +20,38 @@ import { usePressScale } from './motion';
 import { Text } from './Text';
 import { colors, elevation, fonts, radius, space } from './theme';
 
+function useGuardedPress(
+  onPress?: (event: GestureResponderEvent) => unknown,
+  disabled = false,
+  cooldownMs = 500,
+) {
+  const lastPressRef = useRef(0);
+  const inFlightRef = useRef(false);
+
+  return (event: GestureResponderEvent) => {
+    if (disabled || !onPress) return;
+    const now = Date.now();
+    if (inFlightRef.current || (cooldownMs > 0 && now - lastPressRef.current < cooldownMs)) {
+      return;
+    }
+    lastPressRef.current = now;
+    const res = onPress(event);
+    if (res && typeof (res as PromiseLike<unknown>).then === 'function') {
+      inFlightRef.current = true;
+      Promise.resolve(res).finally(() => {
+        inFlightRef.current = false;
+      });
+    }
+  };
+}
+
 export interface PrimaryButtonProps {
   title: string;
-  onPress?: (event: GestureResponderEvent) => void;
+  onPress?: (event: GestureResponderEvent) => unknown;
   disabled?: boolean;
   loading?: boolean;
+  /** Minimum cooldown between taps in ms (default 500) */
+  rateLimitMs?: number;
   /** Compact height (40 to 54, default 46; full height is 56) */
   compact?: boolean;
   /** Compact explicit height override within 40..54 */
@@ -44,6 +71,7 @@ export function PrimaryButton({
   onPress,
   disabled = false,
   loading = false,
+  rateLimitMs = 500,
   compact = false,
   compactHeight = 46,
   icon,
@@ -57,6 +85,7 @@ export function PrimaryButton({
   const { reduceMotion } = useTheme();
   const { scale, onPressIn, onPressOut } = usePressScale(reduceMotion);
   const isDisabled = disabled || loading;
+  const guardedPress = useGuardedPress(onPress, isDisabled, rateLimitMs);
 
   const resolvedCompactH = Math.min(54, Math.max(40, compactHeight));
   const height = compact ? resolvedCompactH : 56;
@@ -76,7 +105,7 @@ export function PrimaryButton({
       ]}
     >
       <Pressable
-        onPress={isDisabled ? undefined : onPress}
+        onPress={isDisabled ? undefined : guardedPress}
         onPressIn={isDisabled ? undefined : onPressIn}
         onPressOut={isDisabled ? undefined : onPressOut}
         disabled={isDisabled}
@@ -89,7 +118,8 @@ export function PrimaryButton({
         style={({ pressed }) => [
           styles.baseButton,
           {
-            height,
+            minHeight: height,
+            paddingVertical: space.sm,
             borderRadius,
             paddingHorizontal: compact ? space.xl : space.xxl,
             backgroundColor: isDisabled
@@ -106,15 +136,17 @@ export function PrimaryButton({
         <Text
           variant={compact ? 'buttonS' : 'buttonL'}
           color={isDisabled ? 'textOff' : 'onBrand'}
-          style={
+          maxFontSizeMultiplier={1.45}
+          style={[
+            styles.buttonLabelText,
             compact
               ? {
                   fontFamily: fonts.bold,
                   fontSize: 14,
                   color: isDisabled ? colors.textOff : colors.onBrand,
                 }
-              : undefined
-          }
+              : undefined,
+          ]}
         >
           {title}
         </Text>
@@ -126,8 +158,9 @@ export function PrimaryButton({
 
 export interface SecondaryButtonProps {
   title: string;
-  onPress?: (event: GestureResponderEvent) => void;
+  onPress?: (event: GestureResponderEvent) => unknown;
   disabled?: boolean;
+  rateLimitMs?: number;
   size?: 'default' | 'compact52' | 'compact48';
   icon?: React.ReactNode;
   fullWidth?: boolean;
@@ -140,6 +173,7 @@ export function SecondaryButton({
   title,
   onPress,
   disabled = false,
+  rateLimitMs = 450,
   size = 'default',
   icon,
   fullWidth = true,
@@ -150,13 +184,14 @@ export function SecondaryButton({
   const { reduceMotion } = useTheme();
   const { scale, onPressIn, onPressOut } = usePressScale(reduceMotion);
   const height = size === 'compact48' ? 48 : size === 'compact52' ? 52 : 56;
+  const guardedPress = useGuardedPress(onPress, disabled, rateLimitMs);
 
   return (
     <Animated.View
       style={[fullWidth ? styles.stretch : styles.selfStart, { transform: [{ scale }] }, style]}
     >
       <Pressable
-        onPress={disabled ? undefined : onPress}
+        onPress={disabled ? undefined : guardedPress}
         onPressIn={disabled ? undefined : onPressIn}
         onPressOut={disabled ? undefined : onPressOut}
         disabled={disabled}
@@ -167,7 +202,8 @@ export function SecondaryButton({
         style={({ pressed }) => [
           styles.baseButton,
           {
-            height,
+            minHeight: height,
+            paddingVertical: space.sm,
             borderRadius: radius.button,
             paddingHorizontal: space.xxl,
             borderWidth: 1,
@@ -177,7 +213,12 @@ export function SecondaryButton({
         ]}
       >
         {icon}
-        <Text variant="buttonM" color={disabled ? 'textOff' : 'textHi'}>
+        <Text
+          variant="buttonM"
+          color={disabled ? 'textOff' : 'textHi'}
+          maxFontSizeMultiplier={1.45}
+          style={styles.buttonLabelText}
+        >
           {title}
         </Text>
       </Pressable>
@@ -187,9 +228,10 @@ export function SecondaryButton({
 
 export interface LinkButtonProps {
   title: string;
-  onPress?: (event: GestureResponderEvent) => void;
+  onPress?: (event: GestureResponderEvent) => unknown;
   variant?: 'default' | 'accent' | 'danger';
   disabled?: boolean;
+  rateLimitMs?: number;
   accessibilityLabel?: string;
   testID?: string;
   style?: StyleProp<ViewStyle>;
@@ -200,11 +242,13 @@ export function LinkButton({
   onPress,
   variant = 'default',
   disabled = false,
+  rateLimitMs = 350,
   accessibilityLabel,
   testID,
   style,
 }: LinkButtonProps): React.JSX.Element {
   const [pressed, setPressed] = useState(false);
+  const guardedPress = useGuardedPress(onPress, disabled, rateLimitMs);
   const textColor = disabled
     ? colors.textOff
     : variant === 'danger'
@@ -219,7 +263,7 @@ export function LinkButton({
 
   return (
     <Pressable
-      onPress={disabled ? undefined : onPress}
+      onPress={disabled ? undefined : guardedPress}
       onPressIn={() => setPressed(true)}
       onPressOut={() => setPressed(false)}
       disabled={disabled}
@@ -232,11 +276,15 @@ export function LinkButton({
     >
       <Text
         variant="buttonS"
-        style={{
-          fontFamily: variant === 'accent' ? fonts.bold : fonts.semibold,
-          fontSize: 14,
-          color: textColor,
-        }}
+        maxFontSizeMultiplier={1.45}
+        style={[
+          styles.buttonLabelText,
+          {
+            fontFamily: variant === 'accent' ? fonts.bold : fonts.semibold,
+            fontSize: 14,
+            color: textColor,
+          },
+        ]}
       >
         {title}
       </Text>
@@ -421,6 +469,7 @@ export function QuantityButton({
         ]}
       >
         <Text
+          maxFontSizeMultiplier={1.25}
           style={{
             fontFamily: fonts.medium,
             fontSize: size === 56 ? 15 : 22,
@@ -439,9 +488,10 @@ export interface SocialButtonProps {
   provider: 'apple' | 'google';
   title: string;
   icon: React.ReactNode;
-  onPress?: (event: GestureResponderEvent) => void;
+  onPress?: (event: GestureResponderEvent) => unknown;
   loading?: boolean;
   disabled?: boolean;
+  rateLimitMs?: number;
   accessibilityLabel?: string;
   testID?: string;
   style?: StyleProp<ViewStyle>;
@@ -454,6 +504,7 @@ export function SocialButton({
   onPress,
   loading = false,
   disabled = false,
+  rateLimitMs = 700,
   accessibilityLabel,
   testID,
   style,
@@ -462,11 +513,12 @@ export function SocialButton({
   const { scale, onPressIn, onPressOut } = usePressScale(reduceMotion);
   const isApple = provider === 'apple';
   const isDisabled = disabled || loading;
+  const guardedPress = useGuardedPress(onPress, isDisabled, rateLimitMs);
 
   return (
     <Animated.View style={[styles.stretch, { transform: [{ scale }] }, style]}>
       <Pressable
-        onPress={isDisabled ? undefined : onPress}
+        onPress={isDisabled ? undefined : guardedPress}
         onPressIn={isDisabled ? undefined : onPressIn}
         onPressOut={isDisabled ? undefined : onPressOut}
         disabled={isDisabled}
@@ -477,7 +529,8 @@ export function SocialButton({
         style={({ pressed }) => [
           styles.baseButton,
           {
-            height: 56,
+            minHeight: 56,
+            paddingVertical: space.sm,
             borderRadius: radius.button,
             paddingHorizontal: space.xxl,
             borderWidth: isApple ? 0 : 1,
@@ -494,11 +547,15 @@ export function SocialButton({
         )}
         <Text
           variant="buttonM"
-          style={{
-            fontFamily: fonts.bold,
-            fontSize: 15,
-            color: isApple ? colors.onBrand : colors.textHi,
-          }}
+          maxFontSizeMultiplier={1.45}
+          style={[
+            styles.buttonLabelText,
+            {
+              fontFamily: fonts.bold,
+              fontSize: 15,
+              color: isApple ? colors.onBrand : colors.textHi,
+            },
+          ]}
         >
           {title}
         </Text>
@@ -697,6 +754,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: space.sm,
+  },
+  buttonLabelText: {
+    flexShrink: 1,
+    textAlign: 'center',
   },
   linkButton: {
     minHeight: 44,

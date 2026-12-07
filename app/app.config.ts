@@ -12,7 +12,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   scheme: 'calipartner',
   orientation: 'portrait',
   icon: './assets/icon.png',
-  userInterfaceStyle: 'automatic',
+  userInterfaceStyle: 'dark',
   ios: {
     supportsTablet: false,
     icon: './assets/ios-icon.png',

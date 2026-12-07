@@ -45,8 +45,10 @@ export interface ButtonProps extends Omit<PressableProps, 'style' | 'children'> 
   loading?: boolean;
   /** Disabled state: displays s2 background and textOff label */
   disabled?: boolean;
+  /** Minimum cooldown between taps in ms (default 450) */
+  rateLimitMs?: number;
   /** On press handler */
-  onPress?: (event: GestureResponderEvent) => void;
+  onPress?: (event: GestureResponderEvent) => unknown;
   /** Accessibility label for screen readers */
   accessibilityLabel?: string;
   /** Accessibility hint */
@@ -69,6 +71,7 @@ export function Button({
   fullWidth = true,
   loading = false,
   disabled = false,
+  rateLimitMs = 450,
   onPress,
   accessibilityLabel,
   accessibilityHint,
@@ -81,6 +84,8 @@ export function Button({
 }: ButtonProps): React.JSX.Element {
   const { colors: dark, reduceMotion } = useAppearance();
   const [pressActive, setPressActive] = useState(false);
+  const lastPressRef = useRef(0);
+  const inFlightRef = useRef(false);
   const feedback = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     const animation = Animated.timing(feedback, {
@@ -118,7 +123,27 @@ export function Button({
         setPressActive(false);
         onPressOut?.(event);
       }}
-      onPress={isDisabled ? undefined : onPress}
+      onPress={
+        isDisabled || !onPress
+          ? undefined
+          : (event) => {
+              const now = Date.now();
+              if (
+                inFlightRef.current ||
+                (rateLimitMs > 0 && now - lastPressRef.current < rateLimitMs)
+              ) {
+                return;
+              }
+              lastPressRef.current = now;
+              const result = onPress(event);
+              if (result && typeof (result as PromiseLike<unknown>).then === 'function') {
+                inFlightRef.current = true;
+                Promise.resolve(result).finally(() => {
+                  inFlightRef.current = false;
+                });
+              }
+            }
+      }
       disabled={isDisabled}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
@@ -291,6 +316,7 @@ export function Button({
             <Text
               fontSet={fontSet}
               variant="button"
+              maxFontSizeMultiplier={1.45}
               color={
                 isDisabled
                   ? dark.textOff

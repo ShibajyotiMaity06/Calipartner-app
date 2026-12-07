@@ -28,6 +28,8 @@ import {
   radius,
   space,
 } from '@calipartner/ui/v1';
+import { OfflineRefreshPill } from '@/components/OfflineRefreshPill';
+import { useNetworkStatus } from '@/hooks/useNetworkStatus';
 import { useSquadDetails } from '@/hooks/useSquad';
 import { t } from '@/i18n';
 import type { RoomSummary } from '@/types/rooms';
@@ -467,6 +469,7 @@ export function SquadMemberSheetV1({
   onCompare: (member: RankedSquadMember) => void;
   onMessage: (member: RankedSquadMember) => void;
 }): React.JSX.Element | null {
+  const { isOnline } = useNetworkStatus();
   const details = useSquadDetails(roomId, member?.user_id ?? null, visible && Boolean(member));
   if (!visible || !member) return null;
 
@@ -551,6 +554,11 @@ export function SquadMemberSheetV1({
           <Text variant="eyebrow" color="textLo">
             {t('squadV1.memberSharedHeading')}
           </Text>
+          {isOnline === false && details.error ? (
+            <View style={{ marginVertical: space.xs }}>
+              <OfflineRefreshPill />
+            </View>
+          ) : null}
 
           {shareWorkouts ? (
             <View style={[styles.memberStatRow, styles.leaderRowBorder]}>

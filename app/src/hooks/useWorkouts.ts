@@ -85,9 +85,9 @@ export function useWorkouts(date?: string): UseWorkoutsResult {
       setLoading(true);
       setError(null);
       const db = await getDb();
-      await loadAccountTable(db, 'workouts', userId);
-      await loadAccountTable(db, 'workout_exercises', userId);
-      await loadAccountTable(db, 'workout_sets', userId);
+      await loadAccountTable(db, 'workouts', userId, { allowCacheFallback: true });
+      await loadAccountTable(db, 'workout_exercises', userId, { allowCacheFallback: true });
+      await loadAccountTable(db, 'workout_sets', userId, { allowCacheFallback: true });
       const items = await getWorkoutsForDate(db, userId, localDate);
       if (activeScope.current === scopeKey && request === version.current) setWorkouts(items);
     } catch (err) {

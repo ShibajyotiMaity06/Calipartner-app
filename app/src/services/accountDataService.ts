@@ -1,7 +1,15 @@
 import { isDeviceOffline } from './networkService';
-import { getSupabase } from '@/lib/supabase';
+import { AUTH_STORAGE_KEY, getSupabase, sessionStorage } from '@/lib/supabase';
 import { beforeAccountWrite } from './accountDataGate';
 import { diaryEvents } from './diaryEvents';
+import { readOfflineSession } from './sessionPersistence';
+import {
+  clearOfflineWrites,
+  enqueueOfflineWrites,
+  isOfflineQueueableEntity,
+  offlineWriteKey,
+  readOfflineWrites,
+} from './offlineQueueService';
 export interface LocalDb {
   withTransactionAsync?(action: () => Promise<void>): Promise<void>;
   runAsync(sql: string, ...params: unknown[]): Promise<unknown>;
@@ -74,6 +82,11 @@ export async function saveRemote(
     changes.set(`${item.entity}:${item.id}`, item);
     return;
   }
+  if (await isDeviceOffline()) {
+    await queueOfflineTrackingChanges([item], false);
+    diaryEvents.emitChange();
+    return;
+  }
   await commitChanges([item], client ?? getSupabase());
 }
 async function commitChanges(
@@ -94,9 +107,67 @@ async function commitChanges(
   if (result.error) throw result.error;
 }
 
+async function queueOfflineTrackingChanges(
+  changes: RemoteWrite[],
+  accountChecked = false,
+): Promise<void> {
+  if (!changes.length) return;
+  if (!accountChecked && (await beforeAccountWrite())) throw new Error('ACCOUNT_DATA_RESET');
+  let ownerId: string | null = null;
+  for (const change of changes) {
+    if (!isOfflineQueueableEntity(change.entity)) throw new Error('NETWORK_UNAVAILABLE');
+    const owner = change.payload.user_id ?? change.payload.owner_id ?? change.payload.sender_id;
+    const ownerStr = typeof owner === 'string' ? owner : '';
+    if (!ownerStr || ownerStr === 'guest-user') throw new Error('UNAUTHENTICATED');
+    if (ownerId && ownerId !== ownerStr) throw new Error('ACCOUNT_CHANGED');
+    ownerId = ownerStr;
+  }
+  if (!ownerId) throw new Error('UNAUTHENTICATED');
+  if (sessionStorage) {
+    const offlineSession = await readOfflineSession(sessionStorage, AUTH_STORAGE_KEY).catch(
+      () => null,
+    );
+    if (offlineSession?.user?.id && offlineSession.user.id !== ownerId) {
+      throw new Error('ACCOUNT_CHANGED');
+    }
+  }
+  await enqueueOfflineWrites(ownerId, changes);
+}
+
+let activeFlush: Promise<number> | null = null;
+/** Flushes locally queued offline tracking logs via idempotent save_tracking_changes RPC. */
+export async function flushOfflineQueue(
+  client?: DataClient,
+  targetUserId?: string,
+): Promise<number> {
+  if (activeFlush) return activeFlush;
+  activeFlush = (async () => {
+    if (await isDeviceOffline()) return 0;
+    const resolvedClient = client ?? getSupabase();
+    const actor = await resolvedClient.auth?.getUser();
+    if (actor?.error || !actor?.data.user) return 0;
+    const userId = actor.data.user.id;
+    if (targetUserId && userId !== targetUserId) return 0;
+    const queued = await readOfflineWrites(userId);
+    if (!queued.length) return 0;
+    let flushed = 0;
+    for (let i = 0; i < queued.length; i += 50) {
+      const batch = queued.slice(i, i + 50);
+      await commitChanges(batch, resolvedClient, false);
+      await clearOfflineWrites(userId, new Set(batch.map((item) => offlineWriteKey(item))));
+      flushed += batch.length;
+    }
+    if (flushed > 0) diaryEvents.emitChange();
+    return flushed;
+  })().finally(() => {
+    activeFlush = null;
+  });
+  return activeFlush;
+}
+
 const transactions = new WeakSet<LocalDb>();
 const saves = new WeakMap<LocalDb, Promise<unknown>>();
-/** Roll back the local read cache on network failure, including nested meal/workout saves. */
+/** Saves online via server acknowledgement, or queues manual tracking writes when offline. */
 export async function withOnlineSave<T>(
   db: LocalDb,
   action: (transaction: LocalDb) => Promise<T>,
@@ -125,7 +196,13 @@ export async function withOnlineSave<T>(
         const run = async () => {
           result = await action(transaction);
           const changes = [...requestChanges.get(transaction)!.values()];
-          if (changes.length) await commitChanges(changes, getSupabase(), verifyAccount);
+          if (changes.length) {
+            if (await isDeviceOffline()) {
+              await queueOfflineTrackingChanges(changes, verifyAccount);
+            } else {
+              await commitChanges(changes, getSupabase(), verifyAccount);
+            }
+          }
         };
         if (db.withTransactionAsync) await db.withTransactionAsync(run);
         else await run();
@@ -146,9 +223,35 @@ export async function withOnlineSave<T>(
   }
 }
 
+/**
+ * Loads server table into SQLite when online, or falls back quietly to existing SQLite cache
+ * if connectivity is unavailable or transient network errors happen.
+ */
+export async function tryLoadAccountTable(
+  db: LocalDb,
+  entity: string,
+  userId: string,
+): Promise<void> {
+  if (userId === 'guest-user' || (await isDeviceOffline())) return;
+  try {
+    await loadAccountTable(db, entity, userId);
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    if (msg === 'ACCOUNT_CHANGED' || msg === 'ACCOUNT_DATA_RESET') {
+      throw error;
+    }
+    // Keep existing cached SQLite rows readable when signal drops mid-request.
+  }
+}
+
 /** Fresh server data replaces the current account's read cache. There are no cursors or merge rules. */
 const reads = new WeakMap<LocalDb, Map<string, Promise<void>>>();
-export function loadAccountTable(db: LocalDb, entity: string, userId: string): Promise<void> {
+export function loadAccountTable(
+  db: LocalDb,
+  entity: string,
+  userId: string,
+  options?: { allowCacheFallback?: boolean },
+): Promise<void> {
   if (userId === 'guest-user') return Promise.resolve();
   let active = reads.get(db);
   if (!active) {
@@ -157,20 +260,40 @@ export function loadAccountTable(db: LocalDb, entity: string, userId: string): P
   }
   const key = `${userId}:${entity}`;
   const existing = active.get(key);
-  if (existing) return existing;
-  const request = withOnlineSave(
+  if (existing) {
+    return options?.allowCacheFallback
+      ? existing.catch((error) => {
+          const msg = error instanceof Error ? error.message : String(error);
+          if (msg === 'ACCOUNT_CHANGED' || msg === 'ACCOUNT_DATA_RESET') throw error;
+        })
+      : existing;
+  }
+  const rawRequest = withOnlineSave(
     db,
     (transaction) => readAccountTable(transaction, entity, userId),
     false,
   );
-  active.set(key, request);
-  void request.finally(() => active.delete(key)).catch(() => {});
-  return request;
+  active.set(key, rawRequest);
+  void rawRequest.finally(() => active.delete(key)).catch(() => {});
+  if (options?.allowCacheFallback) {
+    return rawRequest.catch((error) => {
+      const msg = error instanceof Error ? error.message : String(error);
+      if (msg === 'ACCOUNT_CHANGED' || msg === 'ACCOUNT_DATA_RESET') throw error;
+    });
+  }
+  return rawRequest;
 }
 async function readAccountTable(db: LocalDb, entity: string, userId: string): Promise<void> {
   if (await isDeviceOffline()) return;
   if (userId === 'guest-user') return;
   const client = getSupabase();
+  // Never replace local cache tables before flushing queued offline manual logs first.
+  const pending = await readOfflineWrites(userId);
+  if (pending.length > 0) {
+    await flushOfflineQueue(client, userId);
+    const remaining = await readOfflineWrites(userId);
+    if (remaining.length > 0) return;
+  }
   const actor = await client.auth.getUser();
   if (actor.error || actor.data.user?.id !== userId) throw new Error('ACCOUNT_CHANGED');
   const remoteRows: Record<string, unknown>[] = [];

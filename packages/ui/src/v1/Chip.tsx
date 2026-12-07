@@ -59,6 +59,8 @@ export function Chip({
       style={({ pressed }) => [
         styles.chip,
         {
+          minHeight: small ? 28 : 36,
+          maxWidth: '100%',
           paddingVertical: small ? 5 : space.sm,
           paddingHorizontal: small ? space.md : space.optical14,
           borderRadius: radius.chip,
@@ -70,10 +72,12 @@ export function Chip({
       ]}
     >
       <Text
+        maxFontSizeMultiplier={1.4}
         style={{
           fontFamily: fonts.semibold,
           fontSize: 13,
           lineHeight: 16,
+          flexShrink: 1,
           color: disabled ? colors.textOff : selected ? colors.textHi : colors.textMid,
         }}
       >
@@ -149,7 +153,8 @@ export function Segmented<T extends string = string>({
                 compact && styles.segmentItemCompact,
                 fullWidth && styles.segmentFlex,
                 {
-                  height: compact ? 30 : 36,
+                  minHeight: compact ? 30 : 36,
+                  paddingVertical: space.xs,
                   borderRadius: compact ? radius.full : radius.input,
                   backgroundColor: isSelected
                     ? colors.s3
@@ -160,10 +165,13 @@ export function Segmented<T extends string = string>({
               ]}
             >
               <Text
+                maxFontSizeMultiplier={1.35}
+                numberOfLines={1}
                 style={{
                   fontFamily: fonts.bold,
                   fontSize: compact ? 13 : 14,
                   lineHeight: 18,
+                  flexShrink: 1,
                   color: disabled ? colors.textOff : isSelected ? colors.textHi : colors.textLo,
                 }}
               >

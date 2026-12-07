@@ -18,8 +18,11 @@ import {
   restorePurchases,
   sponsorRoom,
 } from '@/services/subscriptionService';
-import { getSupabase } from '@/lib/supabase';
+import { getSupabase, sessionStorage, AUTH_STORAGE_KEY } from '@/lib/supabase';
 import { createLogger } from '@/lib/logger';
+import { secureStoreAdapter } from '@/lib/secureStore';
+import { isDeviceOffline } from '@/services/networkService';
+import { readOfflineSession } from '@/services/sessionPersistence';
 import { t } from '@/i18n';
 
 const logger = createLogger('useSubscription');
@@ -33,17 +36,31 @@ export function useSubscription(ownerId?: string) {
   const [accessClock, setAccessClock] = useState(0);
 
   const loadData = useCallback(async (silent = false) => {
+    let loadedCached = false;
     try {
       if (!silent) setLoading(true);
       setError(null);
 
+      const offline = await isDeviceOffline();
       const client = getSupabase();
-      const {
-        data: { user },
-      } = await client.auth.getUser();
+      const userId = offline
+        ? (await readOfflineSession(sessionStorage, AUTH_STORAGE_KEY).catch(() => null))?.user?.id
+        : (await client.auth.getUser()).data?.user?.id;
 
-      if (user) {
-        await initPurchases(user.id);
+      if (userId) {
+        const cachedRaw = await secureStoreAdapter
+          .getItem(`calipartner.entitlement.${userId}`)
+          .catch(() => null);
+        if (cachedRaw) {
+          loadedCached = true;
+          setEntitlement(JSON.parse(cachedRaw) as Entitlement);
+        }
+      }
+
+      if (offline) return null;
+
+      if (userId) {
+        await initPurchases(userId);
       }
 
       const [ent, config, offs] = await Promise.all([
@@ -53,12 +70,17 @@ export function useSubscription(ownerId?: string) {
       ]);
 
       setEntitlement(ent);
+      if (userId && ent) {
+        await secureStoreAdapter
+          .setItem(`calipartner.entitlement.${userId}`, JSON.stringify(ent))
+          .catch(() => undefined);
+      }
       setRemoteConfig(config);
       setOfferings(offs);
       return ent;
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
-      setError(msg);
+      if (!loadedCached) setError(msg);
       logger.error('Failed to load subscription data', { err });
       return null;
     } finally {

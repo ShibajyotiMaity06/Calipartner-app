@@ -85,44 +85,53 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const activeUserId = useRef<string | null>(null);
   const { isOnline } = useNetworkStatus();
 
-  const fetchProfile = useCallback(async (userId: string) => {
-    const cacheKey = `calipartner.profile.${userId}`;
-    setProfileError(null);
-    try {
-      const cached = await secureStoreAdapter.getItem(cacheKey);
-      if (activeUserId.current !== userId) return;
-      if (cached) setProfile(JSON.parse(cached) as Profile);
-      const supabase = getSupabase();
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', userId)
-        .maybeSingle();
-
-      if (error) {
-        if (activeUserId.current === userId) setProfileError(error.message);
-        log.warn('Failed to fetch profile', error.message);
-        return;
-      }
-      if (activeUserId.current !== userId) return;
-      const deviceTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      if (data?.timezone && deviceTimezone && data.timezone !== deviceTimezone) {
-        const result = await supabase
-          .from('profiles')
-          .update({ timezone: deviceTimezone })
-          .eq('id', userId);
+  const fetchProfile = useCallback(
+    async (userId: string) => {
+      const cacheKey = `calipartner.profile.${userId}`;
+      setProfileError(null);
+      let hasCachedProfile = false;
+      try {
+        const cached = await secureStoreAdapter.getItem(cacheKey);
         if (activeUserId.current !== userId) return;
-        if (!result.error) data.timezone = deviceTimezone;
+        if (cached) {
+          hasCachedProfile = true;
+          setProfile(JSON.parse(cached) as Profile);
+          setProfileCheckedUserId(userId);
+        }
+        if (isOnline === false) return;
+        const supabase = getSupabase();
+        const { data, error } = await supabase
+          .from('profiles')
+          .select('*')
+          .eq('id', userId)
+          .maybeSingle();
+
+        if (error) {
+          if (activeUserId.current === userId && !hasCachedProfile) setProfileError(error.message);
+          log.warn('Failed to fetch profile', error.message);
+          return;
+        }
+        if (activeUserId.current !== userId) return;
+        const deviceTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        if (data?.timezone && deviceTimezone && data.timezone !== deviceTimezone) {
+          const result = await supabase
+            .from('profiles')
+            .update({ timezone: deviceTimezone })
+            .eq('id', userId);
+          if (activeUserId.current !== userId) return;
+          if (!result.error) data.timezone = deviceTimezone;
+        }
+        setProfile((data as Profile) ?? null);
+        setProfileCheckedUserId(userId);
+        if (data) await secureStoreAdapter.setItem(cacheKey, JSON.stringify(data));
+      } catch (e: unknown) {
+        if (activeUserId.current === userId && !hasCachedProfile)
+          setProfileError(e instanceof Error ? e.message : String(e));
+        log.error('Error fetching profile', e instanceof Error ? e.message : String(e));
       }
-      setProfile((data as Profile) ?? null);
-      setProfileCheckedUserId(userId);
-      if (data) await secureStoreAdapter.setItem(cacheKey, JSON.stringify(data));
-    } catch (e: unknown) {
-      if (activeUserId.current === userId)
-        setProfileError(e instanceof Error ? e.message : String(e));
-      log.error('Error fetching profile', e instanceof Error ? e.message : String(e));
-    }
-  }, []);
+    },
+    [isOnline],
+  );
 
   const refreshProfile = useCallback(async () => {
     if (user?.id) {

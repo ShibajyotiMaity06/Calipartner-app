@@ -15,6 +15,8 @@ Deno.test('buildTrialDay5Email formats 2-day warning without shaming', () => {
   assertEquals(email.subject, "Morning Crew's 7-day trial ends in 2 days");
   assertStringIncludes(email.text, 'Hi Priya');
   assertStringIncludes(email.text, 'ends in 2 days');
+  assertStringIncludes(email.text, 'enjoying full CaliPartner');
+  assertStringIncludes(email.text, 'rooms from getting frozen');
   assertStringIncludes(email.text, 'transfer ownership');
   assertStringIncludes(email.html, 'Keep your squad going with Pro');
 });

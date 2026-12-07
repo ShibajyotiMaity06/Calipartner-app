@@ -174,7 +174,10 @@ export default function RootLayout() {
             src: url('https://cdn.jsdelivr.net/npm/@expo/vector-icons@14.0.0/build/vendor/react-native-vector-icons/Fonts/Ionicons.ttf') format('truetype');
           }
 
-          html, body, #root { background-color: ${dark.bg0}; }
+          :root, html, body, #root {
+            background-color: ${dark.bg0};
+            color-scheme: dark;
+          }
           /* Remove white browser focus ring and box-shadow from all inputs */
           input, textarea, select {
             outline: none !important;
@@ -229,12 +232,12 @@ export default function RootLayout() {
 }
 
 function AppearanceStatusBar() {
-  const { isDark, colors } = useTheme();
+  const { colors } = useTheme();
   useEffect(() => {
     const doc = (
       globalThis as unknown as {
         document?: {
-          documentElement: { style: { backgroundColor: string } };
+          documentElement: { style: { backgroundColor: string; colorScheme?: string } };
           body: { style: { backgroundColor: string } };
           querySelector: (
             selector: string,
@@ -244,11 +247,12 @@ function AppearanceStatusBar() {
     ).document;
     if (doc) {
       doc.documentElement.style.backgroundColor = colors.bg0;
+      doc.documentElement.style.colorScheme = 'dark';
       doc.body.style.backgroundColor = colors.bg0;
       doc.querySelector('meta[name="theme-color"]')?.setAttribute('content', colors.bg0);
     }
   }, [colors.bg0]);
-  return <StatusBar style={isDark ? 'light' : 'dark'} />;
+  return <StatusBar style="light" />;
 }
 
 function AppearanceStack() {

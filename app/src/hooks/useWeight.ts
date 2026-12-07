@@ -62,7 +62,7 @@ export function useWeight(): UseWeightResult {
       setError(null);
       const db = await getDb();
 
-      await loadAccountTable(db, 'weight_logs', userId);
+      await loadAccountTable(db, 'weight_logs', userId, { allowCacheFallback: true });
       const [fetchedLogs, summary] = await Promise.all([
         getWeightLogs(db, userId, 100000),
         getWeightSummary(db, userId, {

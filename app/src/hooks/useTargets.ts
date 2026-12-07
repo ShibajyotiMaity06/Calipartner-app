@@ -89,7 +89,11 @@ function useTargetsState() {
     } catch (e: unknown) {
       const message = e instanceof Error ? e.message : String(e);
       if (ownerRef.current === effectiveUserId) {
-        setState((prev) => ({ ...prev, loading: false, error: message }));
+        setState((prev) => ({
+          ...prev,
+          loading: false,
+          error: message,
+        }));
       }
     }
   }, [effectiveUserId, online, user?.id]);

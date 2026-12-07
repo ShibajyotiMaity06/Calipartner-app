@@ -75,7 +75,7 @@ export function useSteps(date?: string): UseStepsResult {
       setLoading(loadedKeyRef.current !== ownerKey);
       const db = await getDb();
 
-      await loadAccountTable(db, 'activity_days', effectiveUserId);
+      await loadAccountTable(db, 'activity_days', effectiveUserId, { allowCacheFallback: true });
       const [act, perm, history] = await Promise.all([
         getActivityDay(db, effectiveUserId, localDate),
         getStepPermissionStatus(),

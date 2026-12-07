@@ -42,6 +42,7 @@ import { RemindersStep, type ReminderPrefs } from '@/components/onboarding/Remin
 import { RevealStepView } from '@/components/onboarding/RevealStepView';
 import { useAuth } from '@/contexts/AuthContext';
 import { getDb } from '@/db';
+import { secureStoreAdapter } from '@/lib/secureStore';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
 import { useTargets } from '@/hooks/useTargets';
 import { t } from '@/i18n';
@@ -165,6 +166,15 @@ function Questionnaire({ ownerId }: { ownerId: string }) {
       if (!cancelled) {
         setMachine(nextMachine);
         setSnapshot(nextMachine.getState());
+        if (!identityRef.current?.username) {
+          const savedHandle = await secureStoreAdapter
+            .getItem(`calipartner.onboarding_handle.${ownerId}`)
+            .catch(() => null);
+          if (!cancelled && savedHandle) {
+            setHandleInput(savedHandle);
+            setHandleValid(savedHandle.trim().length >= 3);
+          }
+        }
       }
     };
     void hydrate().catch(() => {
@@ -182,12 +192,17 @@ function Questionnaire({ ownerId }: { ownerId: string }) {
       if (completed.current || !active.current) return;
       try {
         await saveOnboardingDraft(await getDb(), ownerId, snapshot);
+        if (handleInput) {
+          await secureStoreAdapter
+            .setItem(`calipartner.onboarding_handle.${ownerId}`, handleInput)
+            .catch(() => undefined);
+        }
         if (active.current) setDraftError(false);
       } catch {
         if (active.current) setDraftError(true);
       }
     });
-  }, [snapshot, ownerId]);
+  }, [snapshot, ownerId, handleInput]);
 
   const update = () => {
     if (machine) setSnapshot(machine.getState());
@@ -390,6 +405,12 @@ function Questionnaire({ ownerId }: { ownerId: string }) {
       completed.current = true;
       await clearOnboardingDraft(await getDb(), targetUserId).catch(() => {});
       await clearOnboardingDraft(await getDb(), 'guest-user').catch(() => {});
+      await secureStoreAdapter
+        .removeItem(`calipartner.onboarding_handle.${targetUserId}`)
+        .catch(() => undefined);
+      await secureStoreAdapter
+        .removeItem('calipartner.onboarding_handle.guest-user')
+        .catch(() => undefined);
 
       machine.goToStep('all_set');
       if (active.current) update();

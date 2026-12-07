@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
-import NetInfo from '@react-native-community/netinfo';
 
 export interface NetworkStatus {
   /** `null` until the first status is known. */
@@ -43,14 +42,26 @@ export function useNetworkStatus(): NetworkStatus {
           g.removeEventListener?.('offline', handleOffline);
         };
       }
+      return undefined;
     }
 
-    const unsubscribe = NetInfo.addEventListener((state) => {
-      // Treat only explicit false as offline
-      const online = state.isConnected !== false && state.isInternetReachable !== false;
-      setIsOnline(online);
-    });
-    return unsubscribe;
+    let cancelled = false;
+    let unsubscribe: (() => void) | undefined;
+    void import('@react-native-community/netinfo')
+      .then(({ default: NetInfo }) => {
+        if (cancelled) return;
+        unsubscribe = NetInfo.addEventListener((state) => {
+          // Treat only explicit false as offline
+          const online = state.isConnected !== false && state.isInternetReachable !== false;
+          setIsOnline(online);
+        });
+      })
+      .catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+      unsubscribe?.();
+    };
   }, []);
 
   return { isOnline };
