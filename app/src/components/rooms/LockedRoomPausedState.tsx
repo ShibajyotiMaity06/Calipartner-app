@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { PRICING_PLANS } from '@calipartner/core';
 import {
+  Badge,
   Card,
   ChartBarIcon,
   ChatBubbleIcon,
+  CheckIcon,
   DumbbellIcon,
-  PauseIcon,
   PrimaryButton,
   ScreenTitle,
   SecondaryButton,
@@ -18,7 +20,8 @@ import {
   radius,
   space,
 } from '@calipartner/ui/v1';
-import { t } from '@/i18n';
+import { Companion } from '@/components/companions/Companion';
+import { getLocale, t } from '@/i18n';
 import type { RoomSummary } from '@/types/rooms';
 import { formatShortSquadDate } from './SquadTrialModalsV1';
 
@@ -64,6 +67,9 @@ export function LockedRoomPausedState({
   const memberCount = room?.member_count ?? 1;
   const endDate = formatShortSquadDate(room?.host_trial_ends_at ?? room?.locked_at);
   const lapsedFromPlan = room?.host_lapsed_reason === 'pro';
+  const isInr = !getLocale().startsWith('en-US');
+  const proQuote = isInr ? PRICING_PLANS.pro.inr : PRICING_PLANS.pro.usd;
+  const companionId = room?.companion_id ?? 'ember';
 
   const handleLeaveConfirm = () => {
     const title = t('squadTrialV1.paused.leaveConfirmTitle');
@@ -162,32 +168,23 @@ export function LockedRoomPausedState({
         </Card>
       ) : null}
 
-      <Card variant="hero" style={styles.heroCard}>
-        <View style={styles.centerBadgeWrap}>
-          {isOwner ? (
-            <View style={styles.pauseTile}>
-              <PauseIcon size={24} color={colors.apricot} />
-            </View>
-          ) : (
-            <View style={styles.ownerAvatarCircle}>
-              <Text variant="titleS" color="onBrand" style={styles.ownerInitialText}>
-                {ownerName.slice(0, 1).toUpperCase()}
-              </Text>
-            </View>
-          )}
+      <View style={styles.dormantMascotStage} testID="paused-dormant-mascot">
+        <View style={styles.restingMascotOpacity}>
+          <Companion
+            character={companionId}
+            state="idle"
+            size={120}
+            showPosterOnly
+            testID="paused-mascot-companion"
+          />
         </View>
+        <Badge label={t('squadTrialV1.unpauseSheet.restingBadge')} variant="outlinePro" />
+      </View>
 
+      <Card variant="hero" style={styles.heroCard}>
         <ScreenTitle
-          title={
-            isOwner
-              ? `${t('squadTrialV1.paused.ownerTitlePrefix')}${t('squadTrialV1.paused.ownerTitleAccent')}`
-              : `${t('squadTrialV1.paused.memberTitlePrefix', { name: squadName })}${t('squadTrialV1.paused.memberTitleAccent')}`
-          }
-          accentWord={
-            isOwner
-              ? t('squadTrialV1.paused.ownerTitleAccent')
-              : t('squadTrialV1.paused.memberTitleAccent')
-          }
+          title={`${t('squadTrialV1.unpauseSheet.titlePrefix')}${squadName}`}
+          accentWord={squadName}
           subtitle={
             isOwner
               ? t(
@@ -211,6 +208,49 @@ export function LockedRoomPausedState({
           spacingBottom={space.md}
           testID="text-locked-room-title"
         />
+
+        <View style={styles.unpauseChecksWrap}>
+          <View style={styles.unpauseCheckRow}>
+            <View style={styles.unpauseCheckCircle}>
+              <CheckIcon size={12} color={colors.textMid} />
+            </View>
+            <Text variant="body" color="textHi" style={styles.flex}>
+              {t('squadTrialV1.unpauseSheet.point1')}
+            </Text>
+          </View>
+          <View style={[styles.unpauseCheckRow, styles.pausedRowDivider]}>
+            <View style={styles.unpauseCheckCircle}>
+              <CheckIcon size={12} color={colors.textMid} />
+            </View>
+            <Text variant="body" color="textHi" style={styles.flex}>
+              {t('squadTrialV1.unpauseSheet.point2')}
+            </Text>
+          </View>
+          {!isOwner ? (
+            <View style={[styles.unpauseCheckRow, styles.pausedRowDivider]}>
+              <View style={styles.unpauseCheckCircle}>
+                <CheckIcon size={12} color={colors.textMid} />
+              </View>
+              <View style={styles.flex}>
+                <Text variant="body" color="textHi">
+                  {t('squadTrialV1.unpauseSheet.pointHostTitle')}
+                </Text>
+                <Text variant="meta" color="textLo">
+                  {t('squadTrialV1.unpauseSheet.pointHostSub', { owner: ownerName })}
+                </Text>
+              </View>
+            </View>
+          ) : null}
+        </View>
+
+        <Card variant="inner" style={styles.priceBox}>
+          <Text variant="rowTitle" color="textHi">
+            {t('squadTrialV1.unpauseSheet.priceCardTitle', { annual: proQuote.annual })}
+          </Text>
+          <Text variant="meta" color="textLo">
+            {t('squadTrialV1.unpauseSheet.priceCardSub', { monthly: proQuote.perMonthAnnual })}
+          </Text>
+        </Card>
 
         <View style={styles.actionStack}>
           {isOwner ? (
@@ -301,6 +341,38 @@ const styles = StyleSheet.create({
   },
   heroCard: {
     alignItems: 'stretch',
+  },
+  dormantMascotStage: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.xs,
+    marginBottom: space.md,
+  },
+  restingMascotOpacity: {
+    opacity: 0.45,
+  },
+  unpauseChecksWrap: {
+    marginBottom: space.md,
+  },
+  unpauseCheckRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingVertical: space.sm,
+  },
+  unpauseCheckCircle: {
+    width: 24,
+    height: 24,
+    borderRadius: radius.full,
+    backgroundColor: colors.s2,
+    borderWidth: borders.width,
+    borderColor: colors.hairline,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  priceBox: {
+    marginBottom: space.md,
+    gap: space.xs,
   },
   centerBadgeWrap: {
     alignItems: 'center',

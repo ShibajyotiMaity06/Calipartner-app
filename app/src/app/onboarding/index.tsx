@@ -34,6 +34,10 @@ import { AuthFormView, type AuthFormMode } from '@/components/auth/AuthFormView'
 import { AllSetStep } from '@/components/onboarding/AllSetStep';
 import { GymCalculationStep } from '@/components/onboarding/GymCalculationStep';
 import { OnboardingQuestion } from '@/components/onboarding/OnboardingQuestion';
+import {
+  OnboardingEmberMovedInStep,
+  OnboardingSquadTrialStep,
+} from '@/components/onboarding/OnboardingRoomSteps';
 import { PaywallV1Step } from '@/components/onboarding/PaywallV1Step';
 import { PlanReviewStep } from '@/components/onboarding/PlanReviewStep';
 import { ProfileSetupStep } from '@/components/onboarding/ProfileSetupStep';
@@ -63,6 +67,8 @@ import {
   ONBOARDING_STEPS_ORDER,
   type OnboardingStateMachine,
 } from '@/services/onboardingStateMachine';
+import { getSupabase } from '@/lib/supabase';
+import { createFreeSoloRoom, startTrialAndUnlockRooms } from '@/services/roomService';
 import {
   finishPairPrompt,
   pendingPairInvite,
@@ -391,6 +397,24 @@ function Questionnaire({ ownerId }: { ownerId: string }) {
 
       await requireOnboardingReview(targetUserId, Platform.OS);
 
+      const resolvedRoomName = snapshot.squadName?.trim() || `${displayName}'s Room`;
+      try {
+        const supabaseClient = getSupabase();
+        await createFreeSoloRoom(
+          supabaseClient,
+          resolvedRoomName,
+          snapshot.soloRoomId || undefined,
+        ).catch(() => null);
+        if (snapshot.squadTrialChoice === 'trial') {
+          await startTrialAndUnlockRooms(
+            supabaseClient,
+            snapshot.onboardingTrialId || undefined,
+          ).catch(() => null);
+        }
+      } catch {
+        // Non-fatal if Supabase client is not configured or offline
+      }
+
       const rem = snapshot.reminderPrefs ?? DEFAULT_REMINDER_PREFS;
       void updateNotificationSettings({
         meal_reminders_enabled: rem.meals,
@@ -596,30 +620,38 @@ function Questionnaire({ ownerId }: { ownerId: string }) {
         ? t('onboardingV1.planCta')
         : step === 'reveal'
           ? t('onboardingV1.revealCta')
-          : step === 'reminders'
-            ? t('onboardingV1.remindersCta')
-            : step === 'pro_adaptive'
-              ? t('onboardingV1.proSeePlansCta')
-              : isProTeaser
-                ? t('onboardingV1.proContinue')
-                : step === 'profile'
-                  ? saving
-                    ? t('setup.statusSaving')
-                    : t('onboardingV1.profileCta')
-                  : t('setup.next');
+          : step === 'squad_mascot'
+            ? t('squadTrialV1.onboardingRoom.goToMyRoom')
+            : step === 'squad_trial'
+              ? t('squadTrialV1.onboardingRoom.trialStartBtn')
+              : step === 'reminders'
+                ? t('onboardingV1.remindersCta')
+                : step === 'pro_adaptive'
+                  ? t('onboardingV1.proSeePlansCta')
+                  : isProTeaser
+                    ? t('onboardingV1.proContinue')
+                    : step === 'profile'
+                      ? saving
+                        ? t('setup.statusSaving')
+                        : t('onboardingV1.profileCta')
+                      : t('setup.next');
 
   const primaryTestID =
     step === 'plan_summary'
       ? 'continue-calculated-plan'
       : step === 'reveal'
         ? 'onboarding-open-paywall'
-        : step === 'reminders'
-          ? 'btn-turn-on-reminders'
-          : isProTeaser
-            ? 'btn-pro-teaser-next'
-            : step === 'profile'
-              ? 'btn-submit-profile'
-              : 'btn-onboarding-next';
+        : step === 'squad_mascot'
+          ? 'btn-onboarding-go-room'
+          : step === 'squad_trial'
+            ? 'btn-onboarding-start-trial'
+            : step === 'reminders'
+              ? 'btn-turn-on-reminders'
+              : isProTeaser
+                ? 'btn-pro-teaser-next'
+                : step === 'profile'
+                  ? 'btn-submit-profile'
+                  : 'btn-onboarding-next';
 
   const proActiveIndex = step === 'pro_coach' ? 0 : step === 'pro_partners' ? 1 : 2;
 
@@ -627,7 +659,7 @@ function Questionnaire({ ownerId }: { ownerId: string }) {
     <>
       <ScreenWrapper
         scroll={!isFlexNonScrolling}
-        keyboardAvoiding={step === 'nickname' || step === 'profile'}
+        keyboardAvoiding={step === 'nickname' || step === 'squad_name' || step === 'profile'}
         testID={`onboarding-screen-${step}`}
         navRow={
           <View style={v1Styles.navRow}>
@@ -642,6 +674,22 @@ function Questionnaire({ ownerId }: { ownerId: string }) {
             {showProgressBar ? (
               <View style={v1Styles.progressWrap}>
                 <ProgressBar progress={progress} height={4} testID="onboarding-progress-fill" />
+              </View>
+            ) : step === 'squad_trial' ? (
+              <View style={v1Styles.skipWrap}>
+                <Pressable
+                  onPress={() => {
+                    machine.setSquadTrialChoice('later');
+                    next();
+                  }}
+                  accessibilityRole="button"
+                  style={v1Styles.skipBtn}
+                  testID="btn-squad-trial-maybe-later"
+                >
+                  <V1Text variant="meta" color="textMid">
+                    {t('squadTrialV1.onboardingRoom.trialMaybeLater')}
+                  </V1Text>
+                </Pressable>
               </View>
             ) : isProTeaser ? (
               <View style={v1Styles.skipWrap}>
@@ -681,12 +729,33 @@ function Questionnaire({ ownerId }: { ownerId: string }) {
             ) : null}
             <PrimaryButton
               title={primaryTitle}
-              showArrow
+              showArrow={step !== 'squad_mascot' && step !== 'squad_trial'}
               loading={healthConnecting || saving || reminderBusy}
               disabled={isNextDisabled}
-              onPress={() => void handleStepNext()}
+              onPress={() => {
+                if (step === 'squad_trial') {
+                  machine.setSquadTrialChoice('trial');
+                  next();
+                  return;
+                }
+                void handleStepNext();
+              }}
               testID={primaryTestID}
             />
+            {step === 'squad_mascot' ? (
+              <View style={v1Styles.footerSecondary}>
+                <LinkButton
+                  title={t('squadTrialV1.onboardingRoom.inviteFriendFirst')}
+                  onPress={next}
+                  testID="btn-onboarding-invite-first"
+                />
+              </View>
+            ) : null}
+            {step === 'squad_trial' ? (
+              <V1Text variant="meta" color="textLo" style={v1Styles.footerHint}>
+                {t('squadTrialV1.onboardingRoom.trialNoCard')}
+              </V1Text>
+            ) : null}
             {step === 'target_weight' ? (
               <View style={v1Styles.footerSecondary}>
                 <LinkButton
@@ -747,6 +816,15 @@ function Questionnaire({ ownerId }: { ownerId: string }) {
           />
         ) : step === 'reveal' ? (
           <RevealStepView state={snapshot} />
+        ) : step === 'squad_mascot' ? (
+          <OnboardingEmberMovedInStep
+            roomName={
+              snapshot.squadName?.trim() ||
+              `${snapshot.nickname.trim() || t('onboardingV1.previewFallbackName')}'s Room`
+            }
+          />
+        ) : step === 'squad_trial' ? (
+          <OnboardingSquadTrialStep />
         ) : step === 'reminders' ? (
           <RemindersStep
             nickname={snapshot.nickname}

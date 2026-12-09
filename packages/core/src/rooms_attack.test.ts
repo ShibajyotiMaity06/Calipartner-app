@@ -26,10 +26,10 @@ describe('Rooms v3 permission boundaries', () => {
     period_end: '2026-11-24T12:00:00Z',
   });
   it.each([
-    ['free', 0],
+    ['free', 1],
     ['basic', 2],
-    ['plus', 5],
-    ['pro', 9999],
+    ['plus', 20],
+    ['pro', 20],
   ] as const)('%s capacity is %i', (tier, cap) => expect(roomCap(tier)).toBe(cap));
   it('blocks free and lapsed users from creating rooms while allowing one active trial room', () => {
     const expired = { ...entitlement('plus', 'lapsed'), trial_started_at: '2026-01-01T00:00:00Z' };

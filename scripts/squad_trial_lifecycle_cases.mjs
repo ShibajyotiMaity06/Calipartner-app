@@ -203,6 +203,74 @@ export async function runSquadTrialLifecycleTests(db) {
       assert.equal(codeTakeover.plan_holder_id, uid(3));
     });
 
+    await test('Free solo onboarding room blocks invites until trial, allows unlimited trial rooms (20/room), and catches up paused-day XP on unblock', async () => {
+      await user(4);
+      const solo = await scalar('select public.create_free_solo_room($1,$2)', [
+        rid(4),
+        'Priya Room',
+      ]);
+      assert.equal(solo.room_id, rid(4));
+      assert.equal(solo.is_solo_free, true);
+      assert.equal(solo.state, 'dormant');
+
+      // Solo room stays usable for owner but blocks joining until trial or Pro
+      assert.equal(await scalar('select public.room_is_usable($1)', [rid(4)]), true);
+      await user(5);
+      const soloPreview = await scalar('select public.lookup_room_by_code($1)', [solo.code]);
+      assert.equal(soloPreview.found, true);
+      assert.equal(soloPreview.can_join, false);
+      assert.equal(soloPreview.companion_id, 'ember');
+      await rejects(() => db.query('select public.join_by_code($1)', [solo.code]), /PLAN_REQUIRED/);
+
+      // Starting trial unlocks the solo room, lets user 4 create extra rooms, and lets user 5 join free
+      await user(4);
+      await scalar('select public.start_trial_and_unlock_rooms($1,$2)', [rid(401), 'dev-solo-4']);
+      assert.equal(await scalar('select public.room_cap($1)', [rid(4)]), 20);
+      const extra = await scalar('select public.create_room_v3($1,$2)', [
+        rid(5),
+        'Extra Trial Crew',
+      ]);
+      assert.equal(extra.room_id, rid(5));
+
+      await user(5);
+      await scalar('select public.join_by_code($1)', [solo.code]);
+      assert.equal(
+        await scalar('select state from public.rooms where id = $1', [rid(4)]),
+        'active',
+      );
+
+      // Freeze Priya Room 2 days ago and log workout + meal for user 5 during pause
+      await admin();
+      await db.query(
+        "update public.entitlements set status='lapsed', period_end = now() - interval '2 days' where user_id = $1",
+        [uid(4)],
+      );
+      await db.query(
+        "update public.rooms set state='locked', locked_at = now() - interval '2 days' where id = $1",
+        [rid(4)],
+      );
+      const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+      await db.query(
+        "insert into public.workouts(id,user_id,type,name,local_date,duration_minutes) values($1,$2,'cardio','Paused Run',$3,30)",
+        [rid(411), uid(5), yesterday],
+      );
+      await db.query(
+        "insert into public.food_entries(id,user_id,food_name,meal_section,quantity,unit,calories,protein,carbs,fat,local_date,source) values($1,$2,'Oats','lunch',1,'serving',300,15,45,6,$3::date,'search')",
+        [rid(412), uid(5), yesterday],
+      );
+
+      // User 5 buys Pro and unblocks Priya Room: becomes host and gets paused-day XP catch-up
+      await db.query(
+        "insert into public.entitlements(user_id,tier,status,period_end) values($1,'pro','paid',now()+interval '1 year') on conflict(user_id) do update set tier='pro',status='paid',period_end=excluded.period_end",
+        [uid(5)],
+      );
+      await user(5);
+      const unpaused = await scalar('select public.sponsor_room($1)', [rid(4)]);
+      assert.equal(unpaused.plan_holder_id, uid(5));
+      const xpAfter = await scalar('select xp_total from public.rooms where id = $1', [rid(4)]);
+      assert.ok(xpAfter >= 8, `Expected paused-day XP >= 8, got ${xpAfter}`);
+    });
+
     console.log(`Squad trial lifecycle database tests: ${passed} passed, 0 failed`);
   } catch (err) {
     console.error('SQUAD_TRIAL_CASE_ERROR:', err);

@@ -143,6 +143,7 @@ export interface RoomSummary {
   pending_transfer_to_me?: boolean;
   pending_transfer_from_name?: string | null;
   pending_transfer_to_name?: string | null;
+  is_solo_free?: boolean;
   companion_id?: 'ember' | 'marlo' | 'bean';
   companion_name?: string | null;
   xp_total?: number;
@@ -161,6 +162,10 @@ export interface RoomCodeLookupPreview {
   is_frozen?: boolean;
   is_member?: boolean;
   can_join?: boolean;
+  companion_id?: 'ember' | 'marlo' | 'bean';
+  companion_name?: string | null;
+  level?: number;
+  xp_total?: number;
 }
 
 export interface UserSummary {

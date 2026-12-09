@@ -734,7 +734,7 @@ export function FeedTabV1(): React.JSX.Element {
             : null;
 
           return (
-            <Card style={styles.postCard} testID="feed-post">
+            <View style={styles.postCard} testID="feed-post">
               <View style={styles.postHeaderRow}>
                 <Pressable
                   onPress={() => router.push(`/feed/post/${post.id}` as Href)}
@@ -921,7 +921,7 @@ export function FeedTabV1(): React.JSX.Element {
                   <ShareUploadIcon size={18} color={colors.textMid} />
                 </Pressable>
               </View>
-            </Card>
+            </View>
           );
         }}
       />
@@ -1219,7 +1219,7 @@ const styles = StyleSheet.create({
   listContent: {
     paddingHorizontal: layout.screenPaddingX,
     paddingTop: space.md,
-    gap: space.lg,
+    gap: space.xs,
   },
   shareRow: {
     flexDirection: 'row',
@@ -1251,8 +1251,10 @@ const styles = StyleSheet.create({
     paddingTop: space.sm,
   },
   postCard: {
-    padding: space.lg,
+    paddingVertical: space.lg,
     gap: space.md,
+    borderBottomWidth: borders.width,
+    borderBottomColor: colors.hairline,
   },
   postHeaderRow: {
     flexDirection: 'row',

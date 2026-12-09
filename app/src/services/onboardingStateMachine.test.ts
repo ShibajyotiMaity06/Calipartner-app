@@ -20,6 +20,9 @@ describe('Onboarding redesign state machine', () => {
     expect(visited).toEqual([
       ...ONBOARDING_STEPS_ORDER,
       'reveal',
+      'squad_name',
+      'squad_mascot',
+      'squad_trial',
       'reminders',
       'auth',
       'pro_coach',
@@ -44,6 +47,9 @@ describe('Onboarding redesign state machine', () => {
       'health_sync',
       'plan_summary',
       'reveal',
+      'squad_name',
+      'squad_mascot',
+      'squad_trial',
       'reminders',
       'auth',
       'pro_coach',
@@ -138,7 +144,32 @@ describe('Onboarding redesign state machine', () => {
     expect(machine.back()).toBe(true);
     expect(machine.getState().currentStep).toBe('reminders');
     expect(machine.back()).toBe(true);
+    expect(machine.getState().currentStep).toBe('squad_trial');
+    expect(machine.back()).toBe(true);
+    expect(machine.getState().currentStep).toBe('squad_mascot');
+    expect(machine.back()).toBe(true);
+    expect(machine.getState().currentStep).toBe('squad_name');
+    expect(machine.back()).toBe(true);
     expect(machine.getState().currentStep).toBe('reveal');
+  });
+
+  it('tracks squad_name, squad_mascot, and squad_trial choice in the onboarding flow', () => {
+    const machine = new OnboardingStateMachine(adult)
+      .setCharacterGender('female', true)
+      .setGoal('cut');
+    expect(machine.getState().squadName).toBe('');
+    expect(machine.getState().squadTrialChoice).toBe('undecided');
+    machine.setSquadName('Morning Crew');
+    expect(machine.validateStep('squad_name').isValid).toBe(true);
+    expect(machine.goToStep('squad_name')).toBe(true);
+    expect(machine.next()).toBe(true);
+    expect(machine.getState().currentStep).toBe('squad_mascot');
+    expect(machine.next()).toBe(true);
+    expect(machine.getState().currentStep).toBe('squad_trial');
+    machine.setSquadTrialChoice('trial');
+    expect(machine.getState().squadTrialChoice).toBe('trial');
+    expect(machine.next()).toBe(true);
+    expect(machine.getState().currentStep).toBe('reminders');
   });
 
   it('allows a 2 kg bulk and caps onboarding paces at 3 kg even above advisory guidance', () => {

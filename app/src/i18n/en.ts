@@ -178,6 +178,10 @@ export const en = {
     previewName: 'Your sharing in {room}',
     goal: 'Goal completion',
     steps: 'Steps',
+    stepsLockedTitle: 'Step tracking needs the mobile app',
+    stepsLockedBody:
+      'Connect Apple Health on iPhone or Health Connect on Android to automatically sync your daily steps.',
+    stepsLockedButton: 'Got it',
     water: 'Water',
     workouts: 'Workouts',
   },
@@ -1156,6 +1160,10 @@ export const en = {
     carbs: 'Carbs',
     fat: 'Fat',
     steps: 'Steps',
+    stepsLockedTitle: 'Step tracking needs the mobile app',
+    stepsLockedBody:
+      'Connect Apple Health on iPhone or Health Connect on Android to automatically sync your daily steps.',
+    stepsLockedButton: 'Got it',
     water: 'Water',
     addWaterLabel: 'Add 250 ml water',
     open: 'Open',

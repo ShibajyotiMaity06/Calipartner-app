@@ -392,15 +392,23 @@ export function SquadActivitySectionV1({
 export function SquadInviteCardV1({
   room,
   currentUserId,
+  inviteBlocked = false,
+  onRequireInviteAccess,
   onInviteModal,
 }: {
   room: RoomSummary;
   currentUserId?: string | null;
+  inviteBlocked?: boolean;
+  onRequireInviteAccess?: () => void;
   onInviteModal?: () => void;
 }): React.JSX.Element {
   const [copied, setCopied] = useState(false);
 
   const handleInvite = async () => {
+    if (inviteBlocked && onRequireInviteAccess) {
+      onRequireInviteAccess();
+      return;
+    }
     try {
       await setStringAsync(room.code);
       setCopied(true);

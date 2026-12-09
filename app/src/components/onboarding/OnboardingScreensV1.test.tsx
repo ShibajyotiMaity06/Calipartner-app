@@ -55,6 +55,7 @@ vi.mock('@calipartner/ui/v1', async () => {
     BrandRingMark: 'BrandRingMark',
     Card: ({ children, ...rest }: Record<string, unknown>) =>
       React.createElement('Card', rest, children as React.ReactNode),
+    CheckIcon: 'CheckIcon',
     DropletIcon: 'DropletIcon',
     DumbbellIcon: 'DumbbellIcon',
     FlameIcon: 'FlameIcon',
@@ -86,8 +87,12 @@ vi.mock('./PlanPrimitives', () => ({
   PlanChoice: 'PlanChoice',
   planStyles: { gap: {}, row: {}, section: {} },
 }));
+vi.mock('@/components/companions/Companion', () => ({
+  Companion: 'Companion',
+}));
 
 import { OnboardingQuestion } from './OnboardingQuestion';
+import { OnboardingEmberMovedInStep, OnboardingSquadTrialStep } from './OnboardingRoomSteps';
 import { PlanReviewStep } from './PlanReviewStep';
 import { RevealStepView } from './RevealStepView';
 
@@ -384,4 +389,36 @@ it('renders Screen 14 (Your plan) and Screen 15 (Reveal) in Design System v1', a
   });
   expect(tree.root.findByProps({ testID: 'onboarding-peak-reveal' })).toBeTruthy();
   expect(tree.root.findByProps({ testID: 'reveal-metrics-row' })).toBeTruthy();
+});
+
+it('renders onboarding free solo room name, Ember moved in, and squad trial screens', async () => {
+  const machine = baseConfiguredMachine();
+  await act(async () => {
+    tree = create(
+      <OnboardingQuestion
+        step="squad_name"
+        state={machine.getState()}
+        machine={machine}
+        update={vi.fn()}
+        identityConfirmed={false}
+      />,
+    );
+  });
+  expect(tree.root.findByProps({ testID: 'onboarding-squad-name' })).toBeTruthy();
+
+  await act(async () => {
+    tree.update(<OnboardingEmberMovedInStep roomName="Morning Crew" />);
+  });
+  expect(tree.root.findByProps({ testID: 'onboarding-ember-companion' })).toBeTruthy();
+  const movedDump = JSON.stringify(tree.toJSON());
+  expect(movedDump).toContain('MORNING CREW');
+  expect(movedDump).toContain('Level 1');
+  expect(movedDump).toContain('Room of 1');
+
+  await act(async () => {
+    tree.update(<OnboardingSquadTrialStep />);
+  });
+  const trialDump = JSON.stringify(tree.toJSON());
+  expect(trialDump).toContain('Invite up to 20 friends');
+  expect(trialDump).toContain('Create as many rooms as you like');
 });

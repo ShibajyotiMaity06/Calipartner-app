@@ -286,7 +286,7 @@ export function FeedPostV1Screen({
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
-          <Card variant="hero" style={styles.postCard}>
+          <View style={styles.postCard}>
             <View style={styles.authorRow}>
               <View style={styles.authorAvatar}>
                 <Text variant="rowTitle" color={colors.onBrand}>
@@ -356,7 +356,7 @@ export function FeedPostV1Screen({
                 </Text>
               </View>
             </View>
-          </Card>
+          </View>
 
           <Text variant="eyebrow" color={colors.textLo} style={styles.commentsHeader}>
             {t('feedPostV1.commentsCount', { count: comments.length })}
@@ -667,6 +667,9 @@ const styles = StyleSheet.create({
   },
   postCard: {
     gap: space.md,
+    paddingBottom: space.md,
+    borderBottomWidth: borders.width,
+    borderBottomColor: colors.hairline,
   },
   authorRow: {
     flexDirection: 'row',

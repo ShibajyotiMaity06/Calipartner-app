@@ -31,6 +31,7 @@ import { useRooms } from '@/hooks/useRooms';
 import { useRoomSnapshot } from '@/hooks/useRoomSnapshot';
 import { useRoomActions } from '@/hooks/useRoomActions';
 import { useRoomRequests } from '@/hooks/useRoomRequests';
+import { useCompanion } from '@/hooks/useCompanion';
 import { useFriends } from '@/hooks/useFriends';
 import { useSubscription } from '@/hooks/useSubscription';
 import { useRoomChat } from '@/hooks/useRoomChat';
@@ -55,6 +56,7 @@ import {
 } from '@/components/rooms';
 import { SquadConnectModal } from '@/components/rooms/SquadConnectModal';
 import {
+  InviteNeedsTrialSheetV1,
   SquadTrialCardV1,
   TakeOverSquadSheetV1,
   TransferOwnershipModalV1,
@@ -95,6 +97,7 @@ type ModalName =
   | 'switcher'
   | 'transfer'
   | 'takeover'
+  | 'inviteGate'
   | 'joinRequests'
   | null;
 
@@ -108,7 +111,16 @@ export default function RoomScreen() {
   const roomsHook = useRooms();
   const requests = useRoomRequests();
   const friends = useFriends();
-  const { hasActiveAccess, currentTier, isTrial, sponsor } = useSubscription();
+  const {
+    hasActiveAccess,
+    currentTier,
+    isTrial,
+    isLapsed,
+    refresh: refreshSub,
+    sponsor,
+  } = useSubscription();
+  const { waterPulseCount } = useCompanion();
+  const [startingTrialInvite, setStartingTrialInvite] = useState(false);
 
   const params = useLocalSearchParams<{
     room?: string;
@@ -588,6 +600,23 @@ export default function RoomScreen() {
                   <OfflineRefreshPill testID="room-offline-pill" />
                 </View>
               ) : null}
+              <SquadCharacterCardV1
+                companionId={room.companion_id ?? 'ember'}
+                companionName={room.companion_name}
+                companionState={(() => {
+                  if (waterPulseCount > 0) return 'water';
+                  const kind = activity.data?.[0]?.kind;
+                  if (kind === 'water_goal') return 'water';
+                  if (kind === 'workout') return 'run';
+                  if (kind === 'meal_logged' || kind === 'member_joined') return 'steps';
+                  return 'idle';
+                })()}
+                xpTotal={room.xp_total ?? 0}
+                level={room.level ?? 1}
+                streakDays={room.squad_streak_days ?? 0}
+                onPress={() => setShowCharDetail(true)}
+              />
+
               <SquadTrialCardV1
                 room={room}
                 isOwner={room.role === 'host'}
@@ -602,15 +631,6 @@ export default function RoomScreen() {
                 latestMessage={squad.data?.latest_message}
                 unreadCount={canChat ? preview.unreadCount : 0}
                 onPress={() => selectSegment('chat')}
-              />
-
-              <SquadCharacterCardV1
-                companionId={room.companion_id ?? 'ember'}
-                companionName={room.companion_name}
-                xpTotal={room.xp_total ?? 0}
-                level={room.level ?? 1}
-                streakDays={room.squad_streak_days ?? 0}
-                onPress={() => setShowCharDetail(true)}
               />
 
               <SquadLeaderboardV1
@@ -651,6 +671,8 @@ export default function RoomScreen() {
               <SquadInviteCardV1
                 room={room}
                 currentUserId={user?.id}
+                inviteBlocked={Boolean(room.is_solo_free && !hasActiveAccess && !isTrial)}
+                onRequireInviteAccess={() => setModal('inviteGate')}
                 onInviteModal={() => setModal('invite')}
               />
             </View>
@@ -867,6 +889,33 @@ export default function RoomScreen() {
           onClose={() => setLevelUpCelebration(null)}
         />
       ) : null}
+      {modal === 'inviteGate' && room && (
+        <InviteNeedsTrialSheetV1
+          visible
+          roomName={room.name}
+          level={room.level ?? 1}
+          companionId={room.companion_id ?? 'ember'}
+          trialEligible={!hasActiveAccess && !isTrial && !isLapsed}
+          loading={startingTrialInvite}
+          onStartTrial={async () => {
+            if (startingTrialInvite) return;
+            setStartingTrialInvite(true);
+            try {
+              await roomsHook.startTrialAndUnlock();
+              await refreshSub?.();
+              await refresh();
+              setModal(null);
+            } finally {
+              setStartingTrialInvite(false);
+            }
+          }}
+          onGoPro={() => {
+            setTakeoverTarget({ roomId: room.id, name: room.name });
+            setModal('paywall');
+          }}
+          onClose={() => setModal(null)}
+        />
+      )}
       {modal === 'invite' && room && (
         <InviteUserModal
           visible

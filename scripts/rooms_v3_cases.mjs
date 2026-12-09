@@ -59,11 +59,11 @@ export async function runRoomTests(db) {
     await plan(1, 'plus', 'trial', new Date(Date.now() + 7 * 86400000).toISOString());
     free = await create(1, 1);
     assert.equal(free.room_id, rid(1));
-    assert.equal(await scalar('select public.room_cap($1)', [rid(1)]), 5);
+    assert.equal(await scalar('select public.room_cap($1)', [rid(1)]), 20);
   });
-  await test('Trial room creation is idempotent and enforces 1-room trial quota', async () => {
+  await test('Trial room creation is idempotent and allows creating multiple trial rooms up to 20 members each', async () => {
     assert.equal((await create(1, 1)).room_id, rid(1));
-    await fails('select public.create_room_v3($1,$2)', /HOSTED_ROOM_LIMIT/, [rid(2), 'Second']);
+    assert.equal(await scalar('select public.hosted_room_limit($1)', [uid(1)]), 20);
     assert.equal(await scalar('select state from public.rooms where id=$1', [rid(1)]), 'dormant');
   });
   await test('Members can join a trial room free by code up to cap 5', async () => {
@@ -98,7 +98,7 @@ export async function runRoomTests(db) {
     await plan(4, 'pro');
     for (const n of [7, 8]) await create(4, n);
     await join(9, plus.code);
-    assert.equal(await scalar('select public.room_cap($1)', [rid(4)]), 9999);
+    assert.equal(await scalar('select public.room_cap($1)', [rid(4)]), 20);
   });
   await test('Plus and Free members can chat, but nobody may impersonate a sender', async () => {
     await plan(1, 'plus');

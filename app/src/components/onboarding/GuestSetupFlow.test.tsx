@@ -104,6 +104,10 @@ vi.mock('@/services/pairOnboardingService', () => ({
   finishPairPrompt: vi.fn().mockResolvedValue(undefined),
   pendingPairInvite: vi.fn().mockResolvedValue(null),
 }));
+vi.mock('@/services/roomService', () => ({
+  createFreeSoloRoom: vi.fn().mockResolvedValue({ id: 'solo-room-1', name: 'My Room' }),
+  startTrialAndUnlockRooms: vi.fn().mockResolvedValue({ started: true }),
+}));
 vi.mock('@/services/onboardingReviewService', () => ({ requireOnboardingReview: state.review }));
 vi.mock('@/services/nativeHealthService', () => ({
   requestNativeHealthPermission: vi.fn().mockResolvedValue('granted'),
@@ -149,6 +153,10 @@ vi.mock('./OnboardingQuestion', async () => {
   };
 });
 vi.mock('./PlanReviewStep', () => ({ PlanReviewStep: 'Review' }));
+vi.mock('./OnboardingRoomSteps', () => ({
+  OnboardingEmberMovedInStep: 'OnboardingEmberMovedInStep',
+  OnboardingSquadTrialStep: 'OnboardingSquadTrialStep',
+}));
 vi.mock('./GymCalculationStep', () => ({ GymCalculationStep: 'Calculation' }));
 vi.mock('./RemindersStep', () => ({ RemindersStep: 'RemindersStep' }));
 vi.mock('./ProTeaserStep', () => ({ ProTeaserStep: 'ProTeaserStep' }));
@@ -214,9 +222,19 @@ it('carries a finished guest questionnaire through Reminders (16), Auth (17), Pr
   for (let stage = 5; stage <= 12; stage++) await next();
   await act(async () => find('Review').props.onPlanned({}));
 
-  // 15 Reveal -> 16 Reminders
+  // 15 Reveal -> squad_name -> squad_mascot -> squad_trial -> 16 Reminders
   await act(async () =>
     tree.root.findByProps({ testID: 'onboarding-open-paywall' }).props.onPress(),
+  );
+  expect(find('Question').props.step).toBe('squad_name');
+  await next();
+  expect(find('OnboardingEmberMovedInStep')).toBeTruthy();
+  await act(async () =>
+    tree.root.findByProps({ testID: 'btn-onboarding-go-room' }).props.onPress(),
+  );
+  expect(find('OnboardingSquadTrialStep')).toBeTruthy();
+  await act(async () =>
+    tree.root.findByProps({ testID: 'btn-squad-trial-maybe-later' }).props.onPress(),
   );
   expect(find('RemindersStep')).toBeTruthy();
 
@@ -339,9 +357,16 @@ it('skips Auth for signed-in users, retries save idempotently on Screen 24, and 
   for (let stage = 5; stage <= 12; stage++) await next();
   await act(async () => find('Review').props.onPlanned({}));
 
-  // 15 Reveal -> 16 Reminders
+  // 15 Reveal -> squad_name -> squad_mascot -> squad_trial -> 16 Reminders
   await act(async () =>
     tree.root.findByProps({ testID: 'onboarding-open-paywall' }).props.onPress(),
+  );
+  await next();
+  await act(async () =>
+    tree.root.findByProps({ testID: 'btn-onboarding-go-room' }).props.onPress(),
+  );
+  await act(async () =>
+    tree.root.findByProps({ testID: 'btn-onboarding-start-trial' }).props.onPress(),
   );
   // 16 Reminders (Not now) -> skips Auth straight to 19 Pro Coach!
   await act(async () => tree.root.findByProps({ testID: 'btn-skip-reminders' }).props.onPress());

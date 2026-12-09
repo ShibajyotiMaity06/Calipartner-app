@@ -315,6 +315,12 @@ export function JoinByCodeModal({
             testID="btn-submit-join-code"
           />
 
+          {preview?.found && !isPausedPreview && !preview.is_member ? (
+            <Text variant="meta" color="textLo" style={styles.noCardHint}>
+              {t('squadTrialV1.inviteLanding.noCardNote')}
+            </Text>
+          ) : null}
+
           {onStartOwn ? (
             <Pressable
               onPress={() => {
@@ -421,6 +427,21 @@ const styles = StyleSheet.create({
   centerText: {
     textAlign: 'center',
     marginTop: space.md,
+  },
+  noCardHint: {
+    textAlign: 'center',
+    marginTop: space.sm,
+  },
+  inviteLandingBox: {
+    alignItems: 'center',
+    paddingVertical: space.md,
+  },
+  inviteChipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: space.sm,
+    marginTop: space.sm,
   },
   reassuranceList: {
     marginTop: space.xl,

@@ -13,6 +13,7 @@ import {
   lookupRoomByCode as apiLookupRoomByCode,
   nudgeHostToResume as apiNudgeHostToResume,
   requestOwnershipTransfer as apiRequestOwnershipTransfer,
+  startTrialAndUnlockRooms as apiStartTrialAndUnlockRooms,
   takeOwnershipByCode as apiTakeOwnershipByCode,
 } from '@/services/roomService';
 import { parseRoomError, RoomServiceError, type RoomSummary } from '@/types/rooms';
@@ -216,6 +217,30 @@ export function useRooms() {
     return apiNudgeHostToResume(supabase, roomId);
   }, []);
 
+  const startTrialAndUnlock = useCallback(
+    async (trialId?: string) => {
+      const guarded = await runWithActionRateLimit('rooms.startTrialUnlock', 1000, async () => {
+        setError(null);
+        try {
+          const supabase = getSupabase();
+          const result = await apiStartTrialAndUnlockRooms(supabase, trialId);
+          invalidateReadCache('rooms');
+          invalidateReadCache('room-snapshot:');
+          invalidateReadCache('squad');
+          await refresh();
+          return result;
+        } catch (err: unknown) {
+          const serviceErr = err instanceof RoomServiceError ? err : parseRoomError(err);
+          setError(serviceErr);
+          throw serviceErr;
+        }
+      });
+      if (!guarded) throw parseRoomError('RATE_LIMITED');
+      return guarded;
+    },
+    [refresh],
+  );
+
   const leaveRoom = useCallback(
     async (roomId: string) => {
       setError(null);
@@ -248,6 +273,7 @@ export function useRooms() {
     requestOwnershipTransfer,
     declineOwnershipTransfer,
     nudgeHostToResume,
+    startTrialAndUnlock,
     joinByCode,
     leaveRoom,
   };

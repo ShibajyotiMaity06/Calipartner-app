@@ -33,6 +33,9 @@ export const ONBOARDING_STEPS_ORDER = [
 const ONBOARDING_FLOW = [
   ...ONBOARDING_STEPS_ORDER,
   'reveal',
+  'squad_name',
+  'squad_mascot',
+  'squad_trial',
   'reminders',
   'auth',
   'pro_coach',
@@ -58,6 +61,10 @@ export interface OnboardingState {
   units: Units;
   heightUnits: Units;
   nickname: string;
+  squadName: string;
+  soloRoomId: string;
+  onboardingTrialId: string;
+  squadTrialChoice: 'undecided' | 'trial' | 'later';
   sex: Sex;
   dateOfBirth: string; // YYYY-MM-DD
   heightCm: number;
@@ -102,6 +109,10 @@ export const INITIAL_ONBOARDING_STATE: OnboardingState = {
   units: 'metric',
   heightUnits: 'metric',
   nickname: '',
+  squadName: '',
+  soloRoomId: '',
+  onboardingTrialId: '',
+  squadTrialChoice: 'undecided',
   sex: 'male',
   dateOfBirth: '',
   heightCm: 175,
@@ -169,6 +180,8 @@ export class OnboardingStateMachine {
         ...initialState?.healthSyncOptions,
       },
       goalProfileId: initialState?.goalProfileId || generateClientUuid(),
+      soloRoomId: initialState?.soloRoomId || generateClientUuid(),
+      onboardingTrialId: initialState?.onboardingTrialId || generateClientUuid(),
     };
     if (this.canCalculateTargets()) {
       this.recalculateTargets();
@@ -219,6 +232,16 @@ export class OnboardingStateMachine {
 
   setNickname(nickname: string): this {
     this.state.nickname = nickname;
+    return this;
+  }
+
+  setSquadName(squadName: string): this {
+    this.state.squadName = squadName;
+    return this;
+  }
+
+  setSquadTrialChoice(choice: 'undecided' | 'trial' | 'later'): this {
+    this.state.squadTrialChoice = choice;
     return this;
   }
 

@@ -59,6 +59,17 @@ export const questionCopy: Record<OnboardingStep, Copy> = {
   profile: { title: 'onboardingV1.profileTitle', subtitle: 'onboardingV1.profileSubtitle' },
   plan_summary: { title: 'characterSetup.summaryTitle' },
   reveal: { title: 'characterSetup.revealTitle' },
+  squad_name: {
+    title: 'squadTrialV1.onboardingRoom.roomTitle',
+    subtitle: 'squadTrialV1.onboardingRoom.roomSubtitle',
+  },
+  squad_mascot: {
+    title: 'squadTrialV1.onboardingRoom.movedInTitlePrefix',
+    subtitle: 'squadTrialV1.onboardingRoom.movedInSubtitle',
+  },
+  squad_trial: {
+    title: 'squadTrialV1.onboardingRoom.trialTitlePrefix',
+  },
   reminders: { title: 'onboardingV1.remindersTitle', subtitle: 'onboardingV1.remindersSubtitle' },
   auth: { title: 'onboardingV1.authCreateTitle', subtitle: 'onboardingV1.authCreateSubtitle' },
   pro_coach: { title: 'onboardingV1.proCoachTitle', subtitle: 'onboardingV1.proCoachSubtitle' },
@@ -210,6 +221,58 @@ export function OnboardingQuestion({
           </Card>
           <V1Text variant="meta" color="textLo" style={v1Styles.previewCaption}>
             {t('onboardingV1.previewCaption')}
+          </V1Text>
+        </View>
+      );
+      break;
+    }
+    case 'squad_name': {
+      const ownerDisplay = state.nickname.trim() || t('onboardingV1.previewFallbackName');
+      const suggestedRoom = `${ownerDisplay}'s Room`;
+      const trimmedRoom = state.squadName.trim();
+      const displayRoom = trimmedRoom || suggestedRoom;
+      input = (
+        <View>
+          <ScreenTitle
+            eyebrow={t('squadTrialV1.onboardingRoom.roomEyebrow')}
+            title={t('squadTrialV1.onboardingRoom.roomTitle')}
+            accentWord={t('squadTrialV1.onboardingRoom.roomAccent')}
+            subtitle={t('squadTrialV1.onboardingRoom.roomSubtitle')}
+            testID="onboarding-title"
+          />
+          <BigNameField
+            value={state.squadName}
+            onChangeText={(value) => change((draft) => draft.setSquadName(value))}
+            placeholder={suggestedRoom}
+            maxLength={60}
+            autoCapitalize="words"
+            returnKeyType="done"
+            testID="onboarding-squad-name"
+          />
+          <Card variant="default" style={v1Styles.previewCard} testID="squad-name-preview">
+            <View style={v1Styles.previewRow}>
+              <View style={v1Styles.previewAvatar}>
+                <V1Text maxFontSizeMultiplier={1.15} style={v1Styles.previewInitial}>
+                  {displayRoom.charAt(0).toUpperCase()}
+                </V1Text>
+              </View>
+              <View style={v1Styles.previewTextCol}>
+                <V1Text
+                  variant="rowTitle"
+                  color="textHi"
+                  style={v1Styles.previewName}
+                  testID="squad-preview-name"
+                >
+                  {displayRoom}
+                </V1Text>
+                <V1Text variant="meta" color="textLo">
+                  {t('squadTrialV1.onboardingRoom.roomPreviewMeta')}
+                </V1Text>
+              </View>
+            </View>
+          </Card>
+          <V1Text variant="meta" color="textLo" style={v1Styles.previewCaption}>
+            {t('squadTrialV1.onboardingRoom.roomPreviewCaption')}
           </V1Text>
         </View>
       );

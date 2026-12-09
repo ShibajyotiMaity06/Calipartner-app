@@ -31,6 +31,10 @@ vi.mock('@/hooks/useBrowserModalBack', () => ({
   useBrowserModalBack: vi.fn(),
 }));
 
+vi.mock('@/components/companions/Companion', () => ({
+  Companion: 'Companion',
+}));
+
 vi.mock('@calipartner/ui/v1', () => {
   const passThrough = (tag: string) => {
     const MockComponent = ({
@@ -54,6 +58,7 @@ vi.mock('@calipartner/ui/v1', () => {
     Text: passThrough('Text'),
     Badge: passThrough('Badge'),
     Card: passThrough('Card'),
+    CheckIcon: 'CheckIcon',
     ScreenTitle: passThrough('ScreenTitle'),
     PrimaryButton: passThrough('PrimaryButton'),
     SecondaryButton: passThrough('SecondaryButton'),
@@ -70,7 +75,6 @@ vi.mock('@calipartner/ui/v1', () => {
       testID?: string;
       children?: React.ReactNode;
     }) => (visible ? React.createElement('Sheet', { testID }, children) : null),
-    CheckIcon: 'CheckIcon',
     ChartBarIcon: 'ChartBarIcon',
     ChatBubbleIcon: 'ChatBubbleIcon',
     ChevronLeftIcon: 'ChevronLeftIcon',
@@ -424,5 +428,58 @@ describe('Squad trial, pause, ownership transfer & soft prompt v1 flows', () => 
 
     const loaded = await loadSoftPromptState('u-cooldown');
     expect(loaded.dismissCount).toBe(2);
+  });
+
+  it('InviteNeedsTrialSheetV1 gates solo free hosts until trial or Pro is started', async () => {
+    const { InviteNeedsTrialSheetV1 } = await import('./SquadTrialModalsV1');
+    const onStartTrial = vi.fn();
+    const onGoPro = vi.fn();
+    const onClose = vi.fn();
+
+    await act(async () => {
+      tree = create(
+        <InviteNeedsTrialSheetV1
+          visible
+          roomName="Priya's Room"
+          level={1}
+          companionId="ember"
+          trialEligible
+          onStartTrial={onStartTrial}
+          onGoPro={onGoPro}
+          onClose={onClose}
+        />,
+      );
+    });
+
+    expect(tree!.root.findByProps({ testID: 'sheet-invite-needs-trial' })).toBeDefined();
+    expect(JSON.stringify(tree!.toJSON())).toContain('invite friends');
+    await act(async () => {
+      tree!.root.findByProps({ testID: 'btn-invite-gate-primary' }).props.onPress();
+    });
+    expect(onStartTrial).toHaveBeenCalledOnce();
+    expect(onGoPro).not.toHaveBeenCalled();
+
+    await act(async () => {
+      tree!.update(
+        <InviteNeedsTrialSheetV1
+          visible
+          roomName="Priya's Room"
+          level={2}
+          companionId="bean"
+          trialEligible={false}
+          onStartTrial={onStartTrial}
+          onGoPro={onGoPro}
+          onClose={onClose}
+        />,
+      );
+    });
+    await act(async () => {
+      tree!.root.findByProps({ testID: 'btn-invite-gate-primary' }).props.onPress();
+    });
+    expect(onGoPro).toHaveBeenCalledOnce();
+    await act(async () => {
+      tree!.root.findByProps({ testID: 'btn-invite-gate-not-now' }).props.onPress();
+    });
+    expect(onClose).toHaveBeenCalledOnce();
   });
 });

@@ -59,7 +59,7 @@ export async function runChallengeTests(db) {
       cid(1),
     );
     await user(1);
-    assert.equal(await scalar('select public.can_create_room($1)', [uid(1)]), false);
+    assert.equal(await scalar('select public.can_create_room($1)', [uid(1)]), true);
     count++;
     console.log(
       'PASS Pair invite sharing reserves no slot; explicit acceptance creates one room and retries safely',

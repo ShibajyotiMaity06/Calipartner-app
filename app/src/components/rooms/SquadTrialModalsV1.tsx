@@ -791,9 +791,9 @@ export function TakeOverSquadSheetV1({
         </View>
 
         <View style={styles.checkList}>
-          <CheckItem text={t('squadTrialV1.takeOverSheet.point1')} />
-          <CheckItem text={t('squadTrialV1.takeOverSheet.point2')} />
-          <CheckItem text={t('squadTrialV1.takeOverSheet.point3')} />
+          <CheckItem text={t('squadTrialV1.unpauseSheet.point1')} />
+          <CheckItem text={t('squadTrialV1.unpauseSheet.point2')} />
+          <CheckItem text={t('squadTrialV1.unpauseSheet.pointHostTitle')} />
         </View>
 
         <Card variant="inner">
@@ -822,6 +822,87 @@ export function TakeOverSquadSheetV1({
         >
           <Text variant="label" color="textLo">
             {t('squadTrialV1.takeOverSheet.notNow')}
+          </Text>
+        </Pressable>
+      </View>
+    </Sheet>
+  );
+}
+
+/**
+ * Screenshot 3 · Screen 166: Invite needs the 7-day trial (or Pro if already used)
+ * shown when a user on a Free solo room attempts to invite friends.
+ */
+export function InviteNeedsTrialSheetV1({
+  visible,
+  roomName,
+  level = 1,
+  companionId = 'ember',
+  trialEligible = true,
+  loading = false,
+  onStartTrial,
+  onGoPro,
+  onClose,
+}: {
+  visible: boolean;
+  roomName: string;
+  level?: number;
+  companionId?: CompanionId;
+  trialEligible?: boolean;
+  loading?: boolean;
+  onStartTrial: () => void;
+  onGoPro: () => void;
+  onClose: () => void;
+}): React.JSX.Element {
+  useBrowserModalBack(visible, onClose);
+  const resolvedCompanion = companionId || 'ember';
+
+  return (
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+      accessibilityLabel={`${t('squadTrialV1.inviteGate.titlePrefix')}${t('squadTrialV1.inviteGate.titleAccent')}`}
+      testID="sheet-invite-needs-trial"
+    >
+      <View style={styles.sheetStack}>
+        <View style={styles.inviteGateHeaderMeta}>
+          <Text variant="rowTitle" color="textLo" numberOfLines={1} style={styles.flex}>
+            {roomName}
+          </Text>
+          <Badge
+            label={t('squadTrialV1.inviteGate.levelPill', { level })}
+            variant="outlinePro"
+            testID={`invite-gate-level-${resolvedCompanion}`}
+          />
+        </View>
+
+        <ScreenTitle
+          title={`${t('squadTrialV1.inviteGate.titlePrefix')}${t('squadTrialV1.inviteGate.titleAccent')}`}
+          accentWord={t('squadTrialV1.inviteGate.titleAccent')}
+          subtitle={t('squadTrialV1.inviteGate.body')}
+          size="titleM"
+          spacingBottom={space.xs}
+        />
+
+        <PrimaryButton
+          title={
+            trialEligible
+              ? t('squadTrialV1.inviteGate.startTrialCta')
+              : t('squadTrialV1.inviteGate.goProCta')
+          }
+          loading={loading}
+          onPress={trialEligible ? onStartTrial : onGoPro}
+          testID="btn-invite-gate-primary"
+        />
+
+        <Pressable
+          onPress={onClose}
+          accessibilityRole="button"
+          style={styles.centerLinkBtn}
+          testID="btn-invite-gate-not-now"
+        >
+          <Text variant="label" color="textLo">
+            {t('squadTrialV1.inviteGate.notNow')}
           </Text>
         </Pressable>
       </View>
@@ -1011,5 +1092,11 @@ const styles = StyleSheet.create({
   footerPad: {
     paddingHorizontal: layout.screenPaddingX,
     paddingTop: space.md,
+  },
+  inviteGateHeaderMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.sm,
   },
 });

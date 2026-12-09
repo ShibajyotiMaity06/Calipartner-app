@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mockFetchSquadChar = vi.fn();
 const mockFetchGlobalLb = vi.fn();
 const mockSetRoomCompanion = vi.fn();
+const mockPurchaseCompanion = vi.fn();
+const mockRefreshCompanions = vi.fn();
 
 vi.mock('react-native', () => ({
   ActivityIndicator: 'ActivityIndicator',
@@ -56,6 +58,7 @@ vi.mock('@calipartner/ui/v1', () => {
     CheckIcon: 'CheckIcon',
     CloseIcon: 'CloseIcon',
     IconButton: passThrough('IconButton'),
+    LockIcon: 'LockIcon',
     PrimaryButton: passThrough('PrimaryButton'),
     ProgressBar: 'ProgressBar',
     ScreenTitle: passThrough('ScreenTitle'),
@@ -125,6 +128,27 @@ vi.mock('@/services/companionAssets', () => ({
   },
 }));
 
+vi.mock('@/hooks/useCompanion', () => ({
+  useCompanion: () => ({
+    selectedCompanion: 'ember',
+    unlockedCompanions: ['ember', 'marlo'],
+    showCompanion: true,
+    reduceMotion: false,
+    waterPulseCount: 0,
+    displayCurrency: 'INR',
+    purchaseCompanion: (...args: unknown[]) => mockPurchaseCompanion(...args),
+    refreshCompanions: (...args: unknown[]) => mockRefreshCompanions(...args),
+  }),
+}));
+
+vi.mock('@/hooks/useSubscription', () => ({
+  useSubscription: () => ({
+    currentTier: 'free',
+    hasActiveAccess: false,
+    isTrial: false,
+  }),
+}));
+
 vi.mock('@/services/companionService', () => ({
   fetchSquadCharacterState: (...args: unknown[]) => mockFetchSquadChar(...args),
   fetchGlobalSquadLeaderboard: (...args: unknown[]) => mockFetchGlobalLb(...args),
@@ -132,6 +156,7 @@ vi.mock('@/services/companionService', () => ({
 }));
 
 vi.mock('@/i18n', () => ({
+  getLocale: () => 'en-US',
   t: (key: string, params?: Record<string, string | number>) => {
     if (key === 'companionsV1.squadLevelLabel') return `Level ${params?.level}`;
     if (key === 'companionsV1.squadLevelUpHeadline') return `${params?.name} grew to `;
@@ -191,6 +216,8 @@ describe('SquadCompanionAndXpV1 (Screens 146, 147, 148)', () => {
       companion_id: 'marlo',
       companion_name: 'Marlo',
     });
+    mockPurchaseCompanion.mockResolvedValue({ unlockedCompanions: ['ember', 'marlo', 'bean'] });
+    mockRefreshCompanions.mockResolvedValue(undefined);
   });
 
   it('renders Screen 146 detail sheet with host switch & global squad leaderboard tab', async () => {
@@ -204,11 +231,24 @@ describe('SquadCompanionAndXpV1 (Screens 146, 147, 148)', () => {
     expect(text).toContain('Priya (You)');
     expect(text).toContain('+42 XP');
 
-    // Host switches squad character to Marlo
+    // Host switches squad character to unlocked Marlo
     await act(async () => {
       renderer.root.findByProps({ testID: 'host-select-char-marlo' }).props.onPress();
     });
+    expect(mockPurchaseCompanion).not.toHaveBeenCalled();
     expect(mockSetRoomCompanion).toHaveBeenCalledWith('room-1', 'marlo');
+
+    // Host taps locked Bean -> purchases Bean then equips Bean
+    mockSetRoomCompanion.mockResolvedValueOnce({
+      room_id: 'room-1',
+      companion_id: 'bean',
+      companion_name: 'Bean',
+    });
+    await act(async () => {
+      renderer.root.findByProps({ testID: 'host-select-char-bean' }).props.onPress();
+    });
+    expect(mockPurchaseCompanion).toHaveBeenCalledWith('bean', false);
+    expect(mockSetRoomCompanion).toHaveBeenCalledWith('room-1', 'bean');
 
     // Switch to global leaderboard tab
     act(() => {

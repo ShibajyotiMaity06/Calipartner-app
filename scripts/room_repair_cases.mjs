@@ -42,6 +42,9 @@ export async function runRoomRepairTests(db) {
     await db.exec(migration);
     await user(1);
     await scalar('select public.create_room_v3($1,$2)', [id(1), 'Abandoned']);
+    for (let j = 201; j <= 219; j++) {
+      await scalar('select public.create_room_v3($1,$2)', [id(j), `Quota ${j}`]);
+    }
     await admin();
     await db.query("update public.room_members set status='left' where room_id=$1", [id(1)]);
     await user(1);

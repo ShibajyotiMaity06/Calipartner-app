@@ -761,6 +761,8 @@ const styles = StyleSheet.create({
     height: 36,
     borderRadius: radius.chip,
     backgroundColor: colors.s2,
+    borderWidth: borders.width,
+    borderColor: colors.danger,
     alignItems: 'center',
     justifyContent: 'center',
   },

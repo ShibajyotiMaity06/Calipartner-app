@@ -1,12 +1,16 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import * as RN from 'react-native';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import {
   COMPANION_CATALOG,
   COMPANION_IDS,
   calculateSquadLevelProgress,
+  formatCompanionPrice,
   getCompanionDefinition,
   getNewGearForLevel,
+  isCompanionUnlocked,
   type CompanionId,
+  type CompanionState,
 } from '@calipartner/core';
 import {
   AvatarRing,
@@ -15,6 +19,7 @@ import {
   CheckIcon,
   CloseIcon,
   IconButton,
+  LockIcon,
   PrimaryButton,
   ProgressBar,
   ScreenTitle,
@@ -31,6 +36,8 @@ import {
 } from '@calipartner/ui/v1';
 import { Companion } from '@/components/companions/Companion';
 import { useBrowserModalBack } from '@/hooks/useBrowserModalBack';
+import { useCompanion } from '@/hooks/useCompanion';
+import { useSubscription } from '@/hooks/useSubscription';
 import {
   fetchGlobalSquadLeaderboard,
   fetchSquadCharacterState,
@@ -38,7 +45,7 @@ import {
   type GlobalSquadLeaderboardEntry,
   type SquadCharacterState,
 } from '@/services/companionService';
-import { t } from '@/i18n';
+import { getLocale, t } from '@/i18n';
 
 export {
   PickSquadCharacterSectionV1,
@@ -48,6 +55,7 @@ export {
 export interface SquadCharacterCardV1Props {
   companionId: CompanionId;
   companionName?: string | null;
+  companionState?: CompanionState;
   xpTotal: number;
   level: number;
   streakDays: number;
@@ -57,6 +65,7 @@ export interface SquadCharacterCardV1Props {
 export function SquadCharacterCardV1({
   companionId,
   companionName,
+  companionState = 'idle',
   xpTotal,
   level,
   streakDays,
@@ -65,43 +74,55 @@ export function SquadCharacterCardV1({
   const def = getCompanionDefinition(companionId);
   const progress = calculateSquadLevelProgress(xpTotal);
   const displayName = companionName?.trim() || def.name;
+  const resolvedLevel = level || progress.level;
 
   return (
-    <Card
-      variant="default"
+    <Pressable
       onPress={onPress}
-      accessibilityLabel={`${displayName} ${t('companionsV1.squadLevelLabel', { level: level || progress.level })}`}
+      accessibilityRole="button"
+      accessibilityLabel={`${displayName} ${t('companionsV1.squadLevelLabel', { level: resolvedLevel })}`}
+      style={({ pressed }) => [styles.heroMascotWrap, pressed ? styles.heroMascotPressed : null]}
       testID="squad-character-summary-card"
     >
-      <View style={styles.summaryRow}>
-        <Companion character={def.id} state="steps" size={56} showPosterOnly />
-        <View style={styles.summaryBody}>
-          <View style={styles.summaryTopRow}>
-            <Text variant="rowTitle" color="textHi">
-              {displayName}
-            </Text>
+      <Companion
+        character={def.id}
+        state={companionState}
+        size={136}
+        priority={9}
+        testID="squad-hero-mascot"
+      />
+      <View style={styles.heroInfoBlock}>
+        <View style={styles.heroTitleRow}>
+          <Text variant="titleS" color="textHi">
+            {displayName}
+          </Text>
+          <Badge
+            label={t('companionsV1.squadLevelLabel', { level: resolvedLevel })}
+            variant="pro"
+          />
+          {streakDays > 0 ? (
             <Badge
-              label={t('companionsV1.squadLevelLabel', { level: level || progress.level })}
-              variant="pro"
+              label={t('companionsV1.squadStreakLabel', { days: streakDays })}
+              variant="outlinePro"
             />
-          </View>
-          <View style={styles.summaryMetaRow}>
+          ) : null}
+        </View>
+        <View style={styles.heroXpTrackWrap}>
+          <View style={styles.xpLabelRow}>
             <Text variant="meta" color="textLo" tabular>
               {t('companionsV1.squadXpProgress', {
                 current: progress.xpInLevel,
                 total: 100,
               })}
             </Text>
-            {streakDays > 0 ? (
-              <Text variant="meta" color="apricot" tabular>
-                {t('companionsV1.squadStreakLabel', { days: streakDays })}
-              </Text>
-            ) : null}
+            <Text variant="meta" color="textLo" tabular>
+              {t('companionsV1.switchSquadCharLabel')}
+            </Text>
           </View>
           <ProgressBar progress={progress.progressRatio} />
         </View>
       </View>
-    </Card>
+    </Pressable>
   );
 }
 
@@ -131,6 +152,22 @@ export function SquadCharacterDetailSheetV1({
   const [globalBoard, setGlobalBoard] = useState<GlobalSquadLeaderboardEntry[]>([]);
   const [switchingId, setSwitchingId] = useState<CompanionId | null>(null);
   const [switchBanner, setSwitchBanner] = useState<string | null>(null);
+
+  const { unlockedCompanions, purchaseCompanion, refreshCompanions } = useCompanion();
+  const { currentTier, hasActiveAccess, isTrial } = useSubscription();
+  const isPro = currentTier === 'pro' && hasActiveAccess && !isTrial;
+  const [buyingId, setBuyingId] = useState<CompanionId | null>(null);
+  const isInr =
+    !getLocale().startsWith('en-US') ||
+    (() => {
+      try {
+        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone ?? '';
+        return tz.includes('Kolkata') || tz.includes('Calcutta');
+      } catch {
+        return false;
+      }
+    })();
+  const displayCurrency: 'INR' | 'USD' = isInr ? 'INR' : 'USD';
 
   useEffect(() => {
     if (!visible || !roomId) return;
@@ -162,7 +199,34 @@ export function SquadCharacterDetailSheetV1({
   }, [visible, roomId]);
 
   const handleHostSwitch = async (nextId: CompanionId) => {
-    if (!state?.is_host || switchingId || nextId === state.companion_id) return;
+    if (!state?.is_host || switchingId || buyingId || nextId === state.companion_id) return;
+    const unlocked = isCompanionUnlocked(nextId, unlockedCompanions);
+    if (!unlocked && nextId !== 'ember') {
+      setBuyingId(nextId);
+      setSwitchBanner(null);
+      try {
+        await purchaseCompanion(nextId, isPro);
+        await refreshCompanions().catch(() => {});
+        const updated = await setRoomCompanion(roomId, nextId);
+        setState((prev) =>
+          prev
+            ? {
+                ...prev,
+                companion_id: updated.companion_id,
+                companion_name: updated.companion_name,
+              }
+            : prev,
+        );
+        setSwitchBanner(t('companionsV1.squadCharSwitched'));
+        onCompanionSwitched?.();
+      } catch (err) {
+        setSwitchBanner(err instanceof Error ? err.message : t('companionsV1.saveError'));
+      } finally {
+        setBuyingId(null);
+      }
+      return;
+    }
+
     setSwitchingId(nextId);
     setSwitchBanner(null);
     try {
@@ -289,13 +353,15 @@ export function SquadCharacterDetailSheetV1({
                   {COMPANION_IDS.map((id) => {
                     const def = COMPANION_CATALOG[id];
                     const active = state.companion_id === id;
+                    const unlocked = isCompanionUnlocked(id, unlockedCompanions);
+                    const priceText = formatCompanionPrice(id, displayCurrency);
                     return (
                       <Pressable
                         key={id}
-                        disabled={Boolean(switchingId)}
+                        disabled={Boolean(switchingId || buyingId)}
                         onPress={() => void handleHostSwitch(id)}
                         accessibilityRole="button"
-                        accessibilityLabel={def.name}
+                        accessibilityLabel={unlocked ? def.name : `${def.name} ${priceText}`}
                         style={[styles.switchCharBtn, active ? styles.switchCharActive : null]}
                         testID={`host-select-char-${id}`}
                       >
@@ -303,7 +369,16 @@ export function SquadCharacterDetailSheetV1({
                         <Text variant="label" color={active ? 'apricot' : 'textHi'}>
                           {def.name}
                         </Text>
-                        {active ? <CheckIcon size={14} color={colors.apricot} /> : null}
+                        {active ? (
+                          <CheckIcon size={14} color={colors.apricot} />
+                        ) : !unlocked ? (
+                          <View style={styles.unlockPriceRow}>
+                            <LockIcon size={11} color={colors.textLo} />
+                            <Text variant="micro" color="apricot">
+                              {buyingId === id ? '…' : priceText}
+                            </Text>
+                          </View>
+                        ) : null}
                       </Pressable>
                     );
                   })}
@@ -411,15 +486,46 @@ export function SquadLevelUpModalV1({
   onClose,
 }: SquadLevelUpModalV1Props): React.JSX.Element {
   useBrowserModalBack(visible, onClose);
+  const { reduceMotion } = useCompanion();
   const unlockedGear = getNewGearForLevel(level);
+  const AnimatedApi = Object.prototype.hasOwnProperty.call(RN, 'Animated')
+    ? RN.Animated
+    : undefined;
+  const pulse = useRef(AnimatedApi?.Value ? new AnimatedApi.Value(1) : null).current;
+
+  useEffect(() => {
+    if (!visible || reduceMotion || !AnimatedApi || !pulse) {
+      pulse?.setValue?.(1);
+      return;
+    }
+    const loop = AnimatedApi.loop(
+      AnimatedApi.sequence([
+        AnimatedApi.timing(pulse, { toValue: 1.07, duration: 650, useNativeDriver: true }),
+        AnimatedApi.timing(pulse, { toValue: 1, duration: 650, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => {
+      loop.stop();
+    };
+  }, [visible, reduceMotion, AnimatedApi, pulse]);
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.levelUpOverlay} testID="modal-squad-level-up">
         <View style={styles.levelUpCenter}>
-          <View style={styles.levelUpRing}>
-            <Companion character={companionId} state="steps" size={112} priority={10} />
-          </View>
+          {AnimatedApi?.View && pulse ? (
+            <AnimatedApi.View
+              style={[styles.levelUpRing, { transform: [{ scale: pulse }] }]}
+              testID="level-up-animated-ring"
+            >
+              <Companion character={companionId} state="run" size={116} priority={10} />
+            </AnimatedApi.View>
+          ) : (
+            <View style={styles.levelUpRing}>
+              <Companion character={companionId} state="run" size={116} priority={10} />
+            </View>
+          )}
 
           <Text variant="eyebrow" color="apricot" style={styles.mtMd}>
             {t('companionsV1.squadLevelUpEyebrow')}
@@ -659,6 +765,36 @@ const styles = StyleSheet.create({
   },
   mtMd: {
     marginTop: space.md,
+  },
+  heroMascotWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: space.md,
+    gap: space.sm,
+  },
+  heroMascotPressed: {
+    opacity: 0.88,
+  },
+  heroInfoBlock: {
+    width: '100%',
+    alignItems: 'center',
+    gap: space.xs,
+  },
+  heroTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexWrap: 'wrap',
+    gap: space.xs,
+  },
+  heroXpTrackWrap: {
+    width: '100%',
+    gap: space.xs,
+  },
+  unlockPriceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
   },
 });
 

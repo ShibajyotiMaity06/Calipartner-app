@@ -65,10 +65,10 @@ export function sanitizePrivacySettings(
 }
 
 export const ROOM_TIER_CAPS: Record<RoomTier, number> = Object.freeze({
-  free: 0,
+  free: 1,
   basic: 2,
-  plus: 5,
-  pro: 9999,
+  plus: 20,
+  pro: 20,
   community: 20,
 });
 

@@ -31,6 +31,61 @@ export async function listUserRooms(client: SupabaseClient): Promise<RoomSummary
 }
 
 /**
+ * Create the user's single onboarding free solo room (1 member cap until trial or Pro).
+ */
+export async function createFreeSoloRoom(
+  client: SupabaseClient,
+  name: string,
+  clientId = generateClientUuid(),
+): Promise<{
+  room_id: string;
+  name: string;
+  code: string;
+  role: string;
+  state: string;
+  is_solo_free?: boolean;
+}> {
+  try {
+    const { data, error } = await client.rpc('create_free_solo_room', {
+      p_room_id: clientId,
+      p_name: name.trim(),
+    });
+    if (error) throw parseRoomError(error);
+    return data as {
+      room_id: string;
+      name: string;
+      code: string;
+      role: string;
+      state: string;
+      is_solo_free?: boolean;
+    };
+  } catch (err) {
+    throw parseRoomError(err);
+  }
+}
+
+/**
+ * Activate the 7-day no-card trial and unlock existing solo rooms (up to 20 members & unlimited rooms).
+ */
+export async function startTrialAndUnlockRooms(
+  client: SupabaseClient,
+  trialId = generateClientUuid(),
+  deviceHash?: string,
+): Promise<unknown> {
+  const hash = deviceHash ?? (await getOrGenerateDeviceHash());
+  try {
+    const { data, error } = await client.rpc('start_trial_and_unlock_rooms', {
+      p_trial_id: trialId,
+      p_device_hash: hash,
+    });
+    if (error) throw parseRoomError(error);
+    return data;
+  } catch (err) {
+    throw parseRoomError(err);
+  }
+}
+
+/**
  * Create a room without starting a trial or changing existing rooms.
  */
 export async function createRoom(

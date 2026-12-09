@@ -128,7 +128,7 @@ export async function runSocialDiscoveryTests(db) {
       room.room_id,
     ]);
     await db.query("select public.respond_to_request($1,'accept')", [request]);
-    assert.equal(await scalar('select public.room_cap($1)', [room.room_id]), 5);
+    assert.equal(await scalar('select public.room_cap($1)', [room.room_id]), 20);
   });
   await test('Plus squad batches are atomic; new members still accept invitations before sharing', async () => {
     await admin();

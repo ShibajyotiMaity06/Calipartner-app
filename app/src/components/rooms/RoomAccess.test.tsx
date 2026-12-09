@@ -76,6 +76,7 @@ vi.mock('@calipartner/ui/v1', () => ({
   SettingsIcon: 'SettingsIcon',
   SlidersIcon: 'SlidersIcon',
   SwapIcon: 'SwapIcon',
+  TrophyIcon: 'TrophyIcon',
   UsersIcon: 'UsersIcon',
   UtensilsIcon: 'UtensilsIcon',
   borders: { width: 1, selectedWidth: 1.5 },
@@ -164,7 +165,27 @@ vi.mock('@/hooks/useRooms', () => ({
     createRoom: vi.fn(),
     joinByCode: vi.fn(),
     leaveRoom: vi.fn(),
+    startTrialAndUnlock: vi.fn().mockResolvedValue(undefined),
   }),
+}));
+vi.mock('@/hooks/useCompanion', () => ({
+  useCompanion: () => ({
+    selectedCompanion: 'ember',
+    unlockedCompanions: ['ember'],
+    showCompanion: true,
+    reduceMotion: false,
+    waterPulseCount: 0,
+    displayCurrency: 'USD',
+    activeSlotIds: new Set<string>(),
+    registerPlayerSlot: vi.fn(),
+    unregisterPlayerSlot: vi.fn(),
+    triggerWaterPulse: vi.fn(),
+    purchaseCompanion: vi.fn(),
+    refreshCompanions: vi.fn().mockResolvedValue(undefined),
+  }),
+}));
+vi.mock('@/components/companions/Companion', () => ({
+  Companion: 'Companion',
 }));
 vi.mock('@/hooks/useRoomSnapshot', () => ({
   useRoomSnapshot: () => ({ snapshot: { members: [] }, refresh: state.refresh }),
@@ -180,6 +201,7 @@ vi.mock('@/hooks/useSubscription', () => ({
   useSubscription: () => ({
     hasActiveAccess: state.paid,
     currentTier: state.paid ? 'plus' : 'free',
+    plusTrial: { eligible: !state.paid, priceText: null },
     loading: false,
   }),
 }));
@@ -220,6 +242,7 @@ vi.mock('@/services/foodService', () => ({ generateClientUuid: vi.fn() }));
 vi.mock('@/components/chat', () => ({ ChatView: 'ChatView' }));
 vi.mock('@/components/rooms/SquadConnectModal', () => ({ SquadConnectModal: 'SquadConnectModal' }));
 vi.mock('@/components/rooms/SquadTrialModalsV1', () => ({
+  InviteNeedsTrialSheetV1: 'InviteNeedsTrialSheetV1',
   SquadTrialCardV1: 'SquadTrialCardV1',
   TakeOverSquadSheetV1: 'TakeOverSquadSheetV1',
   TransferOwnershipModalV1: 'TransferOwnershipModalV1',

@@ -355,6 +355,11 @@ describe('Screens 26–28 Design System v1 Today & Log sheet', () => {
     expect(onCoin).not.toHaveBeenCalled();
     expect(onProfile).toHaveBeenCalledOnce();
 
+    // Water and Steps tiles do not render mascots on Home, while Squad card shows small room mascot
+    expect(tree.root.findAllByProps({ testID: 'today-water-companion' })).toHaveLength(0);
+    expect(tree.root.findAllByProps({ testID: 'today-steps-companion' })).toHaveLength(0);
+    expect(byId('today-squad-mascot')).toBeTruthy();
+
     expect(byId('personal-day-open').props.accessibilityLabel).toBe('980 kcal left');
     await act(async () => byId('edit-daily-tracking').props.onPress());
     await act(async () =>
@@ -530,5 +535,43 @@ describe('Screens 26–28 Design System v1 Today & Log sheet', () => {
     expect(cards.filter((c) => String(c.type) === 'Card')).toHaveLength(2);
     expect(tree.root.findAllByType('Badge' as React.ElementType)).toHaveLength(1);
     expect(tree.root.findAllByType('ChevronRightIcon' as React.ElementType)).toHaveLength(1);
+  });
+
+  it('shows LockIcon on Steps tile when stepsLocked is true and opens explanation sheet on tap', async () => {
+    await act(async () => {
+      tree = create(
+        <TodayDayCardV1
+          eatenCalories={1000}
+          targetCalories={2000}
+          protein={{ value: 80, target: 150 }}
+          carbs={{ value: 100, target: 200 }}
+          fat={{ value: 30, target: 60 }}
+          steps={{ value: 0, target: 8000 }}
+          stepsLocked
+          water={{ valueMl: 500, targetMl: 2500 }}
+          loading={false}
+          error={false}
+          onRetry={vi.fn()}
+          onOpenDetail={vi.fn()}
+          onQuickAddWater={vi.fn()}
+          onOpenWater={vi.fn()}
+        />,
+      );
+    });
+
+    const stepsTile = byId('today-steps-tile');
+    expect(stepsTile.findAllByType('LockIcon' as React.ElementType)).toHaveLength(1);
+    expect(tree.root.findAllByProps({ testID: 'steps-locked-sheet' })).toHaveLength(0);
+
+    await act(async () => {
+      stepsTile.props.onPress();
+    });
+    const sheet = byId('steps-locked-sheet');
+    expect(sheet).toBeTruthy();
+    expect(JSON.stringify(tree.toJSON())).toContain('mobile app');
+    await act(async () => {
+      byId('steps-locked-dismiss').props.onPress();
+    });
+    expect(tree.root.findAllByProps({ testID: 'steps-locked-sheet' })).toHaveLength(0);
   });
 });

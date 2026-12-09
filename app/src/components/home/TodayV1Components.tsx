@@ -26,6 +26,7 @@ import {
   PrimaryButton,
   Ring,
   SearchIcon,
+  Sheet,
   SunIcon,
   Text,
   borders,
@@ -42,7 +43,6 @@ import { FastingTimerModal } from '@/components/fasting/FastingTimerModal';
 import { SquadMemberSheetV1 } from '@/components/rooms/SquadV1Components';
 import { WorkoutHubModal } from '@/components/workouts/WorkoutHubModal';
 import { useAuth } from '@/contexts/AuthContext';
-import { useCompanion } from '@/hooks/useCompanion';
 import { useFasting } from '@/hooks/useFasting';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
 import { useSquadMentions, useSquadToday } from '@/hooks/useSquad';
@@ -217,6 +217,7 @@ export interface TodayDayCardV1Props {
   carbs: { value: number; target: number | null };
   fat: { value: number; target: number | null };
   steps: { value: number; target: number | null; loading?: boolean; error?: boolean };
+  stepsLocked?: boolean;
   water: { valueMl: number; targetMl: number | null; loading?: boolean; error?: boolean };
   loading: boolean;
   error: boolean;
@@ -235,6 +236,7 @@ export function TodayDayCardV1({
   carbs,
   fat,
   steps,
+  stepsLocked = false,
   water,
   loading,
   error,
@@ -245,14 +247,7 @@ export function TodayDayCardV1({
   onQuickAddWater,
   onOpenWater,
 }: TodayDayCardV1Props): React.JSX.Element {
-  const { showCompanion, waterPulseCount } = useCompanion();
-  const [waterPlaying, setWaterPlaying] = useState(false);
-
-  React.useEffect(() => {
-    if (waterPulseCount > 0) {
-      setWaterPlaying(true);
-    }
-  }, [waterPulseCount]);
+  const [stepsLockOpen, setStepsLockOpen] = useState(false);
 
   const hasTarget = targetCalories != null && targetCalories > 0;
   const remaining = hasTarget ? targetCalories - eatenCalories : null;
@@ -389,44 +384,59 @@ export function TodayDayCardV1({
           </Pressable>
 
           <View style={styles.miniTilesRow}>
-            <Card variant="inner" style={styles.miniTile} testID="today-steps-tile">
-              <View style={styles.waterTopRow}>
-                <Text variant="meta" color="textMid">
-                  {t('homeV1.steps')}
-                </Text>
-              </View>
-              {showCompanion ? (
-                <View style={styles.miniCompanionCenter}>
-                  <Companion
-                    state={steps.value > 0 ? 'steps' : 'idle'}
-                    size={56}
-                    priority={2}
-                    testID="today-steps-companion"
-                  />
-                </View>
-              ) : null}
-              <View style={styles.miniValueRow}>
-                <Text variant="numS" color="textHi" tabular>
-                  {steps.value.toLocaleString(getLocale())}
-                </Text>
-                {steps.target != null ? (
-                  <Text variant="meta" color="textLo" tabular>
-                    {` / ${steps.target.toLocaleString(getLocale())}`}
-                  </Text>
-                ) : null}
-              </View>
-              <View style={styles.linearTrack}>
-                <View
-                  style={[
-                    styles.linearFill,
-                    {
-                      width: `${Math.round(stepsProgress * 100)}%`,
-                      backgroundColor: colors.apricot,
-                    },
-                  ]}
-                />
-              </View>
-            </Card>
+            {(() => {
+              const stepsInner = (
+                <>
+                  <View style={styles.waterTopRow}>
+                    <Text variant="meta" color="textMid">
+                      {t('homeV1.steps')}
+                    </Text>
+                    {stepsLocked ? <LockIcon size={13} color={colors.textLo} /> : null}
+                  </View>
+                  <View style={styles.miniValueRow}>
+                    <Text variant="numS" color="textHi" tabular>
+                      {steps.value.toLocaleString(getLocale())}
+                    </Text>
+                    {steps.target != null ? (
+                      <Text variant="meta" color="textLo" tabular>
+                        {` / ${steps.target.toLocaleString(getLocale())}`}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <View style={styles.linearTrack}>
+                    <View
+                      style={[
+                        styles.linearFill,
+                        {
+                          width: `${Math.round(stepsProgress * 100)}%`,
+                          backgroundColor: colors.apricot,
+                        },
+                      ]}
+                    />
+                  </View>
+                </>
+              );
+
+              if (stepsLocked) {
+                return (
+                  <Pressable
+                    onPress={() => setStepsLockOpen(true)}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('homeV1.stepsLockedTitle')}
+                    style={[styles.miniTile, styles.innerTileCard]}
+                    testID="today-steps-tile"
+                  >
+                    {stepsInner}
+                  </Pressable>
+                );
+              }
+
+              return (
+                <Card variant="inner" style={styles.miniTile} testID="today-steps-tile">
+                  {stepsInner}
+                </Card>
+              );
+            })()}
 
             <Pressable
               onPress={onOpenWater}
@@ -442,7 +452,6 @@ export function TodayDayCardV1({
                 <Pressable
                   onPress={(e) => {
                     e.stopPropagation();
-                    setWaterPlaying(true);
                     onQuickAddWater();
                   }}
                   hitSlop={10}
@@ -457,19 +466,6 @@ export function TodayDayCardV1({
                   <PlusIcon size={14} color={colors.onBrand} strokeWidth={2.5} />
                 </Pressable>
               </View>
-              {showCompanion ? (
-                <View style={styles.miniCompanionCenter}>
-                  <Companion
-                    state={waterPlaying ? 'water' : 'idle'}
-                    size={56}
-                    priority={2}
-                    onStateComplete={() => setWaterPlaying(false)}
-                    onPress={onOpenWater}
-                    accessibilityLabel={t('homeV1.water')}
-                    testID="today-water-companion"
-                  />
-                </View>
-              ) : null}
               <View style={styles.miniValueRow}>
                 <Text variant="numS" color="textHi" tabular>
                   {waterFormatted.current}
@@ -493,6 +489,31 @@ export function TodayDayCardV1({
           </View>
         </>
       )}
+      {stepsLocked && stepsLockOpen ? (
+        <Sheet
+          visible
+          onClose={() => setStepsLockOpen(false)}
+          accessibilityLabel={t('homeV1.stepsLockedTitle')}
+          testID="steps-locked-sheet"
+        >
+          <View style={styles.stepsLockedSheetContent}>
+            <View style={styles.stepsLockedHeader}>
+              <LockIcon size={18} color={colors.apricot} />
+              <Text variant="titleM" color="textHi" style={styles.flexOne}>
+                {t('homeV1.stepsLockedTitle')}
+              </Text>
+            </View>
+            <Text variant="body" color="textMid">
+              {t('homeV1.stepsLockedBody')}
+            </Text>
+            <PrimaryButton
+              title={t('homeV1.stepsLockedButton')}
+              onPress={() => setStepsLockOpen(false)}
+              testID="steps-locked-dismiss"
+            />
+          </View>
+        </Sheet>
+      ) : null}
     </Card>
   );
 }
@@ -583,6 +604,17 @@ export function TodaySquadCardV1({
   return (
     <Card variant="hero" style={styles.squadCard} testID="today-squad-card">
       <View style={styles.squadTopRow}>
+        <View
+          style={[styles.squadMascotWrap, room.state === 'locked' ? styles.squadMascotDim : null]}
+        >
+          <Companion
+            character={room.companion_id ?? 'ember'}
+            state="idle"
+            size={38}
+            showPosterOnly
+            testID="today-squad-mascot"
+          />
+        </View>
         <View style={styles.squadTitleGroup}>
           <Text variant="rowTitle" color="textHi" style={styles.squadName}>
             {room.name}
@@ -1416,10 +1448,23 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     minHeight: 28,
   },
-  miniCompanionCenter: {
+  stepsLockedSheetContent: {
+    gap: space.md,
+    paddingBottom: space.md,
+  },
+  stepsLockedHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+  },
+  squadMascotWrap: {
+    width: 38,
+    height: 38,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: space.xs,
+  },
+  squadMascotDim: {
+    opacity: 0.45,
   },
   waterQuickAdd: {
     width: 28,

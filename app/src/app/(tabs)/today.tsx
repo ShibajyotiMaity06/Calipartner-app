@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   AppState,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -128,6 +129,7 @@ export default function TodayScreen() {
   const {
     steps,
     goalSteps,
+    permissionStatus: stepsPermissionStatus,
     loading: stepsLoading,
     error: stepsError,
     refresh: refreshSteps,
@@ -390,6 +392,7 @@ export default function TodayScreen() {
             loading: stepsLoading,
             error: Boolean(stepsError),
           }}
+          stepsLocked={Platform.OS === 'web' || stepsPermissionStatus === 'unavailable'}
           water={{
             valueMl: water.totalMl,
             targetMl: currentGoalProfile?.water_ml_goal ?? null,
