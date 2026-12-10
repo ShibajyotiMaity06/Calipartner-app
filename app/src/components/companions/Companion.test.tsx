@@ -105,6 +105,8 @@ describe('Companion runtime component', () => {
     });
     expect(renderer.root.findAllByType('Image' as never)).toHaveLength(1);
     expect(renderer.root.findAllByType('VideoView' as never)).toHaveLength(0);
+    const tile = renderer.root.findByProps({ testID: 'companion-view' });
+    expect(JSON.stringify(tile.props.style)).not.toContain('#241E18');
   });
 
   it('plays water clip non-looping and returns to idle on playToEnd', () => {

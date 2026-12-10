@@ -3,7 +3,6 @@ import * as RN from 'react-native';
 import { Pressable, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 import { useVideoPlayer, VideoView, type VideoSource } from 'expo-video';
 import type { CompanionId, CompanionState } from '@calipartner/core';
-import { colors } from '@calipartner/ui/v1';
 import { useCompanion } from '@/hooks/useCompanion';
 import { BUNDLED_EMBER_CLIPS, getBundledPoster } from '@/services/companionAssets';
 import { resolveCompanionVideoSource } from '@/services/companionService';
@@ -199,7 +198,6 @@ export function Companion({
     {
       width: size,
       height: size,
-      borderRadius: Math.round(size * 0.24),
     },
   ];
 
@@ -246,8 +244,6 @@ export function Companion({
 
 const styles = StyleSheet.create({
   tile: {
-    backgroundColor: colors.s2,
-    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },

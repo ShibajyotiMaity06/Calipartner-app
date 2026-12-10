@@ -301,7 +301,7 @@ export function SquadCharacterDetailSheetV1({
           </Card>
         ) : tab === 'squad' && state ? (
           <View style={styles.sectionStack}>
-            <Card variant="inner" style={styles.stageCard} testID="squad-char-stage">
+            <View style={styles.stageCard} testID="squad-char-stage">
               <Companion character={state.companion_id} state="steps" size={104} priority={9} />
               <Text variant="titleM" color="textHi" style={styles.mtSm}>
                 {state.companion_name}
@@ -336,7 +336,7 @@ export function SquadCharacterDetailSheetV1({
               <Text variant="meta" color="textLo" style={styles.rulesNote}>
                 {t('companionsV1.squadXpRulesNote')}
               </Text>
-            </Card>
+            </View>
 
             {/* Host-only switch squad character */}
             {state.is_host ? (

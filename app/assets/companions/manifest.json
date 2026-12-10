@@ -1,7 +1,7 @@
 {
   "version": 1,
   "generatedAt": "2026-12-04T12:50:03.532Z",
-  "tileBackgroundHex": "#241E18",
+  "tileBackgroundHex": "#0E0B08",
   "characters": {
     "ember": {
       "id": "ember",
@@ -22,9 +22,9 @@
           "loop": true,
           "durationMs": 2800,
           "returnTo": null,
-          "sizeBytes": 19317,
-          "posterSizeBytes": 4434,
-          "sha256": "b4f18498f9807958de842944ae38de08e4c357b5b885697faa44f0ae9f8a2a7b",
+          "sizeBytes": 17929,
+          "posterSizeBytes": 7206,
+          "sha256": "627f06fd0f4c815c4a67e299e68ad0ff2d409407a5cd41be25044eeae3af4d2f",
           "bundled": true
         },
         "water": {
@@ -33,9 +33,9 @@
           "loop": false,
           "durationMs": 2800,
           "returnTo": "idle",
-          "sizeBytes": 33193,
-          "posterSizeBytes": 5440,
-          "sha256": "5addff97a2b7bc64caf782058c9d58ebc79451239abe3337698374d55cdbb7ba",
+          "sizeBytes": 30360,
+          "posterSizeBytes": 8392,
+          "sha256": "38c90d50287bc94807704420661ce5062a156a889e8bac747c0ac74f7d540fbb",
           "bundled": true
         },
         "steps": {
@@ -44,9 +44,9 @@
           "loop": true,
           "durationMs": 2600,
           "returnTo": null,
-          "sizeBytes": 31802,
-          "posterSizeBytes": 4732,
-          "sha256": "9c00ed26340d027107a99f150e53998af1c60a433364252dffcc9709952e631b",
+          "sizeBytes": 29677,
+          "posterSizeBytes": 7658,
+          "sha256": "a83b16a761f622b11adcfa1f302d8ae110fc77ac297045b7fc86bb561cfb3621",
           "bundled": true
         },
         "run": {
@@ -55,9 +55,9 @@
           "loop": true,
           "durationMs": 2400,
           "returnTo": null,
-          "sizeBytes": 39785,
-          "posterSizeBytes": 4450,
-          "sha256": "d34075a3581bee3ffe7d121ed802e4c758bcd69196c4741e1e9ce6a4079f51eb",
+          "sizeBytes": 36726,
+          "posterSizeBytes": 7244,
+          "sha256": "e55907e0950a303d651fb0b6d25691c94de1f6f4a38413065f818a4c6aa5d9c5",
           "bundled": true
         }
       }
@@ -82,7 +82,7 @@
           "durationMs": 2800,
           "returnTo": null,
           "sizeBytes": 21594,
-          "posterSizeBytes": 3762,
+          "posterSizeBytes": 5506,
           "sha256": "dcfe38e6cd6d31028b8a07d8790a05008a7220d1537b2ae90265aa93abd4fa21",
           "bundled": false
         },
@@ -93,7 +93,7 @@
           "durationMs": 2800,
           "returnTo": "idle",
           "sizeBytes": 24238,
-          "posterSizeBytes": 4202,
+          "posterSizeBytes": 6006,
           "sha256": "05fed758f5dcfac679b5ed2ced1271cef87db3af1b6da58e4358c71b27f9831f",
           "bundled": false
         },
@@ -104,7 +104,7 @@
           "durationMs": 2800,
           "returnTo": null,
           "sizeBytes": 41539,
-          "posterSizeBytes": 4180,
+          "posterSizeBytes": 6360,
           "sha256": "f5947c25af6e02f9975eb5ac4e6458b41ca869057cb086798076aabff4db67a3",
           "bundled": false
         },
@@ -115,7 +115,7 @@
           "durationMs": 2200,
           "returnTo": null,
           "sizeBytes": 33497,
-          "posterSizeBytes": 4166,
+          "posterSizeBytes": 6590,
           "sha256": "46ae3ca248088092e4e30d8a4933799b6e1239cda903b39be3a87f2419e1f5fa",
           "bundled": false
         }
@@ -141,7 +141,7 @@
           "durationMs": 2800,
           "returnTo": null,
           "sizeBytes": 14566,
-          "posterSizeBytes": 3280,
+          "posterSizeBytes": 4972,
           "sha256": "bbfcad69035d664fde5787e00debd1fbaa76a74eba22fc8bb37dcce7ef79329e",
           "bundled": false
         },
@@ -152,7 +152,7 @@
           "durationMs": 2800,
           "returnTo": "idle",
           "sizeBytes": 23152,
-          "posterSizeBytes": 3792,
+          "posterSizeBytes": 5406,
           "sha256": "5f4cbecb4dd39513d54a8f8ae31e169673c71c857e5d15f19c74feaf5d69a83c",
           "bundled": false
         },
@@ -163,7 +163,7 @@
           "durationMs": 2800,
           "returnTo": null,
           "sizeBytes": 25419,
-          "posterSizeBytes": 3372,
+          "posterSizeBytes": 5402,
           "sha256": "dc9fc94ec4b7ac38dccab34de7b248f3fd3928b135d033cf681d2d841a19835a",
           "bundled": false
         },
@@ -174,7 +174,7 @@
           "durationMs": 2200,
           "returnTo": null,
           "sizeBytes": 21895,
-          "posterSizeBytes": 3282,
+          "posterSizeBytes": 5322,
           "sha256": "2883c07f7f62b312e9da6e8ea40ab0f0bace38d522418e76648dd767c5341802",
           "bundled": false
         }
