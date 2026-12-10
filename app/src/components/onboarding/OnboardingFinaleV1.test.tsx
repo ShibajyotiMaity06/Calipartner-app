@@ -237,6 +237,10 @@ describe('Onboarding Screens 16–25 Design System v1 components', () => {
     expect(byId('paywall-trial-timeline')).toBeTruthy();
     expect(byId('paywall-team-note')).toBeTruthy();
     expect(byId('paywall-features-list')).toBeTruthy();
+    const initialDump = JSON.stringify(tree.toJSON());
+    expect(initialDump).toContain('/ week');
+    expect(initialDump).not.toContain('Renews yearly');
+    expect(byId('btn-paywall-restore')).toBeTruthy();
 
     // Open Screen 23 All plans via "See other plans"
     await act(async () => byId('btn-see-other-plans').props.onPress());

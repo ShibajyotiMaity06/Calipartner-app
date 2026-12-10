@@ -455,6 +455,8 @@ it('shows trial reminder timeline, team note, and clean Unlock CaliPartner featu
   expect(content).toContain('Partner Finder');
   expect(content).toContain('Free workout program, 30% off more');
   expect(content).toContain('All taxes included');
+  expect(content).toContain('/ week');
+  expect(content).not.toContain('Renews yearly');
   expect(content).not.toMatch(/CaliPartner Plus|What's included/);
 });
 

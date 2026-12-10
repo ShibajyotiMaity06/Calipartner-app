@@ -17,12 +17,10 @@ import type { PurchasesPackage } from 'react-native-purchases';
 import { Button, Card, controls, space, Text, useReducedMotion } from '@calipartner/ui';
 import {
   Badge,
-  Card as V1Card,
   ChevronLeftIcon,
   IconButton,
   Radio as V1Radio,
   ScreenTitle,
-  SecondaryButton,
   Text as V1Text,
   borders as v1Borders,
   colors as v1Colors,
@@ -32,6 +30,7 @@ import {
 } from '@calipartner/ui/v1';
 import {
   PAYWALL_V1_DURATIONS,
+  formatPlanBreakdown,
   type PaywallV1Duration,
 } from '@/components/onboarding/PaywallV1Step';
 import { PaywallContentV1 } from '@/components/subscription/PaywallContentV1';
@@ -317,11 +316,7 @@ export function PaywallModal({
       checkoutQ?.total ?? nativePkg?.product.priceString ?? formatMoney(amount, currency);
     const monthlyRate = fallbackPlan.rawMonthly;
     const regularForPeriod = monthlyRate * meta.months;
-    const perMonth = Math.round(amount / meta.months);
-    const formattedPerMonth = `${formatMoney(
-      currency === 'INR' ? perMonth : Math.round((amount / meta.months) * 100) / 100,
-      currency,
-    )} / month`;
+    const formattedPerMonth = formatPlanBreakdown(duration, amount, currency, meta.months);
     const savePercent =
       duration === 'monthly'
         ? 0
@@ -657,37 +652,24 @@ export function PaywallModal({
               <Badge variant="outlinePro" label={t('onboardingV1.paywallColPro')} />
             )}
 
-            <View style={styles.topRightCluster}>
-              <TouchableOpacity
-                onPress={handleRestore}
-                accessibilityRole="button"
-                disabled={completionPending}
-                style={styles.restoreButton}
-                testID="btn-restore-purchases"
-              >
-                <V1Text variant="meta" color="textMid">
-                  {t('onboardingV1.paywallRestore')}
-                </V1Text>
-              </TouchableOpacity>
-              <Pressable
-                onPress={onContinueFree ?? requestClose}
-                disabled={completionPending || actionLoading}
-                accessibilityRole="button"
-                accessibilityLabel={t('onboardingV1.paywallContinueFreePill')}
-                style={styles.continueFreePill}
-                testID={
-                  onContinueFree
-                    ? 'continue-free-onboarding'
-                    : trialExpired
-                      ? 'continue-free-after-trial'
-                      : 'btn-close-paywall'
-                }
-              >
-                <V1Text variant="label" color="textMid">
-                  {t('onboardingV1.paywallContinueFreePill')}
-                </V1Text>
-              </Pressable>
-            </View>
+            <Pressable
+              onPress={onContinueFree ?? requestClose}
+              disabled={completionPending || actionLoading}
+              accessibilityRole="button"
+              accessibilityLabel={t('onboardingV1.paywallContinueFreePill')}
+              style={styles.continueFreePill}
+              testID={
+                onContinueFree
+                  ? 'continue-free-onboarding'
+                  : trialExpired
+                    ? 'continue-free-after-trial'
+                    : 'btn-close-paywall'
+              }
+            >
+              <V1Text variant="label" color="textMid">
+                {t('onboardingV1.paywallContinueFreePill')}
+              </V1Text>
+            </Pressable>
           </View>
 
           <ScrollView
@@ -821,11 +803,7 @@ export function PaywallModal({
           <View style={styles.floatingDockOuter} pointerEvents="box-none">
             <View style={styles.floatingDockCard}>
               {viewMode === 'compare' && !managing ? (
-                <V1Card
-                  variant="highlight"
-                  style={styles.summaryOfferCard}
-                  testID="paywall-selected-offer"
-                >
+                <View style={styles.summaryOfferRow} testID="paywall-selected-offer">
                   <V1Radio selected />
                   <View style={styles.summaryOfferMiddle}>
                     <View style={styles.planOptionTitleRow}>
@@ -863,7 +841,7 @@ export function PaywallModal({
                       </V1Text>
                     )}
                   </View>
-                </V1Card>
+                </View>
               ) : catalogLoading && !managing ? (
                 <Text
                   testID="paywall-pro-price-placeholder"
@@ -897,21 +875,42 @@ export function PaywallModal({
                 />
               ) : null}
 
-              {viewMode === 'compare' ? (
-                <SecondaryButton
-                  title={t('onboardingV1.paywallSeeOtherPlans')}
-                  disabled={actionLoading}
-                  onPress={() => {
-                    setStatusMessage(null);
-                    setViewMode('all_plans');
-                  }}
-                  testID="btn-see-other-plans"
-                />
-              ) : null}
+              <View style={styles.bottomActionsRow}>
+                {viewMode === 'compare' ? (
+                  <TouchableOpacity
+                    onPress={() => {
+                      setStatusMessage(null);
+                      setViewMode('all_plans');
+                    }}
+                    disabled={actionLoading}
+                    accessibilityRole="button"
+                    style={styles.smallTextAction}
+                    testID="btn-see-other-plans"
+                  >
+                    <V1Text variant="meta" color="apricot">
+                      {t('onboardingV1.paywallSeeOtherPlans')}
+                    </V1Text>
+                  </TouchableOpacity>
+                ) : (
+                  <View />
+                )}
+
+                <TouchableOpacity
+                  onPress={handleRestore}
+                  accessibilityRole="button"
+                  disabled={completionPending}
+                  style={styles.smallTextAction}
+                  testID="btn-restore-purchases"
+                >
+                  <V1Text variant="meta" color="textMid">
+                    {t('onboardingV1.paywallRestore')}
+                  </V1Text>
+                </TouchableOpacity>
+              </View>
 
               <View style={styles.footerLinksRow}>
                 <V1Text variant="micro" color="textLo" style={styles.renewalSentence}>
-                  {t(selectedV1Quote.renewalKey)} · {t('proPlan.tax')}
+                  {t('onboardingV1.paywallModalFooterLine')}
                 </V1Text>
                 <TouchableOpacity
                   onPress={() => openUrl('https://app.calipartner.site/terms')}
@@ -1032,16 +1031,6 @@ const createStyles = (dark: ReturnType<typeof useAppearance>['colors']) =>
       alignItems: 'center',
       justifyContent: 'space-between',
     },
-    topRightCluster: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: v1Space.sm,
-    },
-    restoreButton: {
-      minHeight: v1Layout.minTouchTarget,
-      justifyContent: 'center',
-      paddingHorizontal: v1Space.xs,
-    },
     continueFreePill: {
       minHeight: 36,
       paddingHorizontal: v1Space.md,
@@ -1057,10 +1046,10 @@ const createStyles = (dark: ReturnType<typeof useAppearance>['colors']) =>
       paddingTop: v1Space.md,
     },
     compareScrollPad: {
-      paddingBottom: 280,
+      paddingBottom: 200,
     },
     allPlansScrollPad: {
-      paddingBottom: 190,
+      paddingBottom: 140,
     },
     statusBanner: {
       padding: space[3],
@@ -1106,23 +1095,30 @@ const createStyles = (dark: ReturnType<typeof useAppearance>['colors']) =>
       left: 0,
       right: 0,
       bottom: 0,
-      paddingHorizontal: v1Layout.screenPaddingX,
-      paddingBottom: v1Space.md,
     },
     floatingDockCard: {
-      backgroundColor: v1Colors.glassMax,
-      borderWidth: v1Borders.width,
-      borderColor: v1Colors.hairlineLit,
-      borderRadius: v1Radius.heroCard,
-      padding: v1Space.md,
-      gap: v1Space.sm,
+      backgroundColor: v1Colors.glassMin,
+      paddingHorizontal: v1Layout.screenPaddingX,
+      paddingTop: v1Space.sm,
+      paddingBottom: v1Space.sm,
+      gap: v1Space.xs,
     },
-    summaryOfferCard: {
+    summaryOfferRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: v1Space.md,
-      paddingVertical: v1Space.md,
-      paddingHorizontal: v1Space.lg,
+      paddingVertical: v1Space.xs,
+    },
+    bottomActionsRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: v1Space.md,
+    },
+    smallTextAction: {
+      minHeight: v1Layout.minTouchTarget,
+      justifyContent: 'center',
+      paddingHorizontal: v1Space.xs,
     },
     summaryOfferMiddle: {
       flex: 1,

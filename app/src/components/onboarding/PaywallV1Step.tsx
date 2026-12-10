@@ -10,13 +10,11 @@ import {
 } from '@calipartner/core';
 import {
   Badge,
-  Card,
   ChevronLeftIcon,
   IconButton,
   PrimaryButton,
   Radio,
   ScreenTitle,
-  SecondaryButton,
   Text,
   borders,
   colors,
@@ -110,6 +108,22 @@ function formatMoney(amount: number, currency: string): string {
     currency,
     ...(currency === 'INR' ? { maximumFractionDigits: 0 } : { maximumFractionDigits: 2 }),
   }).format(amount);
+}
+
+export function formatPlanBreakdown(
+  duration: PaywallV1Duration,
+  amount: number,
+  currency: string,
+  months: number,
+): string {
+  if (duration === 'annual') {
+    const perWeek =
+      currency === 'INR' ? Math.round(amount / 52) : Math.round((amount / 52) * 100) / 100;
+    return `${formatMoney(perWeek, currency)} / week`;
+  }
+  const perMonth =
+    currency === 'INR' ? Math.round(amount / months) : Math.round((amount / months) * 100) / 100;
+  return `${formatMoney(perMonth, currency)} / month`;
 }
 
 export function PaywallV1Step({
@@ -242,11 +256,7 @@ export function PaywallV1Step({
       const formattedTotal = nativePkg?.product.priceString ?? formatMoney(amount, currency);
       const monthlyRate = fallbackPlan.rawMonthly;
       const regularForPeriod = monthlyRate * meta.months;
-      const perMonth = Math.round(amount / meta.months);
-      const formattedPerMonth = `${formatMoney(
-        currency === 'INR' ? perMonth : Math.round((amount / meta.months) * 100) / 100,
-        currency,
-      )} / month`;
+      const formattedPerMonth = formatPlanBreakdown(duration, amount, currency, meta.months);
       const savePercent =
         duration === 'monthly'
           ? 0
@@ -471,9 +481,22 @@ export function PaywallV1Step({
               onPress={() => void handleContinuePro()}
               testID="btn-all-plans-continue"
             />
-            <Text variant="micro" color="textLo" style={styles.legalRenewalText}>
-              {t(selectedQuote.renewalKey)}
-            </Text>
+            <View style={styles.bottomActionsRow}>
+              <Text variant="micro" color="textLo" style={styles.footerSentence}>
+                {t('onboardingV1.paywallCancelAnytimeShort')}
+              </Text>
+              <Pressable
+                onPress={() => void handleRestore()}
+                disabled={actionLoading}
+                accessibilityRole="button"
+                style={styles.smallTextAction}
+                testID="btn-paywall-restore"
+              >
+                <Text variant="micro" color="textMid">
+                  {t('onboardingV1.paywallRestore')}
+                </Text>
+              </Pressable>
+            </View>
           </View>
         </View>
       </SafeAreaView>
@@ -484,31 +507,18 @@ export function PaywallV1Step({
     <SafeAreaView style={styles.safe} testID="onboarding-screen-paywall">
       <View style={styles.compareTopBar}>
         <Badge variant="outlinePro" label={t('onboardingV1.paywallColPro')} />
-        <View style={styles.compareTopRight}>
-          <Pressable
-            onPress={() => void handleRestore()}
-            disabled={actionLoading}
-            accessibilityRole="button"
-            style={styles.restoreButton}
-            testID="btn-paywall-restore"
-          >
-            <Text variant="meta" color="textMid">
-              {t('onboardingV1.paywallRestore')}
-            </Text>
-          </Pressable>
-          <Pressable
-            onPress={onClose ?? onContinueFree}
-            disabled={actionLoading}
-            accessibilityRole="button"
-            accessibilityLabel={t('onboardingV1.paywallContinueFreePill')}
-            style={styles.continueFreePill}
-            testID="continue-free-onboarding"
-          >
-            <Text variant="label" color="textMid">
-              {t('onboardingV1.paywallContinueFreePill')}
-            </Text>
-          </Pressable>
-        </View>
+        <Pressable
+          onPress={onClose ?? onContinueFree}
+          disabled={actionLoading}
+          accessibilityRole="button"
+          accessibilityLabel={t('onboardingV1.paywallContinueFreePill')}
+          style={styles.continueFreePill}
+          testID="continue-free-onboarding"
+        >
+          <Text variant="label" color="textMid">
+            {t('onboardingV1.paywallContinueFreePill')}
+          </Text>
+        </Pressable>
       </View>
 
       <ScrollView
@@ -529,7 +539,7 @@ export function PaywallV1Step({
 
       <View style={styles.floatingDockOuter} pointerEvents="box-none">
         <View style={styles.floatingDockCard}>
-          <Card variant="highlight" style={styles.summaryOfferCard} testID="paywall-selected-offer">
+          <View style={styles.summaryOfferRow} testID="paywall-selected-offer">
             <Radio selected />
             <View style={styles.summaryOfferMiddle}>
               <View style={styles.planOptionTitleRow}>
@@ -557,7 +567,7 @@ export function PaywallV1Step({
                 {selectedQuote.formattedTotal}
               </Text>
             </View>
-          </Card>
+          </View>
 
           <PrimaryButton
             title={t('onboardingV1.paywallProCta')}
@@ -567,18 +577,36 @@ export function PaywallV1Step({
             testID="btn-paywall-pro-continue"
           />
 
-          <SecondaryButton
-            title={t('onboardingV1.paywallSeeOtherPlans')}
-            disabled={actionLoading}
-            onPress={() => {
-              setStatusMessage(null);
-              setViewMode('all_plans');
-            }}
-            testID="btn-see-other-plans"
-          />
+          <View style={styles.bottomActionsRow}>
+            <Pressable
+              onPress={() => {
+                setStatusMessage(null);
+                setViewMode('all_plans');
+              }}
+              disabled={actionLoading}
+              accessibilityRole="button"
+              style={styles.smallTextAction}
+              testID="btn-see-other-plans"
+            >
+              <Text variant="meta" color="apricot">
+                {t('onboardingV1.paywallSeeOtherPlans')}
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => void handleRestore()}
+              disabled={actionLoading}
+              accessibilityRole="button"
+              style={styles.smallTextAction}
+              testID="btn-paywall-restore"
+            >
+              <Text variant="meta" color="textMid">
+                {t('onboardingV1.paywallRestore')}
+              </Text>
+            </Pressable>
+          </View>
 
           <Text variant="micro" color="textLo" style={styles.legalRenewalText}>
-            {t(selectedQuote.renewalKey)}
+            {t('onboardingV1.paywallCancelAnytimeShort')}
           </Text>
         </View>
       </View>
@@ -602,16 +630,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  compareTopRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-  },
-  restoreButton: {
-    minHeight: layout.minTouchTarget,
-    justifyContent: 'center',
-    paddingHorizontal: space.xs,
-  },
   continueFreePill: {
     minHeight: 36,
     paddingHorizontal: space.md,
@@ -625,12 +643,12 @@ const styles = StyleSheet.create({
   compareScroll: {
     paddingHorizontal: layout.screenPaddingX,
     paddingTop: space.md,
-    paddingBottom: 270,
+    paddingBottom: 190,
   },
   allPlansScroll: {
     paddingHorizontal: layout.screenPaddingX,
     paddingTop: layout.navToTitle,
-    paddingBottom: 170,
+    paddingBottom: 130,
   },
   statusBanner: {
     backgroundColor: colors.s2,
@@ -646,23 +664,34 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    paddingHorizontal: layout.screenPaddingX,
-    paddingBottom: layout.ctaBottomMin,
   },
   floatingDockCard: {
-    backgroundColor: colors.glassMax,
-    borderWidth: borders.width,
-    borderColor: colors.hairlineLit,
-    borderRadius: radius.heroCard,
-    padding: space.md,
-    gap: space.sm,
+    backgroundColor: colors.glassMin,
+    paddingHorizontal: layout.screenPaddingX,
+    paddingTop: space.sm,
+    paddingBottom: space.sm,
+    gap: space.xs,
   },
-  summaryOfferCard: {
+  summaryOfferRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
-    paddingVertical: space.md,
-    paddingHorizontal: space.lg,
+    paddingVertical: space.xs,
+  },
+  bottomActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.md,
+  },
+  smallTextAction: {
+    minHeight: layout.minTouchTarget,
+    justifyContent: 'center',
+    paddingHorizontal: space.xs,
+  },
+  footerSentence: {
+    flex: 1,
+    fontSize: 11,
   },
   summaryOfferMiddle: {
     flex: 1,

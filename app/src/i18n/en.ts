@@ -1112,6 +1112,8 @@ export const en = {
     paywallProCta: 'Continue with Pro',
     paywallSeeOtherPlans: 'See other plans',
     paywallContinueFree: 'Continue with Free',
+    paywallCancelAnytimeShort: 'Cancel anytime in your store settings.',
+    paywallModalFooterLine: 'All taxes included · Cancel anytime',
     paywallRenewalAnnual: 'Renews yearly. Cancel anytime in your store settings.',
     paywallRenewalSemiannual: 'Renews every 6 months. Cancel anytime in your store settings.',
     paywallRenewalQuarterly: 'Renews every 3 months. Cancel anytime in your store settings.',
