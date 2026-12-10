@@ -59,6 +59,10 @@ export const questionCopy: Record<OnboardingStep, Copy> = {
   profile: { title: 'onboardingV1.profileTitle', subtitle: 'onboardingV1.profileSubtitle' },
   plan_summary: { title: 'characterSetup.summaryTitle' },
   reveal: { title: 'characterSetup.revealTitle' },
+  squad_intro: {
+    title: 'squadTrialV1.onboardingRoom.introTitle',
+    subtitle: 'squadTrialV1.onboardingRoom.introSubtitle',
+  },
   squad_name: {
     title: 'squadTrialV1.onboardingRoom.roomTitle',
     subtitle: 'squadTrialV1.onboardingRoom.roomSubtitle',

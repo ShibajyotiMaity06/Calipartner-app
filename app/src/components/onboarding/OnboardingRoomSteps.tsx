@@ -24,6 +24,57 @@ function getProQuoteStrings(): { annual: string; monthly: string } {
   };
 }
 
+export function OnboardingSquadIntroStep(): React.JSX.Element {
+  const points: Array<{ title: string; subtitle: string }> = [
+    {
+      title: t('squadTrialV1.onboardingRoom.introPoint1Title'),
+      subtitle: t('squadTrialV1.onboardingRoom.introPoint1Sub'),
+    },
+    {
+      title: t('squadTrialV1.onboardingRoom.introPoint2Title'),
+      subtitle: t('squadTrialV1.onboardingRoom.introPoint2Sub'),
+    },
+    {
+      title: t('squadTrialV1.onboardingRoom.introPoint3Title'),
+      subtitle: t('squadTrialV1.onboardingRoom.introPoint3Sub'),
+    },
+  ];
+
+  return (
+    <View style={styles.root} testID="onboarding-squad-intro">
+      <ScreenTitle
+        eyebrow={t('squadTrialV1.onboardingRoom.introEyebrow')}
+        title={t('squadTrialV1.onboardingRoom.introTitle')}
+        accentWord={t('squadTrialV1.onboardingRoom.introAccent')}
+        subtitle={t('squadTrialV1.onboardingRoom.introSubtitle')}
+        spacingBottom={space.xl}
+        testID="onboarding-title"
+      />
+
+      <Card variant="default" style={styles.checklistCard}>
+        {points.map((point, index) => (
+          <View
+            key={point.title}
+            style={[styles.checkRow, index > 0 ? styles.checkRowDivider : null]}
+          >
+            <View style={styles.checkIconCircle}>
+              <CheckIcon size={13} color={colors.textMid} />
+            </View>
+            <View style={styles.flexOne}>
+              <Text variant="rowTitle" color="textHi">
+                {point.title}
+              </Text>
+              <Text variant="meta" color="textLo" style={styles.rowSub}>
+                {point.subtitle}
+              </Text>
+            </View>
+          </View>
+        ))}
+      </Card>
+    </View>
+  );
+}
+
 export function OnboardingEmberMovedInStep({ roomName }: { roomName: string }): React.JSX.Element {
   return (
     <View style={styles.root} testID="onboarding-squad-mascot">
@@ -36,15 +87,15 @@ export function OnboardingEmberMovedInStep({ roomName }: { roomName: string }): 
         testID="onboarding-title"
       />
 
-      <Card variant="inner" style={styles.mascotHeroBox} testID="onboarding-ember-card">
+      <View style={styles.mascotHeroWrap} testID="onboarding-ember-hero">
         <Companion
           character="ember"
           state="idle"
-          size={148}
+          size={168}
           priority={10}
           testID="onboarding-ember-companion"
         />
-      </Card>
+      </View>
 
       <View style={styles.chipsRow}>
         <Badge label={t('squadTrialV1.onboardingRoom.chipLevelOne')} variant="outlinePro" />
@@ -120,11 +171,10 @@ const styles = StyleSheet.create({
   flexOne: {
     flex: 1,
   },
-  mascotHeroBox: {
+  mascotHeroWrap: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: space.xxl,
-    borderRadius: radius.card,
+    paddingVertical: space.xl,
   },
   chipsRow: {
     flexDirection: 'row',

@@ -20,6 +20,7 @@ describe('Onboarding redesign state machine', () => {
     expect(visited).toEqual([
       ...ONBOARDING_STEPS_ORDER,
       'reveal',
+      'squad_intro',
       'squad_name',
       'squad_mascot',
       'squad_trial',
@@ -47,6 +48,7 @@ describe('Onboarding redesign state machine', () => {
       'health_sync',
       'plan_summary',
       'reveal',
+      'squad_intro',
       'squad_name',
       'squad_mascot',
       'squad_trial',
@@ -150,18 +152,22 @@ describe('Onboarding redesign state machine', () => {
     expect(machine.back()).toBe(true);
     expect(machine.getState().currentStep).toBe('squad_name');
     expect(machine.back()).toBe(true);
+    expect(machine.getState().currentStep).toBe('squad_intro');
+    expect(machine.back()).toBe(true);
     expect(machine.getState().currentStep).toBe('reveal');
   });
 
-  it('tracks squad_name, squad_mascot, and squad_trial choice in the onboarding flow', () => {
+  it('tracks squad_intro, squad_name, squad_mascot, and squad_trial choice in the onboarding flow', () => {
     const machine = new OnboardingStateMachine(adult)
       .setCharacterGender('female', true)
       .setGoal('cut');
     expect(machine.getState().squadName).toBe('');
     expect(machine.getState().squadTrialChoice).toBe('undecided');
+    expect(machine.goToStep('squad_intro')).toBe(true);
+    expect(machine.next()).toBe(true);
+    expect(machine.getState().currentStep).toBe('squad_name');
     machine.setSquadName('Morning Crew');
     expect(machine.validateStep('squad_name').isValid).toBe(true);
-    expect(machine.goToStep('squad_name')).toBe(true);
     expect(machine.next()).toBe(true);
     expect(machine.getState().currentStep).toBe('squad_mascot');
     expect(machine.next()).toBe(true);

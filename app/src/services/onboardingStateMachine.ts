@@ -33,6 +33,7 @@ export const ONBOARDING_STEPS_ORDER = [
 const ONBOARDING_FLOW = [
   ...ONBOARDING_STEPS_ORDER,
   'reveal',
+  'squad_intro',
   'squad_name',
   'squad_mascot',
   'squad_trial',

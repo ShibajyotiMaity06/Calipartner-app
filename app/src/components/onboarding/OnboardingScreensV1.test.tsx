@@ -92,7 +92,11 @@ vi.mock('@/components/companions/Companion', () => ({
 }));
 
 import { OnboardingQuestion } from './OnboardingQuestion';
-import { OnboardingEmberMovedInStep, OnboardingSquadTrialStep } from './OnboardingRoomSteps';
+import {
+  OnboardingEmberMovedInStep,
+  OnboardingSquadIntroStep,
+  OnboardingSquadTrialStep,
+} from './OnboardingRoomSteps';
 import { PlanReviewStep } from './PlanReviewStep';
 import { RevealStepView } from './RevealStepView';
 
@@ -391,10 +395,16 @@ it('renders Screen 14 (Your plan) and Screen 15 (Reveal) in Design System v1', a
   expect(tree.root.findByProps({ testID: 'reveal-metrics-row' })).toBeTruthy();
 });
 
-it('renders onboarding free solo room name, Ember moved in, and squad trial screens', async () => {
+it('renders onboarding squad intro, free solo room name, unboxed Ember moved in, and squad trial screens', async () => {
   const machine = baseConfiguredMachine();
   await act(async () => {
-    tree = create(
+    tree = create(<OnboardingSquadIntroStep />);
+  });
+  expect(tree.root.findByProps({ testID: 'onboarding-squad-intro' })).toBeTruthy();
+  expect(JSON.stringify(tree.toJSON())).toContain('CaliPartner is better together');
+
+  await act(async () => {
+    tree.update(
       <OnboardingQuestion
         step="squad_name"
         state={machine.getState()}
@@ -405,11 +415,14 @@ it('renders onboarding free solo room name, Ember moved in, and squad trial scre
     );
   });
   expect(tree.root.findByProps({ testID: 'onboarding-squad-name' })).toBeTruthy();
+  expect(JSON.stringify(tree.toJSON())).not.toContain('Ember lives here');
 
   await act(async () => {
     tree.update(<OnboardingEmberMovedInStep roomName="Morning Crew" />);
   });
   expect(tree.root.findByProps({ testID: 'onboarding-ember-companion' })).toBeTruthy();
+  expect(tree.root.findByProps({ testID: 'onboarding-ember-hero' })).toBeTruthy();
+  expect(tree.root.findAllByProps({ testID: 'onboarding-ember-card' })).toHaveLength(0);
   const movedDump = JSON.stringify(tree.toJSON());
   expect(movedDump).toContain('MORNING CREW');
   expect(movedDump).toContain('Level 1');

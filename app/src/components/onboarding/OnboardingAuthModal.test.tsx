@@ -7,6 +7,7 @@ const authState = vi.hoisted(() => ({
   signUpWithPassword: vi.fn(),
   signInWithPassword: vi.fn(),
   resetPassword: vi.fn(),
+  verifyPasswordResetCode: vi.fn(),
   signInWithGoogle: vi.fn(),
   signInWithApple: vi.fn(),
   os: 'ios',
@@ -67,6 +68,7 @@ vi.mock('@/contexts/AuthContext', () => ({
     signUpWithPassword: authState.signUpWithPassword,
     signInWithPassword: authState.signInWithPassword,
     resetPassword: authState.resetPassword,
+    verifyPasswordResetCode: authState.verifyPasswordResetCode,
     signInWithGoogle: authState.signInWithGoogle,
     signInWithApple: authState.signInWithApple,
   }),
@@ -85,6 +87,7 @@ beforeEach(() => {
   authState.signUpWithPassword.mockResolvedValue({ error: null, needsEmailConfirmation: false });
   authState.signInWithPassword.mockResolvedValue({ error: null });
   authState.resetPassword.mockResolvedValue({ error: null });
+  authState.verifyPasswordResetCode.mockResolvedValue({ error: null });
   authState.signInWithGoogle.mockResolvedValue({ error: null });
   authState.signInWithApple.mockResolvedValue({ error: null });
 });
@@ -128,18 +131,18 @@ it('renders Screen 17 signup with Apple/Google primary and email + password belo
   });
   expect(authState.signUpWithPassword).not.toHaveBeenCalled();
 
-  // Valid email + 8+ password signs up cleanly
+  // 6+ character password signs up cleanly without needing email confirmation code
   await act(async () => {
-    findById('input-password').props.onChangeText('password123');
+    findById('input-password').props.onChangeText('secret');
   });
   await act(async () => {
     findById('btn-submit-email-auth').props.onPress();
   });
-  expect(authState.signUpWithPassword).toHaveBeenCalledWith('test@example.com', 'password123');
+  expect(authState.signUpWithPassword).toHaveBeenCalledWith('test@example.com', 'secret');
   expect(onAuth).toHaveBeenCalledOnce();
 });
 
-it('switches smoothly to Screen 18 Sign in mode with Forgot password', async () => {
+it('switches smoothly to Screen 18 Sign in mode with Forgot password code reset', async () => {
   const onClose = vi.fn();
   const onAuth = vi.fn();
 
@@ -158,16 +161,31 @@ it('switches smoothly to Screen 18 Sign in mode with Forgot password', async () 
 
   await act(async () => {
     findById('input-email').props.onChangeText('user@test.com');
-    findById('input-password').props.onChangeText('secret123');
+    findById('input-password').props.onChangeText('secret');
   });
   await act(async () => {
     findById('btn-forgot-password').props.onPress();
   });
   expect(authState.resetPassword).toHaveBeenCalledWith('user@test.com');
+  expect(findById('auth-reset-code-panel')).toBeTruthy();
+
+  await act(async () => {
+    findById('input-reset-code').props.onChangeText('123456');
+    findById('input-reset-new-password').props.onChangeText('newpw6');
+  });
+  await act(async () => {
+    findById('btn-submit-reset-code').props.onPress();
+  });
+  expect(authState.verifyPasswordResetCode).toHaveBeenCalledWith(
+    'user@test.com',
+    '123456',
+    'newpw6',
+  );
+  expect(onAuth).toHaveBeenCalledTimes(1);
 
   await act(async () => {
     findById('btn-submit-email-auth').props.onPress();
   });
-  expect(authState.signInWithPassword).toHaveBeenCalledWith('user@test.com', 'secret123');
-  expect(onAuth).toHaveBeenCalledOnce();
+  expect(authState.signInWithPassword).toHaveBeenCalledWith('user@test.com', 'secret');
+  expect(onAuth).toHaveBeenCalledTimes(2);
 });

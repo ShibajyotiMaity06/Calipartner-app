@@ -32,6 +32,11 @@ interface AuthContextValue {
   ) => Promise<{ error: Error | null; needsEmailConfirmation?: boolean }>;
   signInWithPassword: (email: string, password: string) => Promise<{ error: Error | null }>;
   resetPassword: (email: string) => Promise<{ error: Error | null }>;
+  verifyPasswordResetCode: (
+    email: string,
+    code: string,
+    newPassword: string,
+  ) => Promise<{ error: Error | null }>;
   signInWithGoogle: () => Promise<{ error: Error | null }>;
   signInWithApple: () => Promise<{ error: Error | null }>;
   continueAsGuest: () => void;
@@ -280,6 +285,37 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const verifyPasswordResetCode = useCallback(
+    async (email: string, code: string, newPassword: string) => {
+      try {
+        const supabase = getSupabase();
+        const { data, error } = await supabase.auth.verifyOtp({
+          email: email.trim(),
+          token: code.trim(),
+          type: 'recovery',
+        });
+        if (error) {
+          return { error: formatAuthError(error.message || '') };
+        }
+        const { error: updateErr } = await supabase.auth.updateUser({
+          password: newPassword,
+        });
+        if (updateErr) {
+          return { error: formatAuthError(updateErr.message || '') };
+        }
+        const recoveredUserId = data.session?.user?.id ?? data.user?.id;
+        if (recoveredUserId) {
+          setIsGuest(false);
+          await fetchProfile(recoveredUserId);
+        }
+        return { error: null };
+      } catch (e: unknown) {
+        return { error: e instanceof Error ? e : new Error(String(e)) };
+      }
+    },
+    [fetchProfile],
+  );
+
   const signInWithGoogle = useCallback(async () => {
     try {
       const supabase = getSupabase();
@@ -500,6 +536,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         signUpWithPassword,
         signInWithPassword,
         resetPassword,
+        verifyPasswordResetCode,
         signInWithGoogle,
         signInWithApple,
         continueAsGuest,

@@ -36,6 +36,7 @@ import { GymCalculationStep } from '@/components/onboarding/GymCalculationStep';
 import { OnboardingQuestion } from '@/components/onboarding/OnboardingQuestion';
 import {
   OnboardingEmberMovedInStep,
+  OnboardingSquadIntroStep,
   OnboardingSquadTrialStep,
 } from '@/components/onboarding/OnboardingRoomSteps';
 import { PaywallV1Step } from '@/components/onboarding/PaywallV1Step';
@@ -620,38 +621,42 @@ function Questionnaire({ ownerId }: { ownerId: string }) {
         ? t('onboardingV1.planCta')
         : step === 'reveal'
           ? t('onboardingV1.revealCta')
-          : step === 'squad_mascot'
-            ? t('squadTrialV1.onboardingRoom.goToMyRoom')
-            : step === 'squad_trial'
-              ? t('squadTrialV1.onboardingRoom.trialStartBtn')
-              : step === 'reminders'
-                ? t('onboardingV1.remindersCta')
-                : step === 'pro_adaptive'
-                  ? t('onboardingV1.proSeePlansCta')
-                  : isProTeaser
-                    ? t('onboardingV1.proContinue')
-                    : step === 'profile'
-                      ? saving
-                        ? t('setup.statusSaving')
-                        : t('onboardingV1.profileCta')
-                      : t('setup.next');
+          : step === 'squad_intro'
+            ? t('squadTrialV1.onboardingRoom.introCta')
+            : step === 'squad_mascot'
+              ? t('squadTrialV1.onboardingRoom.goToMyRoom')
+              : step === 'squad_trial'
+                ? t('squadTrialV1.onboardingRoom.trialStartBtn')
+                : step === 'reminders'
+                  ? t('onboardingV1.remindersCta')
+                  : step === 'pro_adaptive'
+                    ? t('onboardingV1.proSeePlansCta')
+                    : isProTeaser
+                      ? t('onboardingV1.proContinue')
+                      : step === 'profile'
+                        ? saving
+                          ? t('setup.statusSaving')
+                          : t('onboardingV1.profileCta')
+                        : t('setup.next');
 
   const primaryTestID =
     step === 'plan_summary'
       ? 'continue-calculated-plan'
       : step === 'reveal'
         ? 'onboarding-open-paywall'
-        : step === 'squad_mascot'
-          ? 'btn-onboarding-go-room'
-          : step === 'squad_trial'
-            ? 'btn-onboarding-start-trial'
-            : step === 'reminders'
-              ? 'btn-turn-on-reminders'
-              : isProTeaser
-                ? 'btn-pro-teaser-next'
-                : step === 'profile'
-                  ? 'btn-submit-profile'
-                  : 'btn-onboarding-next';
+        : step === 'squad_intro'
+          ? 'btn-onboarding-squad-intro'
+          : step === 'squad_mascot'
+            ? 'btn-onboarding-go-room'
+            : step === 'squad_trial'
+              ? 'btn-onboarding-start-trial'
+              : step === 'reminders'
+                ? 'btn-turn-on-reminders'
+                : isProTeaser
+                  ? 'btn-pro-teaser-next'
+                  : step === 'profile'
+                    ? 'btn-submit-profile'
+                    : 'btn-onboarding-next';
 
   const proActiveIndex = step === 'pro_coach' ? 0 : step === 'pro_partners' ? 1 : 2;
 
@@ -816,6 +821,8 @@ function Questionnaire({ ownerId }: { ownerId: string }) {
           />
         ) : step === 'reveal' ? (
           <RevealStepView state={snapshot} />
+        ) : step === 'squad_intro' ? (
+          <OnboardingSquadIntroStep />
         ) : step === 'squad_mascot' ? (
           <OnboardingEmberMovedInStep
             roomName={
@@ -880,6 +887,8 @@ const v1Styles = StyleSheet.create({
     gap: v1Space.lg,
   },
   navRow: {
+    flex: 1,
+    width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

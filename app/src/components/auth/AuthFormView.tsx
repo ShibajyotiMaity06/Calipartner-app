@@ -56,12 +56,16 @@ export function AuthFormView({
     signUpWithPassword,
     signInWithPassword,
     resetPassword,
+    verifyPasswordResetCode,
     signInWithGoogle,
     signInWithApple,
   } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [showResetCodeEntry, setShowResetCodeEntry] = useState(false);
+  const [resetCode, setResetCode] = useState('');
+  const [resetNewPassword, setResetNewPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [googleWaiting, setGoogleWaiting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -157,7 +161,7 @@ export function AuthFormView({
       setErrorMessage(t('auth.invalidEmailError'));
       return;
     }
-    if (isSignUp && password.length < 8) {
+    if (isSignUp && password.length < 6) {
       setErrorMessage(t('onboardingV1.authPasswordShortError'));
       return;
     }
@@ -195,7 +199,34 @@ export function AuthFormView({
     void authenticate(
       () => resetPassword(cleanEmail),
       () => {
+        setShowResetCodeEntry(true);
+        setResetCode('');
+        setResetNewPassword('');
         setInfoMessage(t('onboardingV1.authResetSent', { email: cleanEmail }));
+      },
+    );
+  };
+
+  const handleConfirmResetCode = () => {
+    if (!verifyPasswordResetCode) return;
+    const cleanEmail = email.trim();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      setErrorMessage(t('auth.invalidEmailError'));
+      return;
+    }
+    if (resetCode.trim().length < 6) {
+      setErrorMessage(t('onboardingV1.authResetCodeMissingError'));
+      return;
+    }
+    if (resetNewPassword.length < 6) {
+      setErrorMessage(t('onboardingV1.authPasswordShortError'));
+      return;
+    }
+    void authenticate(
+      () => verifyPasswordResetCode(cleanEmail, resetCode.trim(), resetNewPassword),
+      () => {
+        setShowResetCodeEntry(false);
+        onAuthenticated?.();
       },
     );
   };
@@ -205,6 +236,9 @@ export function AuthFormView({
     setErrorMessage(null);
     setInfoMessage(null);
     setPassword('');
+    setShowResetCodeEntry(false);
+    setResetCode('');
+    setResetNewPassword('');
     onModeChange(nextMode);
   };
 
@@ -387,6 +421,44 @@ export function AuthFormView({
               </View>
             ) : null}
 
+            {!isSignUp && showResetCodeEntry ? (
+              <View style={styles.resetCodePanel} testID="auth-reset-code-panel">
+                <Input
+                  value={resetCode}
+                  onChangeText={(value) => {
+                    setResetCode(value);
+                    setErrorMessage(null);
+                  }}
+                  placeholder={t('onboardingV1.authResetCodePlaceholder')}
+                  keyboardType="number-pad"
+                  maxLength={6}
+                  editable={!loading}
+                  testID="input-reset-code"
+                />
+                <Input
+                  value={resetNewPassword}
+                  onChangeText={(value) => {
+                    setResetNewPassword(value);
+                    setErrorMessage(null);
+                  }}
+                  placeholder={t('onboardingV1.authResetNewPasswordPlaceholder')}
+                  secureTextEntry
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  editable={!loading}
+                  testID="input-reset-new-password"
+                />
+                <PrimaryButton
+                  title={t('onboardingV1.authResetCodeCta')}
+                  showArrow={false}
+                  loading={loading}
+                  disabled={loading}
+                  onPress={handleConfirmResetCode}
+                  testID="btn-submit-reset-code"
+                />
+              </View>
+            ) : null}
+
             <PrimaryButton
               title={t(isSignUp ? 'onboardingV1.authCreateCta' : 'onboardingV1.authSignInCta')}
               showArrow={false}
@@ -535,6 +607,15 @@ const styles = StyleSheet.create({
   },
   forgotBtn: {
     paddingHorizontal: 0,
+  },
+  resetCodePanel: {
+    gap: space.sm,
+    marginTop: space.md,
+    padding: space.md,
+    borderRadius: radius.chip,
+    backgroundColor: colors.s1,
+    borderWidth: borders.width,
+    borderColor: colors.hairline,
   },
   submitBtn: {
     marginTop: space.lg,

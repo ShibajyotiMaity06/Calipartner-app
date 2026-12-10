@@ -128,7 +128,7 @@ export function PasswordSettingsSheet({
   if (!visible) return null;
 
   const submit = async () => {
-    if (password.length < 8) {
+    if (password.length < 6) {
       setError(t('settingsV1.passwordSheetSubtitle'));
       return;
     }

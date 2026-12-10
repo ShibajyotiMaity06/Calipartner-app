@@ -154,6 +154,7 @@ vi.mock('./OnboardingQuestion', async () => {
 });
 vi.mock('./PlanReviewStep', () => ({ PlanReviewStep: 'Review' }));
 vi.mock('./OnboardingRoomSteps', () => ({
+  OnboardingSquadIntroStep: 'OnboardingSquadIntroStep',
   OnboardingEmberMovedInStep: 'OnboardingEmberMovedInStep',
   OnboardingSquadTrialStep: 'OnboardingSquadTrialStep',
 }));
@@ -222,9 +223,13 @@ it('carries a finished guest questionnaire through Reminders (16), Auth (17), Pr
   for (let stage = 5; stage <= 12; stage++) await next();
   await act(async () => find('Review').props.onPlanned({}));
 
-  // 15 Reveal -> squad_name -> squad_mascot -> squad_trial -> 16 Reminders
+  // 15 Reveal -> squad_intro -> squad_name -> squad_mascot -> squad_trial -> 16 Reminders
   await act(async () =>
     tree.root.findByProps({ testID: 'onboarding-open-paywall' }).props.onPress(),
+  );
+  expect(find('OnboardingSquadIntroStep')).toBeTruthy();
+  await act(async () =>
+    tree.root.findByProps({ testID: 'btn-onboarding-squad-intro' }).props.onPress(),
   );
   expect(find('Question').props.step).toBe('squad_name');
   await next();
@@ -357,9 +362,12 @@ it('skips Auth for signed-in users, retries save idempotently on Screen 24, and 
   for (let stage = 5; stage <= 12; stage++) await next();
   await act(async () => find('Review').props.onPlanned({}));
 
-  // 15 Reveal -> squad_name -> squad_mascot -> squad_trial -> 16 Reminders
+  // 15 Reveal -> squad_intro -> squad_name -> squad_mascot -> squad_trial -> 16 Reminders
   await act(async () =>
     tree.root.findByProps({ testID: 'onboarding-open-paywall' }).props.onPress(),
+  );
+  await act(async () =>
+    tree.root.findByProps({ testID: 'btn-onboarding-squad-intro' }).props.onPress(),
   );
   await next();
   await act(async () =>
