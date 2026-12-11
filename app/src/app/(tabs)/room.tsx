@@ -315,8 +315,12 @@ export default function RoomScreen() {
     }).remove;
   }, [visible, segment, params.returnTo, router]);
 
-  const waiting = room?.state === 'dormant' || (room ? room.member_count < 2 : false);
-  const locked = Boolean(room && (room.state === 'locked' || room.host_lapsed_reason != null));
+  const waiting = Boolean(
+    room && !room.is_solo_free && (room.state === 'dormant' || room.member_count < 2),
+  );
+  const locked = Boolean(
+    room && (room.state === 'locked' || (room.host_lapsed_reason != null && !room.is_solo_free)),
+  );
   const canChat = Boolean(roomId && room?.state === 'active' && !waiting && !locked);
   const isPro = Boolean(hasActiveAccess && currentTier === 'pro' && !isTrial);
   const chatPreviewOptions = useMemo(

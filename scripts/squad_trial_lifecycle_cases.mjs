@@ -222,8 +222,14 @@ export async function runSquadTrialLifecycleTests(db) {
       assert.equal(soloPreview.companion_id, 'ember');
       await rejects(() => db.query('select public.join_by_code($1)', [solo.code]), /PLAN_REQUIRED/);
 
-      // Starting trial unlocks the solo room, lets user 4 create extra rooms, and lets user 5 join free
       await user(4);
+      const soloRooms = await scalar('select public.get_my_rooms()');
+      assert.equal(soloRooms.length, 1);
+      assert.equal(soloRooms[0].is_solo_free, true);
+      assert.equal(soloRooms[0].host_lapsed_reason, null);
+      assert.equal(soloRooms[0].state, 'dormant');
+
+      // Starting trial unlocks the solo room, lets user 4 create extra rooms, and lets user 5 join free
       await scalar('select public.start_trial_and_unlock_rooms($1,$2)', [rid(401), 'dev-solo-4']);
       assert.equal(await scalar('select public.room_cap($1)', [rid(4)]), 20);
       const extra = await scalar('select public.create_room_v3($1,$2)', [
@@ -269,6 +275,11 @@ export async function runSquadTrialLifecycleTests(db) {
       assert.equal(unpaused.plan_holder_id, uid(5));
       const xpAfter = await scalar('select xp_total from public.rooms where id = $1', [rid(4)]);
       assert.ok(xpAfter >= 8, `Expected paused-day XP >= 8, got ${xpAfter}`);
+
+      const badges = await scalar('select public.get_user_navigation_badges()');
+      assert.equal(typeof badges.chat, 'number');
+      assert.equal(typeof badges.room, 'number');
+      assert.equal(typeof badges.feed, 'number');
     });
 
     console.log(`Squad trial lifecycle database tests: ${passed} passed, 0 failed`);

@@ -520,7 +520,7 @@ export function FloatingTabBar({
         style={[
           styles.tabRow,
           {
-            paddingHorizontal: layout.floatingEdge,
+            paddingHorizontal: space.lg,
             paddingBottom: bottomOffset,
           },
         ]}
@@ -554,6 +554,8 @@ export function FloatingTabBar({
                     variant="tabLabel"
                     color="textHi"
                     numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.8}
                     maxFontSizeMultiplier={1.2}
                     style={styles.tabLabelFlex}
                   >
@@ -776,24 +778,26 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: space.xs,
+    gap: 0,
   },
   tabSlot: {
-    minWidth: 48,
+    minWidth: layout.minTouchTarget,
     minHeight: 48,
     borderRadius: radius.heroCard,
-    paddingHorizontal: space.md,
+    paddingHorizontal: 0,
     paddingVertical: space.xs,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: space.sm,
+    gap: space.xs,
   },
   tabLabelFlex: {
     flexShrink: 1,
   },
   tabSlotActive: {
     flex: 1,
+    minWidth: 0,
+    paddingHorizontal: space.optical10,
     backgroundColor: colors.s3,
   },
   tabIconWrap: {

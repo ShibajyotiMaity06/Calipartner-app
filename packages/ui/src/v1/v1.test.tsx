@@ -537,4 +537,38 @@ describe('CaliPartner Design System v1 — Foundation & Primitives', () => {
     });
     expect(asyncPress).toHaveBeenCalledTimes(1);
   });
+
+  it('keeps active FloatingTabBar labels un-truncated on narrow phones via compact inactive slots', async () => {
+    const press = vi.fn();
+    await act(async () => {
+      tree = create(
+        <FloatingTabBar
+          tabs={[
+            { id: 'today', label: 'Today', icon: (c) => <HomeIcon color={c} /> },
+            { id: 'room', label: 'Squad', icon: (c) => <HomeIcon color={c} /> },
+            { id: 'progress', label: 'Progress', icon: (c) => <HomeIcon color={c} /> },
+            { id: 'feed', label: 'Feed', icon: (c) => <HomeIcon color={c} /> },
+          ]}
+          activeId="room"
+          onSelect={press}
+          onLogPress={press}
+          testID="narrow-tabs"
+        />,
+      );
+    });
+
+    const inactiveTab = tree!.root.findByProps({ testID: 'tab-today' });
+    const inactiveStyle = Object.assign(
+      {},
+      ...(inactiveTab.props.style as Array<Record<string, unknown> | null>).filter(Boolean),
+    );
+    expect(inactiveStyle.minWidth).toBe(44);
+    expect(inactiveStyle.paddingHorizontal).toBe(0);
+
+    const activeTab = tree!.root.findByProps({ testID: 'tab-room' });
+    const activeLabel = activeTab.findByType('RNText' as React.ElementType);
+    expect(activeLabel.props.children).toBe('Squad');
+    expect(activeLabel.props.adjustsFontSizeToFit).toBe(true);
+    expect(activeLabel.props.minimumFontScale).toBe(0.8);
+  });
 });

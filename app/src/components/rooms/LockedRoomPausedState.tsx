@@ -65,7 +65,9 @@ export function LockedRoomPausedState({
   const ownerName = room?.plan_holder_name?.trim() || 'Owner';
   const squadName = room?.name?.trim() || 'Your squad';
   const memberCount = room?.member_count ?? 1;
-  const endDate = formatShortSquadDate(room?.host_trial_ends_at ?? room?.locked_at);
+  const endDate =
+    formatShortSquadDate(room?.host_trial_ends_at ?? room?.locked_at ?? room?.created_at) ||
+    'today';
   const lapsedFromPlan = room?.host_lapsed_reason === 'pro';
   const isInr = !getLocale().startsWith('en-US');
   const proQuote = isInr ? PRICING_PLANS.pro.inr : PRICING_PLANS.pro.usd;
