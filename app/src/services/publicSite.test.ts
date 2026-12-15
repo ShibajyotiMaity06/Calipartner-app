@@ -144,6 +144,8 @@ it('builds actual static HTML, a separate private app shell, sitemap and share i
   expect(await readFile(path.join(temp, 'delete-account.html'), 'utf8')).toContain(
     'mailto:shibajyoti.maity06@gmail.com',
   );
+  const download = await readFile(path.join(temp, 'download.html'), 'utf8');
+  expect(download).not.toMatch(/coming soon|apps\.apple\.com\/app|play\.google\.com\/store/i);
   const sitemap = await readFile(path.join(temp, 'sitemap.xml'), 'utf8');
   expect(sitemap.match(/<url>/g)).toHaveLength(9);
   expect(sitemap).not.toMatch(/launch|auth|404|today/);

@@ -9,11 +9,12 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { Button, Chip, Sheet, Text } from '@calipartner/ui';
+import { Button, Chip, Sheet, Text, NavigationIcon } from '@calipartner/ui';
 import { borders, colors, fonts, macroColors, radius, space } from '@calipartner/ui/v1/theme';
 import {
   applyNutrientCorrection,
   scaleNutrients,
+  convertPortion,
   type Food,
   type FoodEntry,
   type MealSection,
@@ -110,7 +111,7 @@ export function QuantityModal({
         if (initialQuantity != null && Number.isFinite(initialQuantity) && initialQuantity > 0) {
           setQuantityStr(String(initialQuantity));
         } else {
-          setQuantityStr(defaultU === 'g' ? '100' : '1');
+          setQuantityStr(defaultU === 'g' || defaultU === 'ml' ? '100' : '1');
         }
         setSelectedSection(requireMealChoice ? null : defaultSection);
       }
@@ -132,7 +133,8 @@ export function QuantityModal({
 
   useBrowserModalBack(visible && Boolean(food), onClose);
 
-  const parsedQty = parseFloat(quantityStr) || 0;
+  const input = quantityStr.trim().replace(',', '.');
+  const parsedQty = /^\d*\.?\d+$/.test(input) && Number.isFinite(Number(input)) ? Number(input) : 0;
 
   const overrides = useMemo(
     () =>
@@ -176,7 +178,7 @@ export function QuantityModal({
   const stepAmount = selectedUnit === 'g' || selectedUnit === 'ml' ? 10 : 0.5;
 
   const handleStep = (delta: number) => {
-    const base = parseFloat(quantityStr) || 0;
+    const base = parsedQty;
     const next = Math.max(selectedUnit === 'g' || selectedUnit === 'ml' ? 5 : 0.25, base + delta);
     const rounded = Math.round(next * 100) / 100;
     setQuantityStr(String(rounded));
@@ -299,7 +301,7 @@ export function QuantityModal({
   const subtitleParts = [food.brand, food.source].filter(Boolean);
   const currentMealLabel = selectedSection
     ? t(`diary.sections.${selectedSection}` as Parameters<typeof t>[0])
-    : t('diary.sections.dinner');
+    : t('foodPolish.chooseMeal');
 
   const submitLabel = initialEntry
     ? t('foodDetailV1.saveChanges')
@@ -322,7 +324,7 @@ export function QuantityModal({
             style={({ pressed }) => [styles.circleBtn, pressed ? styles.pressedBg : null]}
             testID="btn-close-quantity"
           >
-            <Text style={styles.chevronGlyph}>{'<'}</Text>
+            <NavigationIcon action="back" />
           </Pressable>
 
           {onToggleFavorite ? (
@@ -430,16 +432,16 @@ export function QuantityModal({
 
             {/* Unit Pills */}
             <View style={styles.unitSegmentedWrap}>
-              {availableUnits.slice(0, 4).map((u) => {
+              {availableUnits.map((u) => {
                 const active = selectedUnit === u;
                 return (
                   <Pressable
                     key={u}
                     testID={`unit-pill-${u}`}
                     onPress={() => {
+                      if (u !== selectedUnit && parsedQty > 0)
+                        setQuantityStr(String(convertPortion(food, parsedQty, selectedUnit, u)));
                       setSelectedUnit(u);
-                      if (u === 'g' && quantityStr === '1') setQuantityStr('100');
-                      else if (u !== 'g' && quantityStr === '100') setQuantityStr('1');
                     }}
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
@@ -747,12 +749,6 @@ const styles = StyleSheet.create({
   pressedBg: {
     backgroundColor: colors.s2,
   },
-  chevronGlyph: {
-    color: colors.textHi,
-    fontFamily: fonts.semibold,
-    fontSize: 18,
-    lineHeight: 20,
-  },
   bookmarkGlyph: {
     width: 12,
     height: 16,
@@ -859,6 +855,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   unitSegmentedWrap: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     borderRadius: radius.full,
     backgroundColor: colors.bg0,
@@ -868,8 +865,8 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   unitSegment: {
-    flex: 1,
-    minHeight: 36,
+    flexGrow: 1,
+    minHeight: 44,
     borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',

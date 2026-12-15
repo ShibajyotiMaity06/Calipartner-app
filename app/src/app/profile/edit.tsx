@@ -1,3 +1,4 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@calipartner/ui';
 import { type as inputTypography } from '@calipartner/ui';
 import { Text } from '@calipartner/ui';
@@ -94,217 +95,234 @@ export default function ProfileEditScreen() {
   };
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={[styles.container, { backgroundColor: colors.background }]}
-    >
-      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-        <View style={styles.header}>
-          <Button
-            variant="secondary"
-            fullWidth={false}
-            label="‹ Back"
-            testID="btn-back"
-            style={styles.backButton}
-            onPress={() => router.back()}
-          />
-          <Text style={[styles.title, { color: colors.text }]}>{t('profileEdit.title')}</Text>
-        </View>
-
-        {feedbackMessage && (
-          <View
-            style={[
-              styles.feedbackBox,
-              { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
-            ]}
-          >
-            <Text style={{ color: colors.text, fontSize: fontSize.sm }}>{feedbackMessage}</Text>
-          </View>
-        )}
-
-        {errorMessage && (
-          <View
-            style={[
-              styles.errorBox,
-              { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
-            ]}
-          >
-            <Text style={{ color: colors.danger, fontSize: fontSize.sm }}>{errorMessage}</Text>
-          </View>
-        )}
-
-        {/* Current profile info */}
-        <View
-          style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]}
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={[styles.container, { backgroundColor: colors.background }]}
+      >
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
         >
-          <Text style={[styles.label, { color: colors.textMuted }]}>Current @username</Text>
-          <Text
-            style={{
-              color: colors.text,
-              fontSize: fontSize.lg,
-              fontWeight: '600',
-              marginBottom: spacing.md,
-            }}
-          >
-            @{profile?.username ?? '—'}
-          </Text>
-
-          <Text style={[styles.label, { color: colors.textMuted }]}>
-            {t('profileEdit.nicknameLabel')}
-          </Text>
-          <TextInput
-            testID="input-edit-nickname"
-            style={[
-              [
-                styles.input,
-                { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface },
-              ],
-              { fontFamily: inputTypography.body.fontFamily },
-            ]}
-            value={nickname}
-            onChangeText={setNickname}
-          />
-
-          <Text style={[styles.label, { color: colors.textMuted }]}>Height (cm)</Text>
-          <TextInput
-            testID="input-edit-height"
-            style={[
-              [
-                styles.input,
-                { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface },
-              ],
-              { fontFamily: inputTypography.body.fontFamily },
-            ]}
-            keyboardType="decimal-pad"
-            value={heightCm}
-            onChangeText={setHeightCm}
-          />
-
-          {/* Units */}
-          <Text style={[styles.label, { color: colors.textMuted }]}>
-            {t('profileEdit.unitsLabel')}
-          </Text>
-          <View style={styles.segmentedRow}>
-            {(['metric', 'imperial'] as const).map((u) => (
-              <Button
-                variant="secondary"
-                fullWidth={false}
-                label={t(`profileSetup.${u}`)}
-                key={u}
-                testID={`btn-edit-units-${u}`}
-                style={[
-                  styles.segmentButton,
-                  {
-                    backgroundColor: units === u ? colors.accent : colors.surface,
-                    borderColor: colors.border,
-                  },
-                ]}
-                onPress={() => setUnits(u)}
-              />
-            ))}
-          </View>
-
-          {/* Discoverable toggle */}
-          <View style={[styles.switchRow, { marginTop: spacing.md }]}>
-            <View style={{ flex: 1, paddingRight: 12 }}>
-              <Text style={{ color: colors.text, fontSize: fontSize.sm, fontWeight: '500' }}>
-                {t('profileEdit.discoverableLabel')}
-              </Text>
-              <Text style={{ color: colors.textMuted, fontSize: fontSize.sm }}>
-                {t('profileEdit.discoverableDescription')}
-              </Text>
-            </View>
-            <Switch
-              testID="switch-discoverable"
-              value={discoverable}
-              onValueChange={setDiscoverable}
+          <View style={styles.header}>
+            <Button
+              variant="secondary"
+              fullWidth={false}
+              label="‹ Back"
+              testID="btn-back"
+              style={styles.backButton}
+              onPress={() => router.back()}
             />
+            <Text style={[styles.title, { color: colors.text }]}>{t('profileEdit.title')}</Text>
           </View>
 
-          <Pressable
-            testID="btn-save-profile"
-            style={[
-              styles.primaryButton,
-              { backgroundColor: colors.accent, marginTop: spacing.lg },
-            ]}
-            onPress={handleSaveProfile}
-            disabled={loading}
-          >
-            {loading ? (
-              <ActivityIndicator color={colors.onAccent} />
-            ) : (
-              <Text style={{ color: colors.onAccent, fontWeight: '600', fontSize: fontSize.md }}>
-                {t('common.save')}
-              </Text>
-            )}
-          </Pressable>
-        </View>
-
-        {/* Change Username Card */}
-        <View
-          style={[
-            styles.card,
-            { borderColor: colors.border, backgroundColor: colors.surface, marginTop: spacing.lg },
-          ]}
-        >
-          <Text style={{ color: colors.text, fontSize: fontSize.lg, fontWeight: '600' }}>
-            {t('profileEdit.changeUsernameLabel')}
-          </Text>
-          <Text
-            style={{ color: colors.textMuted, fontSize: fontSize.sm, marginVertical: spacing.xs }}
-          >
-            {t('profileEdit.changeUsernameNotice')}
-          </Text>
-
-          <TextInput
-            testID="input-change-username"
-            style={[
-              [
-                styles.input,
-                {
-                  color: colors.text,
-                  borderColor: colors.border,
-                  backgroundColor: colors.surface,
-                  marginTop: spacing.sm,
-                },
-              ],
-              { fontFamily: inputTypography.body.fontFamily },
-            ]}
-            placeholder="new_username"
-            placeholderTextColor={colors.textMuted}
-            autoCapitalize="none"
-            value={newUsername}
-            onChangeText={setNewUsername}
-          />
-
-          {newUsername.length >= 3 && (
-            <Text
-              style={{ color: colors.textMuted, fontSize: fontSize.sm, marginBottom: spacing.sm }}
+          {feedbackMessage && (
+            <View
+              style={[
+                styles.feedbackBox,
+                { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
+              ]}
             >
-              {usernameStatus === 'checking'
-                ? t('profileSetup.checkingAvailability')
-                : usernameStatus === 'available'
-                  ? t('profileSetup.usernameAvailable')
-                  : usernameStatus === 'taken'
-                    ? t('profileSetup.usernameTaken')
-                    : usernameStatus === 'invalid'
-                      ? t('profileSetup.usernameInvalid')
-                      : ''}
-            </Text>
+              <Text style={{ color: colors.text, fontSize: fontSize.sm }}>{feedbackMessage}</Text>
+            </View>
           )}
 
-          <Button
-            variant="secondary"
-            fullWidth={false}
-            label="Update @username"
-            testID="btn-change-username"
-            style={[styles.secondaryButton, { borderColor: colors.border }]}
-            onPress={handleChangeUsername}
-            disabled={loading || !newUsername.trim()}
-          />
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+          {errorMessage && (
+            <View
+              style={[
+                styles.errorBox,
+                { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
+              ]}
+            >
+              <Text style={{ color: colors.danger, fontSize: fontSize.sm }}>{errorMessage}</Text>
+            </View>
+          )}
+
+          {/* Current profile info */}
+          <View
+            style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]}
+          >
+            <Text style={[styles.label, { color: colors.textMuted }]}>Current @username</Text>
+            <Text
+              style={{
+                color: colors.text,
+                fontSize: fontSize.lg,
+                fontWeight: '600',
+                marginBottom: spacing.md,
+              }}
+            >
+              @{profile?.username ?? '—'}
+            </Text>
+
+            <Text style={[styles.label, { color: colors.textMuted }]}>
+              {t('profileEdit.nicknameLabel')}
+            </Text>
+            <TextInput
+              testID="input-edit-nickname"
+              style={[
+                [
+                  styles.input,
+                  {
+                    color: colors.text,
+                    borderColor: colors.border,
+                    backgroundColor: colors.surface,
+                  },
+                ],
+                { fontFamily: inputTypography.body.fontFamily },
+              ]}
+              value={nickname}
+              onChangeText={setNickname}
+            />
+
+            <Text style={[styles.label, { color: colors.textMuted }]}>Height (cm)</Text>
+            <TextInput
+              testID="input-edit-height"
+              style={[
+                [
+                  styles.input,
+                  {
+                    color: colors.text,
+                    borderColor: colors.border,
+                    backgroundColor: colors.surface,
+                  },
+                ],
+                { fontFamily: inputTypography.body.fontFamily },
+              ]}
+              keyboardType="decimal-pad"
+              value={heightCm}
+              onChangeText={setHeightCm}
+            />
+
+            {/* Units */}
+            <Text style={[styles.label, { color: colors.textMuted }]}>
+              {t('profileEdit.unitsLabel')}
+            </Text>
+            <View style={styles.segmentedRow}>
+              {(['metric', 'imperial'] as const).map((u) => (
+                <Button
+                  variant="secondary"
+                  fullWidth={false}
+                  label={t(`profileSetup.${u}`)}
+                  key={u}
+                  testID={`btn-edit-units-${u}`}
+                  style={[
+                    styles.segmentButton,
+                    {
+                      backgroundColor: units === u ? colors.accent : colors.surface,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                  onPress={() => setUnits(u)}
+                />
+              ))}
+            </View>
+
+            {/* Discoverable toggle */}
+            <View style={[styles.switchRow, { marginTop: spacing.md }]}>
+              <View style={{ flex: 1, paddingRight: 12 }}>
+                <Text style={{ color: colors.text, fontSize: fontSize.sm, fontWeight: '500' }}>
+                  {t('profileEdit.discoverableLabel')}
+                </Text>
+                <Text style={{ color: colors.textMuted, fontSize: fontSize.sm }}>
+                  {t('profileEdit.discoverableDescription')}
+                </Text>
+              </View>
+              <Switch
+                testID="switch-discoverable"
+                value={discoverable}
+                onValueChange={setDiscoverable}
+              />
+            </View>
+
+            <Pressable
+              testID="btn-save-profile"
+              style={[
+                styles.primaryButton,
+                { backgroundColor: colors.accent, marginTop: spacing.lg },
+              ]}
+              onPress={handleSaveProfile}
+              disabled={loading}
+            >
+              {loading ? (
+                <ActivityIndicator color={colors.onAccent} />
+              ) : (
+                <Text style={{ color: colors.onAccent, fontWeight: '600', fontSize: fontSize.md }}>
+                  {t('common.save')}
+                </Text>
+              )}
+            </Pressable>
+          </View>
+
+          {/* Change Username Card */}
+          <View
+            style={[
+              styles.card,
+              {
+                borderColor: colors.border,
+                backgroundColor: colors.surface,
+                marginTop: spacing.lg,
+              },
+            ]}
+          >
+            <Text style={{ color: colors.text, fontSize: fontSize.lg, fontWeight: '600' }}>
+              {t('profileEdit.changeUsernameLabel')}
+            </Text>
+            <Text
+              style={{ color: colors.textMuted, fontSize: fontSize.sm, marginVertical: spacing.xs }}
+            >
+              {t('profileEdit.changeUsernameNotice')}
+            </Text>
+
+            <TextInput
+              testID="input-change-username"
+              style={[
+                [
+                  styles.input,
+                  {
+                    color: colors.text,
+                    borderColor: colors.border,
+                    backgroundColor: colors.surface,
+                    marginTop: spacing.sm,
+                  },
+                ],
+                { fontFamily: inputTypography.body.fontFamily },
+              ]}
+              placeholder="new_username"
+              placeholderTextColor={colors.textMuted}
+              autoCapitalize="none"
+              value={newUsername}
+              onChangeText={setNewUsername}
+            />
+
+            {newUsername.length >= 3 && (
+              <Text
+                style={{ color: colors.textMuted, fontSize: fontSize.sm, marginBottom: spacing.sm }}
+              >
+                {usernameStatus === 'checking'
+                  ? t('profileSetup.checkingAvailability')
+                  : usernameStatus === 'available'
+                    ? t('profileSetup.usernameAvailable')
+                    : usernameStatus === 'taken'
+                      ? t('profileSetup.usernameTaken')
+                      : usernameStatus === 'invalid'
+                        ? t('profileSetup.usernameInvalid')
+                        : ''}
+              </Text>
+            )}
+
+            <Button
+              variant="secondary"
+              fullWidth={false}
+              label="Update @username"
+              testID="btn-change-username"
+              style={[styles.secondaryButton, { borderColor: colors.border }]}
+              onPress={handleChangeUsername}
+              disabled={loading || !newUsername.trim()}
+            />
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 
@@ -314,7 +332,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: spacing.lg,
-    paddingTop: 56,
+    paddingTop: spacing.xs,
     paddingBottom: 48,
   },
   header: {

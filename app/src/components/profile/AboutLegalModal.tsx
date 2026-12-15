@@ -1,18 +1,11 @@
 import { useTheme as useAppearance } from '@calipartner/ui/theme';
 import { NavigationIcon } from '@calipartner/ui';
 import React from 'react';
-import {
-  Linking,
-  Modal,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { Modal, SafeAreaView, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Button, Card, space, Text } from '@calipartner/ui';
 import { t } from '@/i18n';
-import { playClickSound } from '@/lib/sound';
+import Constants from 'expo-constants';
+import { openPolicy } from '@/components/legal/openPolicy';
 
 export interface AboutLegalModalProps {
   visible: boolean;
@@ -27,11 +20,6 @@ export function AboutLegalModal({
 }: AboutLegalModalProps) {
   const { colors: dark } = useAppearance();
   const styles = createStyles(dark);
-
-  const openUrl = (url: string) => {
-    playClickSound();
-    Linking.openURL(url).catch(() => {});
-  };
 
   return (
     <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={onClose}>
@@ -61,7 +49,9 @@ export function AboutLegalModal({
             {/* Version info */}
             <Card elevation="s1" style={styles.card}>
               <Text variant="heading" color={dark.textHi}>
-                {t('me.aboutLegal.versionValue')}
+                {Constants.expoConfig?.version
+                  ? t('me.aboutLegal.versionValue', { version: Constants.expoConfig.version })
+                  : t('publicSite.appName')}
               </Text>
               <Text variant="micro" color={dark.textLo} style={styles.versionSub}>
                 {t('launch.onlineSaves')}
@@ -97,7 +87,7 @@ export function AboutLegalModal({
             {/* Legal Links */}
             <Card elevation="s1" style={styles.card}>
               <TouchableOpacity
-                onPress={() => openUrl('https://app.calipartner.site/terms')}
+                onPress={() => void openPolicy('terms')}
                 style={styles.linkRow}
                 accessibilityRole="link"
                 testID="link-terms-of-service"
@@ -108,7 +98,7 @@ export function AboutLegalModal({
               </TouchableOpacity>
 
               <TouchableOpacity
-                onPress={() => openUrl('https://app.calipartner.site/privacy')}
+                onPress={() => void openPolicy('privacy')}
                 style={styles.linkRow}
                 accessibilityRole="link"
                 testID="link-privacy-policy"

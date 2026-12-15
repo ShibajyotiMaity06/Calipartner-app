@@ -479,7 +479,7 @@ describe('Screens 26–28 Design System v1 Today & Log sheet', () => {
     expect(byId('log-tile-water')).toBeTruthy();
     expect(byId('log-tile-weight')).toBeTruthy();
     expect(byId('log-tile-fast')).toBeTruthy();
-    expect(byId('log-tile-post')).toBeTruthy();
+    expect(tree.root.findAllByProps({ testID: 'log-tile-post' })).toHaveLength(0);
 
     // Barcode is free (no PRO badge); only Scan meal and Describe show PRO badges
     expect(byId('log-tile-scan').findAllByType('Badge' as React.ElementType)).toHaveLength(0);
@@ -511,13 +511,8 @@ describe('Screens 26–28 Design System v1 Today & Log sheet', () => {
     expect(savedModal.props.initialTab).toBe('favorites');
     expect(tree.root.findAllByType('RecipeBrowseView' as React.ElementType)).toHaveLength(0);
 
-    // Return to picker and tap Post to feed -> shows Coming in a future update modal (never routes)
     await act(async () => savedModal.props.onClose());
-    expect(byId('log-tile-post-lock')).toBeTruthy();
-    await act(async () => byId('log-tile-post').props.onPress());
-    expect(onClose).not.toHaveBeenCalled();
     expect(mocks.routerPush).not.toHaveBeenCalled();
-    expect(byId('log-feed-coming-soon')).toBeTruthy();
   });
 
   it('renders Ask your coach banner with PRO badge when free and chevron when Pro', async () => {

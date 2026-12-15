@@ -448,7 +448,7 @@ describe('Workouts & Programs Design System v1 screens', () => {
           activePlan={null}
           todayPlanDay={null}
           upNextPlanDay={null}
-          inProgressSession={null}
+          inProgressSession={sampleSession}
           isPro={false}
           currentWeek={1}
           goalType="cut"
@@ -471,6 +471,8 @@ describe('Workouts & Programs Design System v1 screens', () => {
       );
     });
 
+    expect(tree!.root.findByProps({ testID: 'workout-start-resume-btn' })).toBeDefined();
+    expect(tree!.root.findAllByProps({ testID: 'workout-start-empty-btn' })).toHaveLength(0);
     expect(tree!.root.findByProps({ testID: 'workout-start-free-locked' })).toBeDefined();
     await act(async () => {
       tree!.root.findByProps({ testID: 'workout-start-unlock-pro-btn' }).props.onPress();
@@ -586,8 +588,8 @@ describe('Workouts & Programs Design System v1 screens', () => {
     expect(onAddExercises.mock.calls[0]![0]).toHaveLength(2);
   });
 
-  it('renders WorkoutCompleteV1Screen (46) with PR card and triggers Share to feed', async () => {
-    const onShareToFeed = vi.fn();
+  it('renders WorkoutCompleteV1Screen (46) with PR card and finishes without offering Feed', async () => {
+    const onDone = vi.fn();
     const stats = computeWorkoutCompleteStats(sampleSession, {
       'barbell bench press': { weight_kg: 57.5, reps: 10 },
     });
@@ -599,18 +601,18 @@ describe('Workouts & Programs Design System v1 screens', () => {
           userFirstName="Priya"
           weightUnit="kg"
           stats={stats}
-          onShareToFeed={onShareToFeed}
-          onDone={vi.fn()}
+          onDone={onDone}
         />,
       );
     });
 
     expect(tree!.root.findByProps({ testID: 'screen-workout-complete' })).toBeDefined();
     expect(tree!.root.findByProps({ testID: 'complete-pr-card' })).toBeDefined();
+    expect(tree!.root.findAllByProps({ testID: 'complete-share-feed-btn' })).toHaveLength(0);
     await act(async () => {
-      tree!.root.findByProps({ testID: 'complete-share-feed-btn' }).props.onPress();
+      tree!.root.findByProps({ testID: 'complete-done-btn' }).props.onPress();
     });
-    expect(onShareToFeed).toHaveBeenCalledOnce();
+    expect(onDone).toHaveBeenCalledOnce();
   });
 
   it('renders BuildPlanV1Screen (57), BuildingPlanV1Screen (58 with zero SparkIcon), and YourPlanV1Screen (59)', async () => {

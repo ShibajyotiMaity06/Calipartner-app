@@ -164,6 +164,114 @@ let localSettings: WorkoutSettings = {
 };
 
 let inMemoryActiveSession: ActiveWorkoutSession | null = null;
+let sessionOwner: string | null = null;
+const deletedSets = new Set<string>();
+
+// The app catalog also contains local-only exercises. Keep their names and
+// attach a foreign key only when the signed-in user can read the matching row.
+async function saveSessionRows(
+  userId: string,
+  session: ActiveWorkoutSession,
+  exercises = session.exercises,
+  includeWorkout = true,
+) {
+  const client = getSupabase();
+  const ids = [
+    ...new Set(
+      exercises
+        .map((ex) => ex.exercise_id)
+        .filter(
+          (id): id is string =>
+            !!id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id),
+        ),
+    ),
+  ];
+  const known = new Map<string, string>();
+  if (ids.length) {
+    const result = await client.from('exercises').select('id,name').in('id', ids);
+    if (result.error) throw result.error;
+    for (const row of result.data ?? []) known.set(row.id, row.name.trim().toLowerCase());
+  }
+  const changes: {
+    entity: string;
+    id: string;
+    operation: 'upsert';
+    payload: Record<string, unknown>;
+  }[] = [];
+  function add(entity: string, id: string, fields: Record<string, unknown>) {
+    changes.push({ entity, id, operation: 'upsert', payload: { ...fields, id, user_id: userId } });
+  }
+  if (includeWorkout) {
+    const effort = session.effort;
+    add('workouts', session.id, {
+      type: 'strength',
+      name: session.name,
+      local_date: session.local_date,
+      status: session.status,
+      start_time: session.started_at,
+      started_at: session.started_at,
+      duration_minutes: session.ended_at
+        ? Math.max(
+            1,
+            Math.round((Date.parse(session.ended_at) - Date.parse(session.started_at)) / 60000),
+          )
+        : 0,
+      ended_at: session.ended_at ?? null,
+      effort_rating: effort ?? null,
+      effort: !effort
+        ? null
+        : effort <= 4
+          ? 'easy'
+          : effort <= 7
+            ? 'good'
+            : effort <= 9
+              ? 'hard'
+              : 'max',
+    });
+  }
+  for (const ex of exercises) {
+    add('workout_exercises', ex.id, {
+      workout_id: session.id,
+      exercise_id:
+        ex.exercise_id && known.get(ex.exercise_id) === ex.exercise_name.trim().toLowerCase()
+          ? ex.exercise_id
+          : null,
+      exercise_name: ex.exercise_name,
+      position: ex.position,
+      order_in_workout: ex.position,
+      target_sets: ex.target_sets,
+      target_reps: ex.target_reps,
+      target_weight_kg: ex.target_weight_kg,
+      rest_seconds: ex.rest_seconds,
+    });
+    for (const set of ex.sets)
+      add('workout_sets', set.id, {
+        workout_id: session.id,
+        workout_exercise_id: ex.id,
+        set_number: set.set_number,
+        reps: set.reps,
+        weight_kg: set.weight_kg,
+        set_type: set.set_type ?? 'working',
+        is_warmup: set.is_warmup ?? false,
+        completed: set.completed,
+        completed_at: set.completed_at ?? null,
+      });
+  }
+  const deletions =
+    session.status === 'completed'
+      ? [...deletedSets].map((id) => ({
+          entity: 'workout_sets',
+          operation: 'delete',
+          id,
+          payload: { user_id: userId },
+        }))
+      : [];
+  const { error } = await client.rpc('save_tracking_changes', {
+    p_changes: [...changes, ...deletions],
+  });
+  if (error) throw error;
+}
+
 const inMemoryCompletedSessions: ActiveWorkoutSession[] = [];
 
 export const workoutRedesignService = {
@@ -746,39 +854,51 @@ export const workoutRedesignService = {
   },
 
   async fetchActiveSession(): Promise<ActiveWorkoutSession | null> {
-    if (inMemoryActiveSession && inMemoryActiveSession.status === 'in_progress') {
-      return inMemoryActiveSession;
-    }
-
     const supabase = getSupabase();
     const { data: authData } = await supabase.auth.getUser();
     if (!authData?.user) return null;
+    if (sessionOwner !== authData.user.id) inMemoryActiveSession = null;
+    sessionOwner = authData.user.id;
+    if (inMemoryActiveSession?.status === 'in_progress') return inMemoryActiveSession;
 
-    const { data: workout } = await supabase
+    deletedSets.clear();
+    const { data: workout, error: workoutError } = await supabase
       .from('workouts')
       .select('id, name, local_date, status, started_at, effort, plan_day_id')
       .eq('user_id', authData.user.id)
       .eq('status', 'in_progress')
+      .is('deleted_at', null)
       .order('started_at', { ascending: false })
+      .limit(1)
       .maybeSingle();
 
+    if (workoutError) throw workoutError;
     if (!workout || workout.status !== 'in_progress') return null;
 
-    const { data: wExercises } = await supabase
+    const { data: wExercises, error: exError } = await supabase
       .from('workout_exercises')
       .select(
         'id, exercise_id, exercise_name, position, target_sets, target_reps, target_weight_kg, rest_seconds',
       )
       .eq('workout_id', workout.id)
+      .is('deleted_at', null)
       .order('position');
 
+    if (exError) throw exError;
     const exerciseIds = (wExercises || []).map((e) => e.id);
-    const { data: wSets } = await supabase
-      .from('workout_sets')
-      .select('id, workout_exercise_id, set_number, reps, weight_kg, completed, completed_at')
-      .in('workout_exercise_id', exerciseIds)
-      .order('set_number');
+    const { data: wSets, error: setsError } =
+      exerciseIds.length === 0
+        ? { data: [], error: null }
+        : await supabase
+            .from('workout_sets')
+            .select(
+              'id, workout_exercise_id, set_number, reps, weight_kg, completed, completed_at,set_type,is_warmup',
+            )
+            .in('workout_exercise_id', exerciseIds)
+            .is('deleted_at', null)
+            .order('set_number');
 
+    if (setsError) throw setsError;
     const exercises: SessionExercise[] = (wExercises || []).map((we) => {
       const sets: SessionSet[] = (wSets || [])
         .filter((s) => s.workout_exercise_id === we.id)
@@ -790,6 +910,8 @@ export const workoutRedesignService = {
           weight_kg: s.weight_kg ?? we.target_weight_kg ?? null,
           completed: !!s.completed,
           completed_at: s.completed_at,
+          set_type: s.set_type,
+          is_warmup: s.is_warmup,
         }));
 
       return {
@@ -942,61 +1064,11 @@ export const workoutRedesignService = {
       exercises: sessionExercises,
     };
 
+    if (!authData.user) throw new Error('UNAUTHENTICATED');
+    await saveSessionRows(userId, activeSession);
+    deletedSets.clear();
+    sessionOwner = userId;
     inMemoryActiveSession = activeSession;
-
-    // Remote persistence
-    try {
-      if (authData?.user) {
-        await supabase.from('workouts').insert({
-          id: workoutId,
-          user_id: userId,
-          type: 'strength',
-          name: day.name,
-          local_date: localDate,
-          status: 'in_progress',
-          start_time: startedAt,
-          started_at: startedAt,
-          duration_minutes: 0,
-        });
-
-        for (const se of sessionExercises) {
-          await supabase.from('workout_exercises').insert({
-            id: se.id,
-            workout_id: workoutId,
-            user_id: userId,
-            exercise_id:
-              se.exercise_id &&
-              /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(se.exercise_id)
-                ? se.exercise_id
-                : null,
-            exercise_name: se.exercise_name,
-            position: se.position,
-            order_in_workout: se.position,
-            target_sets: se.target_sets,
-            target_reps: se.target_reps,
-            target_weight_kg: se.target_weight_kg,
-            rest_seconds: se.rest_seconds,
-          });
-
-          const setsToInsert = se.sets.map((s) => ({
-            id: s.id,
-            workout_exercise_id: se.id,
-            workout_id: workoutId,
-            user_id: userId,
-            set_number: s.set_number,
-            reps: s.reps,
-            weight_kg: s.weight_kg,
-            set_type: s.set_type ?? 'working',
-            is_warmup: false,
-            completed: false,
-          }));
-          await supabase.from('workout_sets').insert(setsToInsert);
-        }
-      }
-    } catch {
-      // Offline fallback succeeds in memory
-    }
-
     return activeSession;
   },
 
@@ -1043,52 +1115,13 @@ export const workoutRedesignService = {
       };
     });
 
-    if (inMemoryActiveSession && inMemoryActiveSession.id === workoutId) {
-      inMemoryActiveSession = {
-        ...inMemoryActiveSession,
-        exercises: [...inMemoryActiveSession.exercises, ...added],
-      };
-    }
-
-    try {
-      if (authData?.user) {
-        for (const se of added) {
-          await supabase.from('workout_exercises').insert({
-            id: se.id,
-            workout_id: workoutId,
-            user_id: userId,
-            exercise_id:
-              se.exercise_id &&
-              /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(se.exercise_id)
-                ? se.exercise_id
-                : null,
-            exercise_name: se.exercise_name,
-            position: se.position,
-            order_in_workout: se.position,
-            target_sets: se.target_sets,
-            target_reps: se.target_reps,
-            target_weight_kg: se.target_weight_kg,
-            rest_seconds: se.rest_seconds,
-          });
-          await supabase.from('workout_sets').insert(
-            se.sets.map((s) => ({
-              id: s.id,
-              workout_exercise_id: se.id,
-              workout_id: workoutId,
-              user_id: userId,
-              set_number: s.set_number,
-              reps: s.reps,
-              weight_kg: s.weight_kg,
-              set_type: 'working',
-              is_warmup: false,
-              completed: false,
-            })),
-          );
-        }
-      }
-    } catch {
-      // Offline fallback preserved
-    }
+    if (!authData.user || sessionOwner !== userId || inMemoryActiveSession?.id !== workoutId)
+      throw new Error('INVALID_WORKOUT');
+    await saveSessionRows(userId, inMemoryActiveSession, added, false);
+    inMemoryActiveSession = {
+      ...inMemoryActiveSession,
+      exercises: [...inMemoryActiveSession.exercises, ...added],
+    };
     return added;
   },
 
@@ -1112,30 +1145,15 @@ export const workoutRedesignService = {
       previous_reps: lastSet?.previous_reps ?? null,
     };
 
-    if (ex) {
-      ex.sets.push(newSet);
-    }
-
-    const supabase = getSupabase();
-    try {
-      const { data: authData } = await supabase.auth.getUser();
-      if (authData?.user) {
-        await supabase.from('workout_sets').insert({
-          id: newSet.id,
-          workout_exercise_id: workoutExerciseId,
-          workout_id: workoutId,
-          user_id: authData.user.id,
-          set_number: newSet.set_number,
-          reps: newSet.reps,
-          weight_kg: newSet.weight_kg,
-          set_type: 'working',
-          is_warmup: false,
-          completed: false,
-        });
-      }
-    } catch {
-      // resilience
-    }
+    const session = inMemoryActiveSession;
+    if (!ex || session?.id !== workoutId || !sessionOwner) return null;
+    await saveSessionRows(sessionOwner, session, [{ ...ex, sets: [newSet] }], false);
+    inMemoryActiveSession = {
+      ...session,
+      exercises: session.exercises.map((item) =>
+        item.id === ex.id ? { ...item, sets: [...item.sets, newSet] } : item,
+      ),
+    };
     return newSet;
   },
 
@@ -1146,14 +1164,21 @@ export const workoutRedesignService = {
         ex.sets = ex.sets
           .filter((s) => s.id !== setId)
           .map((s, idx) => ({ ...s, set_number: idx + 1 }));
-        if (ex.sets.length !== before) break;
+        if (ex.sets.length !== before) {
+          deletedSets.add(setId);
+          // Keep failed draft deletions for the atomic completion request.
+          try {
+            const { error } = await getSupabase()
+              .from('workout_sets')
+              .update({ deleted_at: new Date().toISOString() })
+              .eq('id', setId);
+            if (!error) deletedSets.delete(setId);
+          } catch {
+            /* retried on finish */
+          }
+          break;
+        }
       }
-    }
-    const supabase = getSupabase();
-    try {
-      await supabase.from('workout_sets').delete().eq('id', setId);
-    } catch {
-      // resilience
     }
   },
 
@@ -1204,48 +1229,29 @@ export const workoutRedesignService = {
     effort: number,
     _useWeightsNextTime: boolean,
   ): Promise<void> {
-    const endedAt = new Date().toISOString();
-    const effortString: 'easy' | 'good' | 'hard' | 'max' =
-      effort <= 4 ? 'easy' : effort <= 7 ? 'good' : effort <= 9 ? 'hard' : 'max';
-
-    if (inMemoryActiveSession && inMemoryActiveSession.id === workoutId) {
-      inMemoryActiveSession.status = 'completed';
-      inMemoryActiveSession.ended_at = endedAt;
-      inMemoryActiveSession.effort = effort;
-      inMemoryCompletedSessions.unshift({ ...inMemoryActiveSession });
-    }
-
-    const supabase = getSupabase();
-    try {
-      const durationMinutes = inMemoryActiveSession?.started_at
-        ? Math.max(
-            1,
-            Math.round((Date.now() - new Date(inMemoryActiveSession.started_at).getTime()) / 60000),
-          )
-        : 45;
-      await supabase
-        .from('workouts')
-        .update({
-          status: 'completed',
-          ended_at: endedAt,
-          duration_minutes: durationMinutes,
-          effort: effortString,
-          effort_rating: effort,
-        })
-        .eq('id', workoutId);
-
-      if (inMemoryActiveSession) {
-        for (const ex of inMemoryActiveSession.exercises) {
-          for (const s of ex.sets) {
-            if (s.completed && s.weight_kg && s.weight_kg > 0) {
-              await this.recordPersonalBest(ex.exercise_name, s.weight_kg, s.reps, ex.exercise_id);
-            }
-          }
+    const active = inMemoryActiveSession;
+    if (!active || active.id !== workoutId || !sessionOwner) throw new Error('INVALID_WORKOUT');
+    const completed: ActiveWorkoutSession = {
+      ...active,
+      ended_at: new Date().toISOString(),
+      status: 'completed',
+      effort,
+    };
+    // Retry uses the same client UUIDs. A failure keeps the draft open.
+    await saveSessionRows(sessionOwner, completed);
+    inMemoryActiveSession = null;
+    workoutEvents.emitChange();
+    for (const ex of completed.exercises) {
+      for (const set of ex.sets) {
+        if (set.completed && set.weight_kg && set.weight_kg > 0) {
+          await this.recordPersonalBest(
+            ex.exercise_name,
+            set.weight_kg,
+            set.reps,
+            ex.exercise_id,
+          ).catch(() => undefined);
         }
       }
-      workoutEvents.emitChange();
-    } catch {
-      // resilience
     }
   },
 
@@ -1399,15 +1405,14 @@ export const workoutRedesignService = {
   },
 
   async discardSession(workoutId: string): Promise<void> {
-    if (inMemoryActiveSession && inMemoryActiveSession.id === workoutId) {
-      inMemoryActiveSession = null;
-    }
-    const supabase = getSupabase();
-    try {
-      await supabase.from('workouts').delete().eq('id', workoutId);
-    } catch {
-      // offline
-    }
+    const { data, error } = await getSupabase()
+      .from('workouts')
+      .update({ status: 'discarded', deleted_at: new Date().toISOString() })
+      .eq('id', workoutId)
+      .select('id')
+      .single();
+    if (error || !data) throw error ?? new Error('INVALID_WORKOUT');
+    if (inMemoryActiveSession?.id === workoutId) inMemoryActiveSession = null;
   },
 
   async recordPersonalBest(

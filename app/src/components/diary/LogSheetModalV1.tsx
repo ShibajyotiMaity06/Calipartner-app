@@ -17,11 +17,9 @@ import {
   DropletIcon,
   DumbbellIcon,
   EditIcon,
-  FeedImageIcon,
   HistoryClockIcon,
   IconButton,
   LinkButton,
-  LockIcon,
   PulseIcon,
   ScaleIcon,
   SearchIcon,
@@ -41,7 +39,6 @@ import { DescribeMealModal } from '@/components/diary/DescribeMealModal';
 import { FoodLogModal } from '@/components/diary/FoodLogModal';
 import { QuickAddCaloriesModal } from '@/components/diary/QuickAddCaloriesModal';
 import { FastingTimerModal } from '@/components/fasting';
-import { FeedComingSoonModal } from '@/components/feed/FeedComingSoonModal';
 import { RecipeBrowseView } from '@/components/recipes';
 import { TrackingPreferencesSheet } from '@/components/rooms/TrackingPreferencesSheet';
 import {
@@ -104,7 +101,6 @@ export function LogSheetModalV1({
   );
   const [mealMenuOpen, setMealMenuOpen] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
-  const [feedComingSoonOpen, setFeedComingSoonOpen] = useState(false);
   const [flows, setFlows] = useState<LogFlowState[]>([initialFlow]);
   const [weightHistoryOpen, setWeightHistoryOpen] = useState(false);
   const [editingWeight, setEditingWeight] = useState<WeightLog | null>(null);
@@ -484,33 +480,6 @@ export function LogSheetModalV1({
               </Pressable>
             ))}
           </View>
-
-          {/* SHARE SECTION */}
-          <Text variant="eyebrow" color="textLo" style={styles.shareLabel}>
-            {t('homeV1.shareEyebrow')}
-          </Text>
-          <Pressable
-            onPress={() => setFeedComingSoonOpen(true)}
-            accessibilityRole="button"
-            accessibilityLabel={`${t('homeV1.postToFeed')}, ${t('homeV1.postToFeedDesc')}`}
-            style={({ pressed }) => [styles.shareCard, pressed ? styles.pressedSurface : null]}
-            testID="log-tile-post"
-          >
-            <View style={styles.shareIconTile}>
-              <FeedImageIcon size={18} color={colors.textLo} />
-            </View>
-            <View style={styles.flexOne}>
-              <Text variant="rowTitle" color="textHi" style={styles.shareTitle}>
-                {t('homeV1.postToFeed')}
-              </Text>
-              <Text variant="meta" color="textLo">
-                {t('homeV1.postToFeedDesc')}
-              </Text>
-            </View>
-            <View testID="log-tile-post-lock">
-              <LockIcon size={18} color={colors.textLo} />
-            </View>
-          </Pressable>
         </View>
       </Sheet>
 
@@ -739,12 +708,6 @@ export function LogSheetModalV1({
           }}
         />
       ) : null}
-
-      <FeedComingSoonModal
-        visible={feedComingSoonOpen}
-        onClose={() => setFeedComingSoonOpen(false)}
-        testID="log-feed-coming-soon"
-      />
     </>
   );
 }
@@ -893,31 +856,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: space.xs + 2,
     minHeight: 68,
-  },
-  shareLabel: {
-    marginTop: space.xs,
-  },
-  shareCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    backgroundColor: colors.s2,
-    borderWidth: borders.width,
-    borderColor: colors.hairline,
-    borderRadius: radius.chip,
-    paddingVertical: space.md,
-    paddingHorizontal: space.lg,
-  },
-  shareIconTile: {
-    width: 38,
-    height: 38,
-    borderRadius: radius.control,
-    backgroundColor: colors.s3,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  shareTitle: {
-    fontSize: 15,
   },
   pressedSurface: {
     backgroundColor: colors.s3,

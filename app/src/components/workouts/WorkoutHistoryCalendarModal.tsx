@@ -1,3 +1,4 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { visualPrimitives } from '@calipartner/ui/tokens';
 import {
   DumbbellIcon,
@@ -406,7 +407,7 @@ export function WorkoutHistoryCalendarModal({
         transparent={false}
         onRequestClose={onClose}
       >
-        <View style={[styles.screen, { backgroundColor: v1Colors.bg0 }]}>
+        <SafeAreaView style={[styles.screen, { backgroundColor: v1Colors.bg0 }]}>
           {/* Header */}
           <View
             style={[
@@ -414,22 +415,21 @@ export function WorkoutHistoryCalendarModal({
               { backgroundColor: v1Colors.s1, borderBottomColor: v1Colors.hairline },
             ]}
           >
-            <Text style={[styles.headerTitle, { color: v1Colors.textHi }]}>
-              {t('workouts.history.title')}
-            </Text>
-
             <Button
               variant="tertiary"
               fullWidth={false}
-              label={t('common.cancel')}
+              label={t('common.back')}
               iconOnly
-              icon={<Ionicons name="close" size={24} color={v1Colors.textHi} />}
+              icon={<NavigationIcon action="back" />}
               testID={`${testID}-btn-close`}
               onPress={onClose}
               style={styles.headerBtn}
               accessibilityRole="button"
-              accessibilityLabel={t('common.cancel')}
+              accessibilityLabel={t('common.back')}
             />
+            <Text style={[styles.headerTitle, { color: v1Colors.textHi }]}>
+              {t('workouts.history.title')}
+            </Text>
           </View>
 
           <SegmentedControl
@@ -517,7 +517,7 @@ export function WorkoutHistoryCalendarModal({
               showsVerticalScrollIndicator={false}
             />
           )}
-        </View>
+        </SafeAreaView>
       </Modal>
 
       {/* Workout Detail Modal */}
@@ -552,14 +552,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: v1Space.lg,
-    paddingTop: 54,
+    paddingTop: v1Space.xs,
     paddingBottom: v1Space.sm,
     borderBottomWidth: v1Borders.width,
   },
   headerBtn: {
-    padding: 6,
+    padding: v1Space.xs,
   },
   headerTitle: {
+    flex: 1,
+    marginLeft: v1Space.sm,
     fontFamily: v1Fonts.display,
     fontSize: 22,
     lineHeight: 28,

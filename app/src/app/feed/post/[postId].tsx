@@ -1,1 +1,1 @@
-export { FeedLockedScreen as default } from '@/components/feed/FeedComingSoonModal';
+export { RetiredFeedRoute as default } from '@/components/feed/RetiredFeedRoute';

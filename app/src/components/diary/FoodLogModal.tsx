@@ -276,6 +276,7 @@ export function FoodLogModal({
 
   const handleLogFromQuantity = async (data: Parameters<typeof addEntry>[0]) => {
     if (selectedFoods[data.food.id]) {
+      if (data.mealSection) setBatchMeal(data.mealSection);
       setSelectedFoods((current) => ({
         ...current,
         [data.food.id]: {
@@ -996,10 +997,9 @@ export function FoodLogModal({
             <QuantityModal
               visible={Boolean(selectedFoodForQuantity)}
               food={selectedFoodForQuantity}
-              defaultSection={defaultSection}
+              defaultSection={targetSection}
               initialQuantity={portionDefaults?.quantity}
               initialUnit={portionDefaults?.unit}
-              requireMealChoice={!selectedFoods[selectedFoodForQuantity.id]}
               onClose={() => {
                 setSelectedFoodForQuantity(null);
                 setPortionDefaults(undefined);

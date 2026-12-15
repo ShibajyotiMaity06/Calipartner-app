@@ -5,6 +5,7 @@ import {
   Pressable,
   ScrollView,
   Share,
+  Platform,
   StyleSheet,
   View,
 } from 'react-native';
@@ -83,6 +84,8 @@ export function WorkoutDetailModal({
   const [isEditing, setIsEditing] = useState(false);
   const [repeating, setRepeating] = useState(false);
   const [repeatSuccessMessage, setRepeatSuccessMessage] = useState<string | null>(null);
+  const [shareStatus, setShareStatus] = useState<string | null>(null);
+  useEffect(() => setShareStatus(null), [visible, workout?.id]);
   const [repeatError, setRepeatError] = useState<string | null>(null);
   const [prMap, setPrMap] = useState<Record<string, number>>({});
   const [selectedExercise, setSelectedExercise] = useState<PlannedExercise | null>(null);
@@ -149,9 +152,17 @@ export function WorkoutDetailModal({
     }
   };
 
-  const handleShare = () => {
+  const handleShare = async () => {
     const line = `${workoutTitle} · ${summary.total_volume_kg.toLocaleString()} kg · ${totalSets} sets`;
-    void Share.share({ message: line }).catch(() => undefined);
+    try {
+      if (Platform.OS === 'web') {
+        const clipboard = await import('expo-clipboard');
+        const copied = await clipboard.setStringAsync(line);
+        setShareStatus(t(copied ? 'workoutDetailV1.copied' : 'workoutDetailV1.copyError'));
+      } else await Share.share({ message: line });
+    } catch {
+      setShareStatus(t('workoutDetailV1.copyError'));
+    }
   };
 
   return (
@@ -176,12 +187,7 @@ export function WorkoutDetailModal({
             </Pressable>
 
             <View style={styles.headerCenterCol}>
-              <Text
-                variant="body"
-                color="textHi"
-                style={styles.headerTitle}
-                testID={`${testID}-workout-name`}
-              >
+              <Text variant="titleM" color="textHi" testID={`${testID}-workout-name`}>
                 {workoutTitle}
               </Text>
               <Text variant="micro" color="textLo">
@@ -225,7 +231,7 @@ export function WorkoutDetailModal({
               {/* 4-Column Stats Summary Card */}
               <Card style={styles.statsCard}>
                 <View style={styles.statCell}>
-                  <Text variant="titleM" color="textHi" tabular testID={`${testID}-stat-duration`}>
+                  <Text variant="numM" color="textHi" tabular testID={`${testID}-stat-duration`}>
                     {formatDurationLabel(workout.duration_minutes)}
                   </Text>
                   <Text variant="micro" color="textLo">
@@ -234,7 +240,7 @@ export function WorkoutDetailModal({
                 </View>
 
                 <View style={styles.statCell}>
-                  <Text variant="titleM" color="textHi" tabular testID={`${testID}-stat-volume`}>
+                  <Text variant="numM" color="textHi" tabular testID={`${testID}-stat-volume`}>
                     {summary.total_volume_kg > 0
                       ? `${summary.total_volume_kg.toLocaleString()} kg`
                       : '—'}
@@ -245,7 +251,7 @@ export function WorkoutDetailModal({
                 </View>
 
                 <View style={styles.statCell}>
-                  <Text variant="titleM" color="textHi" tabular testID={`${testID}-stat-sets`}>
+                  <Text variant="numM" color="textHi" tabular testID={`${testID}-stat-sets`}>
                     {totalSets}
                   </Text>
                   <Text variant="micro" color="textLo">
@@ -308,7 +314,7 @@ export function WorkoutDetailModal({
                         testID={`detail-exercise-card-${exIdx}`}
                       >
                         <View style={styles.collapsedLeft}>
-                          <Text variant="label" color="textHi" style={styles.semiText}>
+                          <Text variant="rowTitle" color="textHi">
                             {ex.exercise_name}
                           </Text>
                           <Text variant="micro" color="textLo" tabular>
@@ -332,7 +338,7 @@ export function WorkoutDetailModal({
                         style={styles.expandedTitleRow}
                         testID={`detail-exercise-header-${exIdx}`}
                       >
-                        <Text variant="label" color="textHi" style={styles.expandedExTitle}>
+                        <Text variant="rowTitle" color="textHi" style={styles.expandedExTitle}>
                           {ex.exercise_name}
                         </Text>
                         <View style={styles.expandedRightMeta}>
@@ -379,6 +385,16 @@ export function WorkoutDetailModal({
             </View>
           </ScrollView>
 
+          {shareStatus ? (
+            <Text
+              variant="meta"
+              color="textMid"
+              accessibilityLiveRegion="polite"
+              testID="workout-share-status"
+            >
+              {shareStatus}
+            </Text>
+          ) : null}
           {/* Bottom Bar: Repeat workout + Share */}
           <View style={styles.bottomBar}>
             <View style={styles.repeatWrap}>
@@ -445,8 +461,8 @@ const styles = StyleSheet.create({
     gap: space.sm,
   },
   circleBtn: {
-    width: 44,
-    height: 44,
+    width: layout.minTouchTarget,
+    height: layout.minTouchTarget,
     borderRadius: radius.full,
     backgroundColor: colors.s1,
     borderWidth: borders.width,
@@ -461,10 +477,6 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     gap: 2,
-  },
-  headerTitle: {
-    fontFamily: fonts.semibold,
-    fontSize: 17,
   },
   editHeaderBtn: {
     minWidth: 44,
@@ -513,8 +525,6 @@ const styles = StyleSheet.create({
     gap: space.sm,
   },
   expandedExTitle: {
-    fontFamily: fonts.semibold,
-    fontSize: 16,
     flex: 1,
   },
   expandedRightMeta: {

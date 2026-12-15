@@ -190,7 +190,6 @@ export default function CompareScreen() {
               <Text variant="body" color="textMid" accessibilityRole="alert">
                 {t('common.errorBody')}
               </Text>
-              <PrimaryButton title={t('squadDesign.back')} onPress={handleBack} />
             </View>
           ) : compare.error && !data ? (
             <View style={styles.stateBox} testID="compare-error-state">

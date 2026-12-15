@@ -123,6 +123,18 @@ export function resolveUnitGrams(
   return 100;
 }
 
+// Changing the display unit preserves the portion, including fractional servings.
+export function convertPortion(
+  food: Pick<Food, 'serving_units'>,
+  quantity: number,
+  from: string,
+  to: string,
+): number {
+  if (!Number.isFinite(quantity) || quantity <= 0) throw new Error('INVALID_PORTION');
+  const converted = (quantity * resolveUnitGrams(food, from)) / resolveUnitGrams(food, to);
+  return Number(converted.toPrecision(8));
+}
+
 function roundOneDecimal(num: number): number {
   return Math.round(num * 10) / 10;
 }

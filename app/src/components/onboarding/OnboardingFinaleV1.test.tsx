@@ -233,13 +233,14 @@ describe('Onboarding Screens 16–25 Design System v1 components', () => {
     });
 
     expect(byId('onboarding-screen-paywall')).toBeTruthy();
-    expect(byId('paywall-header').props.title).toBe('Your free trial');
-    expect(byId('paywall-trial-timeline')).toBeTruthy();
-    expect(byId('paywall-team-note')).toBeTruthy();
+    expect(byId('paywall-header').props.title).toBe('CaliPartner Pro');
+    expect(tree.root.findAllByProps({ testID: 'paywall-trial-timeline' })).toHaveLength(0);
+    expect(byId('link-paywall-terms')).toBeTruthy();
+    expect(byId('link-paywall-privacy')).toBeTruthy();
     expect(byId('paywall-features-list')).toBeTruthy();
     const initialDump = JSON.stringify(tree.toJSON());
-    expect(initialDump).toContain('/ week');
-    expect(initialDump).not.toContain('Renews yearly');
+    expect(initialDump).not.toContain('/ week');
+    expect(initialDump).toContain('Renews yearly');
     expect(byId('btn-paywall-restore')).toBeTruthy();
 
     // Open Screen 23 All plans via "See other plans"

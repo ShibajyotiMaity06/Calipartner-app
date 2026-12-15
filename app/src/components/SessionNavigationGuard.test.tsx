@@ -61,7 +61,7 @@ describe('session expiry navigation', () => {
     expect(state.replace).toHaveBeenCalledWith('/auth/sign-in?mode=signin');
   });
 
-  it('keeps shared Feed links open and resumes the saved post after setup', async () => {
+  it('does not resume a retired Feed link after setup', async () => {
     const post = '290a0000-0000-4000-8000-000000000001';
     state.user = null;
     state.first = 'feed';
@@ -69,7 +69,7 @@ describe('session expiry navigation', () => {
     await act(async () => {
       renderer = create(<SessionNavigationGuard />);
     });
-    expect(state.replace).not.toHaveBeenCalled();
+    expect(state.replace).toHaveBeenCalled();
     expect(state.pendingFeed).not.toHaveBeenCalled();
     state.user = { id: 'returning' };
     state.first = '(tabs)';
@@ -77,7 +77,7 @@ describe('session expiry navigation', () => {
     await act(async () => {
       renderer.update(<SessionNavigationGuard />);
     });
-    expect(state.push).toHaveBeenCalledWith('/feed/post/' + post);
+    expect(state.push).not.toHaveBeenCalled();
   });
 
   it.each(['loading', 'guest', 'signup'])('does not interrupt %s', async (mode) => {

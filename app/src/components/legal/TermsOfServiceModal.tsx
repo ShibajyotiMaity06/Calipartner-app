@@ -4,6 +4,7 @@ import { Modal, SafeAreaView, ScrollView, StyleSheet, View } from 'react-native'
 import { Ionicons } from '@expo/vector-icons';
 import { Text, Button, SegmentedControl, radius, space } from '@calipartner/ui';
 import { t } from '@/i18n';
+import { openPolicy } from './openPolicy';
 import { publicSite } from '@/i18n/publicSite';
 
 export interface TermsOfServiceModalProps {
@@ -80,9 +81,13 @@ export function TermsOfServiceModal({
             style={styles.scrollView}
             testID="terms-scroll-view"
           >
-            <Text variant="body">
-              Deleting your account permanently removes your profile, logs, and personal records.
-            </Text>
+            <Button
+              variant="tertiary"
+              label={t(activeTab === 'privacy' ? 'publicSite.openPrivacy' : 'publicSite.openTerms')}
+              accessibilityRole="link"
+              testID="open-policy-browser"
+              onPress={() => void openPolicy(activeTab)}
+            />
             <View style={styles.textSection}>
               <Text variant="micro" color={dark.textMid}>
                 {t('publicSite.updated')}

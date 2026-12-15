@@ -18,6 +18,7 @@ vi.mock('@calipartner/ui', async () => ({
   Button: 'Button',
   Sheet: 'Sheet',
   Chip: 'Chip',
+  NavigationIcon: 'NavigationIcon',
 }));
 vi.mock('@expo/vector-icons', () => ({ Ionicons: 'Icon' }));
 vi.mock('./AdvancedNutrition', () => ({ AdvancedNutrition: 'AdvancedNutrition' }));

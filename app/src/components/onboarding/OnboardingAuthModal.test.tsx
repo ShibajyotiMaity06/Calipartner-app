@@ -108,7 +108,7 @@ it('renders Screen 17 signup with Apple/Google primary and email + password belo
     title: 'Save your plan',
     accentWord: 'plan',
   });
-  expect(findById('btn-apple-signin').props.provider).toBe('apple');
+  expect(tree!.root.findAllByProps({ testID: 'btn-apple-signin' })).toHaveLength(0);
   expect(findById('btn-google-signin').props.provider).toBe('google');
 
   // Invalid email rejects

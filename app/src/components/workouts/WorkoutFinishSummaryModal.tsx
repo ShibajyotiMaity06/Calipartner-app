@@ -1,3 +1,4 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { visualPrimitives } from '@calipartner/ui/tokens';
 import { Button } from '@calipartner/ui';
 import { useTheme as useAppearance } from '@calipartner/ui/theme';
@@ -48,7 +49,7 @@ export function WorkoutFinishSummaryModal({
       transparent={false}
       onRequestClose={onClose}
     >
-      <View style={styles.screen}>
+      <SafeAreaView style={styles.screen}>
         {/* Header */}
         <View style={styles.header}>
           <Text style={styles.headerTitle}>{t('workouts.summary.completeTitle')}</Text>
@@ -254,7 +255,7 @@ export function WorkoutFinishSummaryModal({
             accessibilityLabel={t('workouts.summary.doneBtn')}
           />
         </ScrollView>
-      </View>
+      </SafeAreaView>
     </Modal>
   );
 }
@@ -270,7 +271,7 @@ const createStyles = (dark: ReturnType<typeof useAppearance>['colors']) =>
       alignItems: 'center',
       justifyContent: 'space-between',
       paddingHorizontal: space[4],
-      paddingTop: 54,
+      paddingTop: space[1],
       paddingBottom: space[3],
       borderBottomWidth: 1,
       borderBottomColor: dark.hairline,

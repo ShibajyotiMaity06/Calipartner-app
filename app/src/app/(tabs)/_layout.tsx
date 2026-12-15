@@ -4,7 +4,7 @@ import { Tabs, useGlobalSearchParams, usePathname, useRouter, type Href } from '
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ChartBarIcon,
-  FeedImageIcon,
+  ProfileIcon,
   FloatingTabBar,
   HomeIcon,
   SquadIcon,
@@ -15,7 +15,6 @@ import {
 } from '@calipartner/ui/v1';
 import { LogSheetModalV1, type LogFlowState } from '@/components/diary/LogSheetModalV1';
 import { QuickAddOverlayV1, type QuickAddAction } from '@/components/diary/QuickAddOverlayV1';
-import { FeedComingSoonModal } from '@/components/feed/FeedComingSoonModal';
 import { HOME_TOUR_STEPS, HomeTourOverlayV1 } from '@/components/home/HomeTourOverlayV1';
 import { useAuth } from '@/contexts/AuthContext';
 import { closeBrowserModalsThen } from '@/hooks/useBrowserModalBack';
@@ -43,7 +42,6 @@ export default function TabsLayout() {
   const [logSheetOpen, setLogSheetOpen] = useState(false);
   const [logInitialFlow, setLogInitialFlow] = useState<LogFlowState>('picker');
   const [quickAddOpen, setQuickAddOpen] = useState(false);
-  const [feedLockedOpen, setFeedLockedOpen] = useState(false);
   const [tourStep, setTourStep] = useState<number | null>(null);
 
   const isTodayRoute =
@@ -122,24 +120,23 @@ export default function TabsLayout() {
       testID: 'tab-progress',
     },
     {
-      id: 'feed',
-      label: t('homeV1.tabFeed'),
-      icon: (color) => <FeedImageIcon color={color} size={20} />,
-      locked: true,
-      testID: 'tab-feed',
+      id: 'me',
+      label: t('tabs.me'),
+      icon: (color) => <ProfileIcon color={color} size={20} />,
+      testID: 'tab-me',
     },
   ];
 
   const activeTabRoute =
     pathname.endsWith('/room') || pathname.endsWith('/chat')
       ? 'room'
-      : pathname.endsWith('/feed')
-        ? 'feed'
+      : pathname.endsWith('/me')
+        ? 'me'
         : 'today';
 
   return (
     <View style={styles.root}>
-      {isOnline === false && (activeTabRoute === 'room' || activeTabRoute === 'feed') && (
+      {isOnline === false && activeTabRoute === 'room' && (
         <View style={styles.offlineBanner}>
           <OfflineRefreshPill testID="offline-read-banner" />
         </View>
@@ -155,10 +152,6 @@ export default function TabsLayout() {
           const activeId = v1Tabs.some((tab) => tab.id === normalized) ? normalized : 'today';
 
           const handleTabPress = (tabId: string) => {
-            if (tabId === 'feed') {
-              closeBrowserModalsThen(() => setFeedLockedOpen(true));
-              return;
-            }
             if (tabId === activeId) {
               const route = state.routes.find((r) => r.name === tabId);
               if (route) {
@@ -192,7 +185,7 @@ export default function TabsLayout() {
                 today: badges.today,
                 room: badges.room,
                 progress: badges.progress,
-                feed: 0,
+                me: 0,
               }}
               visible={!isFullScreenFlow}
             />
@@ -206,7 +199,7 @@ export default function TabsLayout() {
         <Tabs.Screen name="today" options={{ title: t('homeV1.tabToday') }} />
         <Tabs.Screen name="room" options={{ title: t('homeV1.tabSquad') }} />
         <Tabs.Screen name="log" options={{ title: t('homeV1.logTitle') }} />
-        <Tabs.Screen name="feed" options={{ title: t('homeV1.tabFeed') }} />
+        <Tabs.Screen name="feed" options={{ href: null }} />
         <Tabs.Screen name="progress" options={{ title: t('homeV1.tabProgress') }} />
         <Tabs.Screen name="chat" options={{ title: t('rooms.segments.chat') }} />
         <Tabs.Screen name="me" options={{ title: t('tabs.me') }} />
@@ -226,12 +219,6 @@ export default function TabsLayout() {
         bottomOffset={Math.max(v1Layout.floatingBottomOffset, insets.bottom)}
         onClose={() => setQuickAddOpen(false)}
         onSelectAction={handleQuickAddSelect}
-      />
-
-      <FeedComingSoonModal
-        visible={feedLockedOpen}
-        onClose={() => setFeedLockedOpen(false)}
-        testID="tab-feed-coming-soon"
       />
 
       <HomeTourOverlayV1

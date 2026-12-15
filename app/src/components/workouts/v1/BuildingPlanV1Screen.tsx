@@ -5,7 +5,8 @@ import Svg, { Circle } from 'react-native-svg';
 import type { AiWorkoutInputs } from '@calipartner/core';
 import {
   CheckIcon,
-  LinkButton,
+  IconButton,
+  ChevronLeftIcon,
   PrimaryButton,
   Text,
   borders,
@@ -156,8 +157,10 @@ export function BuildingPlanV1Screen({
               onPress={onRetry}
               testID="building-plan-retry-btn"
             />
-            <LinkButton
-              title={t('common.back')}
+            <IconButton
+              icon={<ChevronLeftIcon size={18} color={colors.textHi} />}
+              size={44}
+              accessibilityLabel={t('common.back')}
               onPress={onCancel}
               testID="building-plan-back-btn"
             />

@@ -1,8 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { openPolicy } from '@/components/legal/openPolicy';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
-  PRICING_PLANS,
   hasPlan,
   type CheckoutDuration,
   type DodoCatalogProduct,
@@ -110,20 +110,24 @@ function formatMoney(amount: number, currency: string): string {
   }).format(amount);
 }
 
-export function formatPlanBreakdown(
-  duration: PaywallV1Duration,
-  amount: number,
-  currency: string,
-  months: number,
-): string {
-  if (duration === 'annual') {
-    const perWeek =
-      currency === 'INR' ? Math.round(amount / 52) : Math.round((amount / 52) * 100) / 100;
-    return `${formatMoney(perWeek, currency)} / week`;
-  }
-  const perMonth =
-    currency === 'INR' ? Math.round(amount / months) : Math.round((amount / months) * 100) / 100;
-  return `${formatMoney(perMonth, currency)} / month`;
+function PolicyLinks() {
+  return (
+    <View style={styles.policyLinks}>
+      {(['terms', 'privacy'] as const).map((page) => (
+        <Pressable
+          key={page}
+          accessibilityRole="link"
+          testID={'link-paywall-' + page}
+          style={styles.smallTextAction}
+          onPress={() => void openPolicy(page)}
+        >
+          <Text variant="meta" color="textMid">
+            {t(page === 'privacy' ? 'entryRefresh.privacy' : 'entryRefresh.terms')}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+  );
 }
 
 export function PaywallV1Step({
@@ -159,9 +163,13 @@ export function PaywallV1Step({
   };
 
   const [selectedDuration, setSelectedDuration] = useState<PaywallV1Duration>(
-    checkoutReturn?.duration ?? initialDuration ?? 'annual',
+    checkoutReturn?.duration ??
+      (Platform.OS === 'web' && initialDuration === 'monthly' ? 'annual' : initialDuration) ??
+      'annual',
   );
   const cached = Platform.OS === 'web' ? getCachedWebCatalog(session?.access_token) : undefined;
+  const [priceError, setPriceError] = useState(false);
+  const [priceAttempt, setPriceAttempt] = useState(0);
   const [catalog, setCatalog] = useState<DodoCatalogProduct[]>(cached?.products ?? []);
   const [webProvider, setWebProvider] = useState<WebPaymentProvider>(
     cached?.provider ?? 'razorpay',
@@ -188,19 +196,20 @@ export function PaywallV1Step({
   useEffect(() => {
     if (Platform.OS !== 'web' || !profile?.id) return;
     let active = true;
-    void fetchWebCatalog()
+    setPriceError(false);
+    void fetchWebCatalog({ force: priceAttempt > 0 })
       .then((res) => {
         if (!active) return;
         setCatalog(res.products);
         setWebProvider(res.provider);
       })
       .catch(() => {
-        // Profile-less onboarding on web uses PRICING_PLANS display fallback until Screen 24.
+        if (active) setPriceError(true);
       });
     return () => {
       active = false;
     };
-  }, [profile?.id, session?.access_token]);
+  }, [profile?.id, session?.access_token, priceAttempt]);
 
   useEffect(() => {
     if (!awaitingWebhook) return;
@@ -208,9 +217,9 @@ export function PaywallV1Step({
     let attempts = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const poll = async () => {
-      const latest = await refresh();
+      const latest = await refresh().catch(() => null);
       if (cancelled) return;
-      if (hasPlan(latest)) {
+      if (hasPlan(latest) && latest?.tier === 'pro') {
         setAwaitingWebhook(false);
         onContinueProSuccess();
         return;
@@ -219,6 +228,8 @@ export function PaywallV1Step({
         timer = setTimeout(() => {
           void poll();
         }, 2000);
+      } else {
+        setStatusMessage(t('fixes.paymentPending'));
       }
     };
     void poll();
@@ -228,12 +239,6 @@ export function PaywallV1Step({
     };
   }, [awaitingWebhook, refresh, onContinueProSuccess]);
 
-  const detectedCurrency: 'INR' | 'USD' = useMemo(() => {
-    if (catalog[0]?.currency) return catalog[0].currency;
-    if (profile?.country && profile.country !== 'IN') return 'USD';
-    return getLocale().startsWith('en-US') ? 'USD' : 'INR';
-  }, [catalog, profile?.country]);
-
   const getPlanQuote = useCallback(
     (duration: PaywallV1Duration) => {
       const meta =
@@ -242,53 +247,69 @@ export function PaywallV1Step({
         Platform.OS !== 'web' ? findSubscriptionPackage(offerings, 'pro', duration) : null;
       const webProd =
         Platform.OS === 'web' ? catalog.find((item) => item.key === `pro_${duration}`) : undefined;
-      const fallbackPlan =
-        detectedCurrency === 'INR' ? PRICING_PLANS.pro.inr : PRICING_PLANS.pro.usd;
-
-      const currency = webProd?.currency ?? nativePkg?.product.currencyCode ?? detectedCurrency;
-      const amount =
-        webProd?.amount ??
-        nativePkg?.product.price ??
-        (duration === 'monthly'
-          ? fallbackPlan.rawMonthly
-          : fallbackPlan.terms[duration as CheckoutDuration].amount);
-
-      const formattedTotal = nativePkg?.product.priceString ?? formatMoney(amount, currency);
-      const monthlyRate = fallbackPlan.rawMonthly;
-      const regularForPeriod = monthlyRate * meta.months;
-      const formattedPerMonth = formatPlanBreakdown(duration, amount, currency, meta.months);
-      const savePercent =
-        duration === 'monthly'
-          ? 0
-          : Math.max(0, Math.round(((regularForPeriod - amount) / regularForPeriod) * 100));
-
-      return {
-        ...meta,
-        nativePkg,
-        webProd,
-        currency,
-        amount,
-        formattedTotal,
-        formattedRegular: duration === 'annual' ? formatMoney(regularForPeriod, currency) : null,
-        formattedPerMonth,
-        savePercent,
-      };
+      const formattedTotal =
+        nativePkg?.product.priceString ??
+        (webProd ? formatMoney(webProd.amount, webProd.currency) : null);
+      return { ...meta, formattedTotal };
     },
-    [catalog, detectedCurrency, offerings],
+    [catalog, offerings],
   );
-
   const selectedQuote = getPlanQuote(selectedDuration);
-
+  const plans = PAYWALL_V1_DURATIONS.filter((plan) => getPlanQuote(plan.id).formattedTotal);
+  const firstAvailable = plans[0]?.id;
+  useEffect(() => {
+    if (firstAvailable && !selectedQuote.formattedTotal && !checkoutReturn)
+      setSelectedDuration(firstAvailable);
+  }, [firstAvailable, selectedQuote.formattedTotal, checkoutReturn]);
+  const missingPrice = !selectedQuote.formattedTotal;
+  const retryPrices =
+    Platform.OS === 'web' && profile?.id && (priceError || (catalog.length > 0 && !plans.length));
+  const renewal =
+    Platform.OS === 'web' ? t('onboardingV1.paywallWebTerms') : t(selectedQuote.renewalKey);
+  const ctaTitle = awaitingWebhook
+    ? t('fixes.checkPayment')
+    : retryPrices
+      ? t('fixes.retryPrices')
+      : selectedQuote.formattedTotal
+        ? t('onboardingV1.paywallAllContinuePeriod', {
+            price: selectedQuote.formattedTotal,
+            period: t(selectedQuote.periodKey),
+          })
+        : Platform.OS === 'web'
+          ? profile?.id
+            ? t('fixes.loadingPrices')
+            : t('onboardingV1.paywallWebProfileNote')
+          : t('setup.storeUnavailable');
   if (isSubscribedPro && !awaitingWebhook) {
     return null;
   }
 
   const handleContinuePro = async () => {
     if (actionLoading) return;
+    if (awaitingWebhook) {
+      setActionLoading(true);
+      try {
+        const latest = await refresh();
+        if (latest?.tier === 'pro' && hasPlan(latest)) {
+          setAwaitingWebhook(false);
+          onContinueProSuccess();
+        } else setStatusMessage(t('fixes.paymentPending'));
+      } catch {
+        setStatusMessage(t('fixes.paymentPending'));
+      } finally {
+        setActionLoading(false);
+      }
+      return;
+    }
+    if (retryPrices) {
+      setPriceAttempt((value) => value + 1);
+      return;
+    }
+    if (missingPrice) return;
     setActionLoading(true);
     setStatusMessage(null);
     try {
-      if (hasActiveAccess) {
+      if (isSubscribedPro) {
         onContinueProSuccess();
         return;
       }
@@ -312,6 +333,10 @@ export function PaywallV1Step({
           setWebProvider(provider);
         }
         const key = `pro_${selectedDuration}`;
+        if (!products.some((product) => product.key === key)) {
+          setPriceError(true);
+          return;
+        }
         if (requestRef.current?.key !== key) {
           requestRef.current = { key, id: generateClientUuid() };
         }
@@ -369,13 +394,25 @@ export function PaywallV1Step({
     }
   };
 
+  if (Platform.OS === 'web' && !profile?.id && !awaitingWebhook) {
+    return (
+      <SafeAreaView style={styles.safe} testID="onboarding-screen-paywall">
+        <ScrollView contentContainerStyle={styles.compareScroll}>
+          <PaywallContentV1 />
+          <Text variant="body" color="textMid">
+            {t('onboardingV1.paywallWebProfileNote')}
+          </Text>
+          <PolicyLinks />
+          <PrimaryButton
+            title={t('onboardingV1.paywallContinueFreePill')}
+            onPress={onClose ?? onContinueFree}
+            testID="continue-free-onboarding"
+          />
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
   if (viewMode === 'all_plans') {
-    const periodWord = t(selectedQuote.periodKey);
-    const continueTitle = t('onboardingV1.paywallAllContinuePeriod', {
-      price: selectedQuote.formattedTotal,
-      period: periodWord,
-    });
-
     return (
       <SafeAreaView style={styles.safe} testID="onboarding-screen-all-plans">
         <View style={styles.compareTopBar}>
@@ -427,7 +464,7 @@ export function PaywallV1Step({
           ) : null}
 
           <View style={styles.planCardsList} accessibilityRole="radiogroup">
-            {PAYWALL_V1_DURATIONS.map((plan) => {
+            {plans.map((plan) => {
               const quote = getPlanQuote(plan.id as RoomPeriod | 'monthly');
               const selected = selectedDuration === plan.id;
               return (
@@ -448,16 +485,7 @@ export function PaywallV1Step({
                       <Text variant="rowTitle" color="textHi">
                         {t(plan.titleKey)}
                       </Text>
-                      {plan.id === 'annual' ? <Badge variant="bestValue" mini /> : null}
                     </View>
-                    <Text variant="meta" color="textLo" tabular>
-                      {plan.id === 'monthly'
-                        ? t('onboardingV1.paywallBilledMonthly')
-                        : t('onboardingV1.paywallSavePercent', {
-                            perMonth: quote.formattedPerMonth,
-                            percent: quote.savePercent,
-                          })}
-                    </Text>
                   </View>
                   <Text variant="numM" color="textHi" tabular testID={`plan-price-${plan.id}`}>
                     {quote.formattedTotal}
@@ -470,12 +498,14 @@ export function PaywallV1Step({
           <Text variant="meta" color="textLo" style={styles.allPlansFootNote}>
             {t('onboardingV1.paywallAllFooterNote')}
           </Text>
+          <PolicyLinks />
         </ScrollView>
 
         <View style={styles.floatingDockOuter} pointerEvents="box-none">
           <View style={styles.floatingDockCard}>
             <PrimaryButton
-              title={continueTitle}
+              title={ctaTitle}
+              disabled={!awaitingWebhook && missingPrice && !retryPrices}
               showArrow
               loading={actionLoading || subLoading}
               onPress={() => void handleContinuePro()}
@@ -483,19 +513,21 @@ export function PaywallV1Step({
             />
             <View style={styles.bottomActionsRow}>
               <Text variant="micro" color="textLo" style={styles.footerSentence}>
-                {t('onboardingV1.paywallCancelAnytimeShort')}
+                {renewal}
               </Text>
-              <Pressable
-                onPress={() => void handleRestore()}
-                disabled={actionLoading}
-                accessibilityRole="button"
-                style={styles.smallTextAction}
-                testID="btn-paywall-restore"
-              >
-                <Text variant="micro" color="textMid">
-                  {t('onboardingV1.paywallRestore')}
-                </Text>
-              </Pressable>
+              {Platform.OS !== 'web' && (
+                <Pressable
+                  onPress={() => void handleRestore()}
+                  disabled={actionLoading}
+                  accessibilityRole="button"
+                  style={styles.smallTextAction}
+                  testID="btn-paywall-restore"
+                >
+                  <Text variant="micro" color="textMid">
+                    {t('onboardingV1.paywallRestore')}
+                  </Text>
+                </Pressable>
+              )}
             </View>
           </View>
         </View>
@@ -535,6 +567,7 @@ export function PaywallV1Step({
         ) : null}
 
         <PaywallContentV1 />
+        <PolicyLinks />
       </ScrollView>
 
       <View style={styles.floatingDockOuter} pointerEvents="box-none">
@@ -546,31 +579,23 @@ export function PaywallV1Step({
                 <Text variant="rowTitle" color="textHi">
                   {t(selectedQuote.titleKey)}
                 </Text>
-                {selectedDuration === 'annual' ? <Badge variant="bestValue" mini /> : null}
               </View>
-              <Text variant="meta" color="textLo" tabular>
-                {selectedDuration === 'monthly'
-                  ? t('onboardingV1.paywallBilledMonthly')
-                  : t('onboardingV1.paywallSavePercent', {
-                      perMonth: selectedQuote.formattedPerMonth,
-                      percent: selectedQuote.savePercent,
-                    })}
-              </Text>
             </View>
             <View style={styles.priceRightCol}>
-              {selectedQuote.formattedRegular ? (
-                <Text variant="micro" color="textOff" tabular style={styles.strikePrice}>
-                  {selectedQuote.formattedRegular}
-                </Text>
-              ) : null}
               <Text variant="numM" color="textHi" tabular testID="paywall-selected-price">
-                {selectedQuote.formattedTotal}
+                {selectedQuote.formattedTotal ??
+                  t(
+                    Platform.OS === 'web' && profile?.id && !retryPrices
+                      ? 'fixes.loadingPrices'
+                      : 'fixes.priceUnavailable',
+                  )}
               </Text>
             </View>
           </View>
 
           <PrimaryButton
-            title={t('onboardingV1.paywallProCta')}
+            title={ctaTitle}
+            disabled={!awaitingWebhook && missingPrice && !retryPrices}
             showArrow
             loading={actionLoading || subLoading}
             onPress={() => void handleContinuePro()}
@@ -592,21 +617,23 @@ export function PaywallV1Step({
                 {t('onboardingV1.paywallSeeOtherPlans')}
               </Text>
             </Pressable>
-            <Pressable
-              onPress={() => void handleRestore()}
-              disabled={actionLoading}
-              accessibilityRole="button"
-              style={styles.smallTextAction}
-              testID="btn-paywall-restore"
-            >
-              <Text variant="meta" color="textMid">
-                {t('onboardingV1.paywallRestore')}
-              </Text>
-            </Pressable>
+            {Platform.OS !== 'web' && (
+              <Pressable
+                onPress={() => void handleRestore()}
+                disabled={actionLoading}
+                accessibilityRole="button"
+                style={styles.smallTextAction}
+                testID="btn-paywall-restore"
+              >
+                <Text variant="meta" color="textMid">
+                  {t('onboardingV1.paywallRestore')}
+                </Text>
+              </Pressable>
+            )}
           </View>
 
           <Text variant="micro" color="textLo" style={styles.legalRenewalText}>
-            {t('onboardingV1.paywallCancelAnytimeShort')}
+            {renewal}
           </Text>
         </View>
       </View>
@@ -622,6 +649,13 @@ const styles = StyleSheet.create({
   flexOne: {
     flex: 1,
   },
+  policyLinks: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.lg,
+  },
   compareTopBar: {
     paddingHorizontal: layout.screenPaddingX,
     paddingTop: space.md,
@@ -631,7 +665,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   continueFreePill: {
-    minHeight: 36,
+    minHeight: layout.minTouchTarget,
     paddingHorizontal: space.md,
     borderRadius: radius.full,
     backgroundColor: colors.s2,
@@ -643,12 +677,12 @@ const styles = StyleSheet.create({
   compareScroll: {
     paddingHorizontal: layout.screenPaddingX,
     paddingTop: space.md,
-    paddingBottom: 190,
+    paddingBottom: space.md,
   },
   allPlansScroll: {
     paddingHorizontal: layout.screenPaddingX,
     paddingTop: layout.navToTitle,
-    paddingBottom: 130,
+    paddingBottom: space.md,
   },
   statusBanner: {
     backgroundColor: colors.s2,
@@ -659,14 +693,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     marginBottom: space.lg,
   },
-  floatingDockOuter: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-  },
+  floatingDockOuter: { borderTopWidth: borders.width, borderTopColor: colors.hairline },
   floatingDockCard: {
-    backgroundColor: colors.glassMin,
+    backgroundColor: colors.s1,
     paddingHorizontal: layout.screenPaddingX,
     paddingTop: space.sm,
     paddingBottom: space.sm,

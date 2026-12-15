@@ -1,7 +1,7 @@
+import { openPolicy } from '@/components/legal/openPolicy';
 import { useTheme as useAppearance } from '@calipartner/ui/theme';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert,
   Platform,
   Linking,
   Modal,
@@ -30,7 +30,6 @@ import {
 } from '@calipartner/ui/v1';
 import {
   PAYWALL_V1_DURATIONS,
-  formatPlanBreakdown,
   type PaywallV1Duration,
 } from '@/components/onboarding/PaywallV1Step';
 import { PaywallContentV1 } from '@/components/subscription/PaywallContentV1';
@@ -48,7 +47,6 @@ import {
 import { generateClientUuid } from '@/services/foodService';
 import { findSubscriptionPackage } from '@/services/subscriptionPackages';
 import {
-  PRICING_PLANS,
   hasPlan,
   isCardlessPlusTrial,
   type CheckoutDuration,
@@ -123,7 +121,7 @@ export function PaywallModal({
   const { colors: dark } = useAppearance();
   const styles = createStyles(dark);
 
-  const { profile, session } = useAuth();
+  const { session } = useAuth();
   const preparedCatalog =
     Platform.OS === 'web' ? getCachedWebCatalog(session?.access_token) : undefined;
   const reduceMotion = useReducedMotion();
@@ -252,12 +250,6 @@ export function PaywallModal({
     expectedWebSource,
   ]);
 
-  const detectedCurrency: 'INR' | 'USD' = useMemo(() => {
-    if (catalog[0]?.currency) return catalog[0].currency;
-    if (profile?.country && profile.country !== 'IN') return 'USD';
-    return getLocale().startsWith('en-US') ? 'USD' : 'INR';
-  }, [catalog, profile?.country]);
-
   // Contextual Subtitle
   const contextualSubtitle = useMemo(() => {
     if (trialExpired) return t('cardlessTrial.expiredBody');
@@ -302,34 +294,12 @@ export function PaywallModal({
     const webProd =
       Platform.OS === 'web' ? catalog.find((item) => item.key === `pro_${duration}`) : undefined;
     const checkoutQ = duration === 'monthly' ? null : quote('pro', duration as CheckoutDuration);
-    const fallbackPlan = detectedCurrency === 'INR' ? PRICING_PLANS.pro.inr : PRICING_PLANS.pro.usd;
-
-    const currency = webProd?.currency ?? nativePkg?.product.currencyCode ?? detectedCurrency;
-    const amount =
-      webProd?.amount ??
-      nativePkg?.product.price ??
-      (duration === 'monthly'
-        ? fallbackPlan.rawMonthly
-        : fallbackPlan.terms[duration as CheckoutDuration].amount);
-
-    const formattedTotal =
-      checkoutQ?.total ?? nativePkg?.product.priceString ?? formatMoney(amount, currency);
-    const monthlyRate = fallbackPlan.rawMonthly;
-    const regularForPeriod = monthlyRate * meta.months;
-    const formattedPerMonth = formatPlanBreakdown(duration, amount, currency, meta.months);
-    const savePercent =
-      duration === 'monthly'
-        ? 0
-        : Math.max(0, Math.round(((regularForPeriod - amount) / regularForPeriod) * 100));
-
     return {
       ...meta,
-      currency,
-      amount,
-      formattedTotal,
-      formattedRegular: duration === 'annual' ? formatMoney(regularForPeriod, currency) : null,
-      formattedPerMonth,
-      savePercent,
+      formattedTotal:
+        nativePkg?.product.priceString ??
+        checkoutQ?.total ??
+        (webProd ? formatMoney(webProd.amount, webProd.currency) : null),
     };
   };
 
@@ -576,13 +546,6 @@ export function PaywallModal({
     }
   };
 
-  const openUrl = (url: string) => {
-    playClickSound();
-    Linking.openURL(url).catch(() => {
-      Alert.alert('Notice', 'Unable to open link');
-    });
-  };
-
   const primaryCtaLabel = awaitingEntitlement
     ? t('fixes.checkPayment')
     : actionLoading
@@ -593,7 +556,7 @@ export function PaywallModal({
           ? t('fixes.retryPrices')
           : viewMode === 'all_plans'
             ? t('onboardingV1.paywallAllContinuePeriod', {
-                price: selectedV1Quote.formattedTotal,
+                price: selectedV1Quote.formattedTotal ?? t('fixes.priceUnavailable'),
                 period: t(selectedV1Quote.periodKey),
               })
             : t('onboardingV1.paywallProCta');
@@ -606,8 +569,9 @@ export function PaywallModal({
       (catalogLoading ||
         (!catalogError &&
           !awaitingEntitlement &&
-          activeDuration !== 'monthly' &&
-          !quote('pro', activeDuration as CheckoutDuration))));
+          (activeDuration === 'monthly'
+            ? !selectedV1Quote.formattedTotal
+            : !quote('pro', activeDuration as CheckoutDuration)))));
 
   return (
     <Modal
@@ -745,6 +709,7 @@ export function PaywallModal({
                 <View style={styles.planCardsList} accessibilityRole="radiogroup">
                   {PAYWALL_V1_DURATIONS.map((plan) => {
                     const q = getV1PlanQuote(plan.id);
+                    if (!q.formattedTotal) return null;
                     const selected = activeDuration === plan.id;
                     return (
                       <Pressable
@@ -764,16 +729,7 @@ export function PaywallModal({
                             <V1Text variant="rowTitle" color="textHi">
                               {t(plan.titleKey)}
                             </V1Text>
-                            {plan.id === 'annual' ? <Badge variant="bestValue" mini /> : null}
                           </View>
-                          <V1Text variant="meta" color="textLo" tabular>
-                            {plan.id === 'monthly'
-                              ? t('onboardingV1.paywallBilledMonthly')
-                              : t('onboardingV1.paywallSavePercent', {
-                                  perMonth: q.formattedPerMonth,
-                                  percent: q.savePercent,
-                                })}
-                          </V1Text>
                         </View>
                         <V1Text
                           variant="numM"
@@ -810,23 +766,9 @@ export function PaywallModal({
                       <V1Text variant="rowTitle" color="textHi">
                         {t(selectedV1Quote.titleKey)}
                       </V1Text>
-                      {activeDuration === 'annual' ? <Badge variant="bestValue" mini /> : null}
                     </View>
-                    <V1Text variant="meta" color="textLo" tabular>
-                      {activeDuration === 'monthly'
-                        ? t('onboardingV1.paywallBilledMonthly')
-                        : t('onboardingV1.paywallSavePercent', {
-                            perMonth: selectedV1Quote.formattedPerMonth,
-                            percent: selectedV1Quote.savePercent,
-                          })}
-                    </V1Text>
                   </View>
                   <View style={styles.priceRightCol}>
-                    {selectedV1Quote.formattedRegular ? (
-                      <V1Text variant="micro" color="textOff" tabular style={styles.strikePrice}>
-                        {selectedV1Quote.formattedRegular}
-                      </V1Text>
-                    ) : null}
                     {catalogLoading ? (
                       <Text
                         testID="paywall-pro-price-placeholder"
@@ -837,7 +779,7 @@ export function PaywallModal({
                       </Text>
                     ) : (
                       <V1Text variant="numM" color="textHi" tabular testID="paywall-selected-price">
-                        {selectedV1Quote.formattedTotal}
+                        {selectedV1Quote.formattedTotal ?? t('fixes.priceUnavailable')}
                       </V1Text>
                     )}
                   </View>
@@ -895,44 +837,48 @@ export function PaywallModal({
                   <View />
                 )}
 
-                <TouchableOpacity
-                  onPress={handleRestore}
-                  accessibilityRole="button"
-                  disabled={completionPending}
-                  style={styles.smallTextAction}
-                  testID="btn-restore-purchases"
-                >
-                  <V1Text variant="meta" color="textMid">
-                    {t('onboardingV1.paywallRestore')}
-                  </V1Text>
-                </TouchableOpacity>
+                {Platform.OS !== 'web' && (
+                  <TouchableOpacity
+                    onPress={handleRestore}
+                    accessibilityRole="button"
+                    disabled={completionPending}
+                    style={styles.smallTextAction}
+                    testID="btn-restore-purchases"
+                  >
+                    <V1Text variant="meta" color="textMid">
+                      {t('onboardingV1.paywallRestore')}
+                    </V1Text>
+                  </TouchableOpacity>
+                )}
               </View>
 
               <View style={styles.footerLinksRow}>
                 <V1Text variant="micro" color="textLo" style={styles.renewalSentence}>
-                  {t('onboardingV1.paywallModalFooterLine')}
+                  {Platform.OS === 'web'
+                    ? t('onboardingV1.paywallWebTerms')
+                    : t(selectedV1Quote.renewalKey)}
                 </V1Text>
                 <TouchableOpacity
-                  onPress={() => openUrl('https://app.calipartner.site/terms')}
+                  onPress={() => void openPolicy('terms')}
                   accessibilityRole="link"
                   style={styles.footerLink}
                   testID="link-paywall-terms"
                 >
                   <V1Text variant="micro" color="textLo">
-                    Terms
+                    {t('entryRefresh.terms')}
                   </V1Text>
                 </TouchableOpacity>
                 <V1Text variant="micro" color="textOff">
                   •
                 </V1Text>
                 <TouchableOpacity
-                  onPress={() => openUrl('https://app.calipartner.site/privacy')}
+                  onPress={() => void openPolicy('privacy')}
                   accessibilityRole="link"
                   style={styles.footerLink}
                   testID="link-paywall-privacy"
                 >
                   <V1Text variant="micro" color="textLo">
-                    Privacy
+                    {t('entryRefresh.privacy')}
                   </V1Text>
                 </TouchableOpacity>
               </View>
@@ -1032,7 +978,7 @@ const createStyles = (dark: ReturnType<typeof useAppearance>['colors']) =>
       justifyContent: 'space-between',
     },
     continueFreePill: {
-      minHeight: 36,
+      minHeight: v1Layout.minTouchTarget,
       paddingHorizontal: v1Space.md,
       borderRadius: v1Radius.full,
       backgroundColor: v1Colors.s2,
@@ -1046,10 +992,10 @@ const createStyles = (dark: ReturnType<typeof useAppearance>['colors']) =>
       paddingTop: v1Space.md,
     },
     compareScrollPad: {
-      paddingBottom: 200,
+      paddingBottom: v1Space.md,
     },
     allPlansScrollPad: {
-      paddingBottom: 140,
+      paddingBottom: v1Space.md,
     },
     statusBanner: {
       padding: space[3],
@@ -1090,14 +1036,9 @@ const createStyles = (dark: ReturnType<typeof useAppearance>['colors']) =>
       textAlign: 'center',
       marginTop: v1Space.xl,
     },
-    floatingDockOuter: {
-      position: 'absolute',
-      left: 0,
-      right: 0,
-      bottom: 0,
-    },
+    floatingDockOuter: { borderTopWidth: v1Borders.width, borderTopColor: v1Colors.hairline },
     floatingDockCard: {
-      backgroundColor: v1Colors.glassMin,
+      backgroundColor: v1Colors.s1,
       paddingHorizontal: v1Layout.screenPaddingX,
       paddingTop: v1Space.sm,
       paddingBottom: v1Space.sm,

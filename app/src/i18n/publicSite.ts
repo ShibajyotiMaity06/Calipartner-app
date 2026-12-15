@@ -1,5 +1,6 @@
 /** English launch catalogue, shared by static web pages and the in-app legal sheet. */
 export const publicSite = {
+  appName: 'CaliPartner',
   origin: 'https://www.calipartner.site',
   email: 'shibajyoti.maity06@gmail.com',
   title: 'CaliPartner: Indian Calorie Tracker, Diet & Workout Partner',
@@ -14,7 +15,10 @@ export const publicSite = {
   closeLegal: 'Close legal information',
   agree: 'Agree and continue',
   done: 'Done',
-  updated: 'Updated 14 December 2026',
+  openPrivacy: 'Open privacy policy in browser',
+  openTerms: 'Open terms in browser',
+  linkError: 'Could not open the page. Try this address in your browser.',
+  updated: 'Updated 15 December 2026',
   privacy: {
     title: 'Privacy policy',
     sections: [
@@ -28,7 +32,7 @@ export const publicSite = {
       },
       {
         title: 'Photos, device permissions and location',
-        body: 'Camera and gallery access are optional. Private progress photos are stored on your device, separately for each account, with no CaliPartner cloud backup. Photos submitted for AI food analysis are sent for processing after consent. Room media you choose to share is stored privately with controlled access. Foreground location records distance and route during a run; we do not promise background tracking. Motion or connected health permissions supply steps when enabled. Notifications support reminders and room updates. You can revoke permissions in device settings.',
+        body: 'Camera and gallery access are optional. Private progress photos are stored on your device, separately for each account, with no CaliPartner cloud backup. When you export a reel, the dated video is created on your device. Copies you save or share are outside the app. Photos submitted for AI food analysis are sent for processing after consent. Room media you choose to share is stored privately with controlled access. Foreground location records distance and route during a run; we do not promise background tracking. Motion or connected health permissions supply steps when enabled. Notifications support reminders and room updates. You can revoke permissions in device settings.',
       },
       {
         title: 'Room privacy and sharing',
@@ -44,7 +48,7 @@ export const publicSite = {
       },
       {
         title: 'Service providers and security',
-        body: 'Supabase provides authentication and database services; Cloudflare R2 stores shared media; Apple/Google, RevenueCat and supported web billing providers handle purchases; push services deliver notifications. AI requests use configured server-side providers. Hosting providers process technical connection information such as IP address and request logs. Processing may occur outside your country. Access controls protect account data, but no system can guarantee absolute security. These public pages do not load advertising or analytics trackers.',
+        body: 'Supabase provides authentication and database services; Cloudflare R2 stores shared media; Apple/Google, RevenueCat and supported web billing providers handle purchases; push services deliver notifications. AI requests use configured server-side providers. When enabled in the app, PostHog processes product usage events and device information to help us understand how features are used. Hosting providers process technical connection information such as IP address and request logs. Processing may occur outside your country. Access controls protect account data, but no system can guarantee absolute security. These public pages do not load advertising or analytics trackers.',
       },
       {
         title: 'Storage, retention and deletion',
@@ -52,7 +56,7 @@ export const publicSite = {
       },
       {
         title: 'Your choices and policy changes',
-        body: 'You can edit your profile, control sharing and permissions, decline AI processing and contact us about your data rights. Full self-service export is Coming soon and is not currently offered in the app. We update this page when processing changes; its date identifies the latest version.',
+        body: 'You can edit your profile, control sharing and permissions, decline AI processing and contact us about your data rights. We update this page when processing changes; its date identifies the latest version.',
       },
     ],
   },
@@ -73,11 +77,11 @@ export const publicSite = {
       },
       {
         title: 'Subscriptions, renewal and cancellation',
-        body: 'Paid Pro subscriptions are offered for one year, six months or three months. The purchase screen shows the price, currency, duration and renewal terms before you confirm. Paid purchases bill immediately and automatically renew unless cancelled according to your provider’s terms. Manage Apple subscriptions in Apple account subscription settings and Google Play subscriptions in Payments and subscriptions. For web purchases, use the billing management link in the app or your provider’s receipt. Cancel before the provider’s renewal deadline; access generally continues to the end of the paid period. Refund requests follow the payment provider’s policy and applicable law. Deleting your account or uninstalling the app does not cancel a subscription.',
+        body: 'Pro billing periods depend on the purchase platform and the plans available in your region. The purchase screen shows the price, currency, duration and renewal terms before you confirm. Paid purchases bill immediately and automatically renew unless cancelled according to your provider’s terms. Manage Apple subscriptions in Apple account subscription settings and Google Play subscriptions in Payments and subscriptions. For web purchases, use the billing management link in the app or your provider’s receipt. Cancel before the provider’s renewal deadline; access generally continues to the end of the paid period. Refund requests follow the payment provider’s policy and applicable law. Deleting your account or uninstalling the app does not cancel a subscription.',
       },
       {
         title: 'Available and planned features',
-        body: 'Plan access depends on your active entitlement. AI features require consent and responsible-use controls. Progress photos are device-local and need your own backup arrangements. Features marked Coming soon are planned, are not available with a purchase today and have no guaranteed release date. Monthly progress reviews require enough logs and your explicit acceptance before targets change.',
+        body: 'Plan access depends on your active entitlement. AI features require consent and responsible-use controls. Progress photos are device-local and need your own backup arrangements. Monthly progress reviews require enough logs and your explicit acceptance before targets change.',
       },
       {
         title: 'Community and availability',

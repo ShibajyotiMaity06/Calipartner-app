@@ -211,7 +211,7 @@ it.each(['signup', 'signin'])(
     await act(async () => {
       tree = create(<SignInScreen />);
     });
-    expect(tree!.root.findByProps({ testID: 'btn-apple-signin' })).toBeTruthy();
+    expect(tree!.root.findAllByProps({ testID: 'btn-apple-signin' })).toHaveLength(0);
     expect(tree!.root.findByProps({ testID: 'btn-google-signin' })).toBeTruthy();
     expect(tree!.root.findByProps({ testID: 'input-password' }).props.secureTextEntry).toBe(true);
     expect(tree!.root.findAllByProps({ testID: 'input-otp' })).toHaveLength(0);

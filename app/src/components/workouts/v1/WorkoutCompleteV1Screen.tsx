@@ -5,7 +5,6 @@ import type { SessionCompletionStats } from '@calipartner/core';
 import {
   Card,
   CheckIcon,
-  LinkButton,
   PrimaryButton,
   Text,
   TrophyIcon,
@@ -22,7 +21,6 @@ export interface WorkoutCompleteV1ScreenProps {
   userFirstName: string;
   weightUnit: 'kg' | 'lbs';
   stats: SessionCompletionStats;
-  onShareToFeed: () => void;
   onDone: () => void;
 }
 
@@ -31,7 +29,6 @@ export function WorkoutCompleteV1Screen({
   userFirstName,
   weightUnit,
   stats,
-  onShareToFeed,
   onDone,
 }: WorkoutCompleteV1ScreenProps): React.JSX.Element {
   const factor = weightUnit === 'lbs' ? 2.20462 : 1;
@@ -149,18 +146,10 @@ export function WorkoutCompleteV1Screen({
 
       <View style={styles.footer}>
         <PrimaryButton
-          title={t('workoutsV1.shareToFeed')}
-          showArrow
-          onPress={onShareToFeed}
-          testID="complete-share-feed-btn"
+          title={t('workoutsV1.doneAction')}
+          onPress={onDone}
+          testID="complete-done-btn"
         />
-        <View style={styles.doneWrap}>
-          <LinkButton
-            title={t('workoutsV1.doneAction')}
-            onPress={onDone}
-            testID="complete-done-btn"
-          />
-        </View>
       </View>
     </SafeAreaView>
   );
@@ -279,8 +268,5 @@ const styles = StyleSheet.create({
     paddingBottom: space.xl,
     paddingTop: space.sm,
     gap: space.sm,
-  },
-  doneWrap: {
-    alignItems: 'center',
   },
 });

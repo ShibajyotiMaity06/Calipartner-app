@@ -776,9 +776,11 @@ export function ProgressWorkoutsTabV1({
   const calendarTitle =
     gridStart > data.start_date ? t('progressExtras.latestCalendar') : t('progressExtras.calendar');
 
+  const [sessionState, setSessionState] = useState<'loading' | 'ready' | 'error'>('loading');
   useEffect(() => {
     let active = true;
     async function loadWorkoutExtras() {
+      setSessionState('loading');
       try {
         const db = await getDb();
         if (user?.id) {
@@ -846,9 +848,10 @@ export function ProgressWorkoutsTabV1({
             };
           }),
         );
+        if (active) setSessionState('ready');
       } catch {
-        // Fallback to RPC counts if SQLite unavailable in tests
         if (!active) return;
+        setSessionState('error');
         const rpcCounts: Record<string, number> = {};
         for (const item of data.workouts.daily_sessions ?? []) {
           if (item.sessions > 0) rpcCounts[item.date] = item.sessions;
@@ -927,7 +930,11 @@ export function ProgressWorkoutsTabV1({
             {String(effectiveTotalWorkouts)}
           </Text>
           <Text variant="meta" color="textLo">
-            {t('progressV1.workoutsCountLabel')}
+            {t(
+              effectiveTotalWorkouts === 1
+                ? 'progressV1.oneWorkoutLabel'
+                : 'progressV1.workoutsCountLabel',
+            )}
           </Text>
         </View>
         <View style={styles.statTile}>
@@ -962,7 +969,11 @@ export function ProgressWorkoutsTabV1({
             ) : null}
           </View>
           <Text variant="meta" color="textLo" tabular>
-            {t('progressV1.workoutsBadgeCount', { count: totalWorkoutsInWindow })}
+            {sessionState === 'loading'
+              ? t('common.loading')
+              : totalWorkoutsInWindow === 1
+                ? t('progressV1.oneWorkoutBadge')
+                : t('progressV1.workoutsBadgeCount', { count: totalWorkoutsInWindow })}
           </Text>
         </View>
 
@@ -1022,10 +1033,16 @@ export function ProgressWorkoutsTabV1({
           {t('progressV1.recentSessionsEyebrow')}
         </Text>
 
-        {recentSessions.length === 0 ? (
+        {sessionState !== 'ready' || recentSessions.length === 0 ? (
           <Card style={styles.cardPad}>
             <Text variant="meta" color="textLo">
-              {t('progressV1.noRecentWorkouts')}
+              {t(
+                sessionState === 'loading'
+                  ? 'common.loading'
+                  : sessionState === 'error'
+                    ? 'progressV1.sessionLoadError'
+                    : 'progressV1.noRecentWorkouts',
+              )}
             </Text>
           </Card>
         ) : (
@@ -1047,11 +1064,16 @@ export function ProgressWorkoutsTabV1({
                       {session.name}
                     </Text>
                     <Text variant="meta" color="textLo" tabular>
-                      {t('progressV1.sessionMeta', {
-                        day: formatSessionDateLabel(session.localDate, today),
-                        minutes: session.durationMinutes,
-                        exercises: session.exerciseCount,
-                      })}
+                      {t(
+                        session.exerciseCount === 1
+                          ? 'progressV1.oneExerciseMeta'
+                          : 'progressV1.sessionMeta',
+                        {
+                          day: formatSessionDateLabel(session.localDate, today),
+                          minutes: session.durationMinutes,
+                          exercises: session.exerciseCount,
+                        },
+                      )}
                     </Text>
                   </View>
                   {session.hasPR ? (

@@ -18,6 +18,7 @@ vi.mock('@calipartner/ui', async () => ({
   Button: 'Button',
   Sheet: 'Sheet',
   Chip: 'Chip',
+  NavigationIcon: 'NavigationIcon',
 }));
 vi.mock('./AdvancedNutrition', () => ({ AdvancedNutrition: 'AdvancedNutrition' }));
 vi.mock('@/hooks/useBrowserModalBack', () => ({ useBrowserModalBack: vi.fn() }));
@@ -109,4 +110,27 @@ it('keeps the large-portion confirmation on web and saves only after confirmatio
   confirm.mockReturnValue(true);
   await act(async () => tree.root.findByProps({ testID: 'btn-submit-quantity' }).props.onPress());
   expect(save).toHaveBeenCalledOnce();
+});
+
+it('keeps the requested meal and weight when switching from servings to grams', async () => {
+  const save = vi.fn();
+  await act(async () => {
+    tree = create(
+      <QuantityModal
+        visible
+        food={{ ...food, serving_units: [{ unit: 'bowl', grams: 180 }] }}
+        defaultSection="breakfast"
+        onClose={vi.fn()}
+        onSave={save}
+      />,
+    );
+  });
+  await act(async () =>
+    tree.root.findByProps({ testID: 'input-quantity-amount' }).props.onChangeText('1.5'),
+  );
+  await act(async () => tree.root.findByProps({ testID: 'unit-pill-g' }).props.onPress());
+  await act(async () => tree.root.findByProps({ testID: 'btn-submit-quantity' }).props.onPress());
+  expect(save).toHaveBeenCalledWith(
+    expect.objectContaining({ mealSection: 'breakfast', unit: 'g', quantity: 270 }),
+  );
 });

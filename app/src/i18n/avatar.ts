@@ -74,7 +74,7 @@ export const avatar = {
   xp: '{xp} XP',
   progress: 'Character progress',
   nextLevel: '{xp} XP to level {level}',
-  banked: 'Your XP keeps growing. More forms are coming soon.',
+  banked: 'Your XP keeps growing.',
   starterPath: 'Your Starter Path',
   starterDone: '{done} of {total} steps completed',
   starter_create_character: 'Create your character',

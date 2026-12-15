@@ -4,7 +4,7 @@ import Svg, { Path } from 'react-native-svg';
 import {
   ChartBarIcon,
   CloseIcon,
-  FeedImageIcon,
+  ProfileIcon,
   HomeIcon,
   IconButton,
   PlusIcon,
@@ -20,14 +20,14 @@ import {
 } from '@calipartner/ui/v1';
 import { t } from '@/i18n';
 
-export type HomeTourStepId = 'log' | 'today' | 'squad' | 'progress' | 'feed' | 'profile';
+export type HomeTourStepId = 'log' | 'today' | 'squad' | 'progress' | 'me' | 'profile';
 
 export const HOME_TOUR_STEPS: readonly HomeTourStepId[] = [
   'log',
   'today',
   'squad',
   'progress',
-  'feed',
+  'me',
   'profile',
 ];
 
@@ -54,8 +54,8 @@ function getStepCopy(step: HomeTourStepId): { title: string; body: string } {
       return { title: t('homeTourV1.squadTitle'), body: t('homeTourV1.squadBody') };
     case 'progress':
       return { title: t('homeTourV1.progressTitle'), body: t('homeTourV1.progressBody') };
-    case 'feed':
-      return { title: t('homeTourV1.feedTitle'), body: t('homeTourV1.feedBody') };
+    case 'me':
+      return { title: t('homeTourV1.meTitle'), body: t('homeTourV1.meBody') };
     case 'profile':
       return { title: t('homeTourV1.profileTitle'), body: t('homeTourV1.profileBody') };
   }
@@ -97,8 +97,8 @@ function renderTabIcon(step: HomeTourStepId) {
       return <SquadIcon size={20} color={colors.apricot} />;
     case 'progress':
       return <ChartBarIcon size={20} color={colors.apricot} />;
-    case 'feed':
-      return <FeedImageIcon size={20} color={colors.apricot} />;
+    case 'me':
+      return <ProfileIcon size={20} color={colors.apricot} />;
     default:
       return null;
   }
@@ -174,7 +174,7 @@ export function HomeTourOverlayV1({
         </Pressable>
       ) : null}
 
-      {step === 'today' || step === 'squad' || step === 'progress' || step === 'feed' ? (
+      {step === 'today' || step === 'squad' || step === 'progress' || step === 'me' ? (
         <View
           pointerEvents="none"
           style={[

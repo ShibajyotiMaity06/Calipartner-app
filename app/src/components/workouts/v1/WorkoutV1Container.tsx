@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, type Href } from 'expo-router';
@@ -52,7 +52,6 @@ import {
   type WorkoutSettings,
 } from '@/services/workoutRedesignService';
 import { ExerciseDetailModal, type PlannedExercise } from '../ExerciseDetailModal';
-import { FeedComingSoonModal } from '@/components/feed/FeedComingSoonModal';
 import { WorkoutHistoryCalendarModal } from '../WorkoutHistoryCalendarModal';
 import { ActiveWorkoutV1Screen } from './ActiveWorkoutV1Screen';
 import { AddExerciseModalV1 } from './AddExerciseModalV1';
@@ -142,6 +141,23 @@ export function WorkoutV1Container({
 
   const [screen, setScreen] = useState<V1ScreenName>('start');
   const [loading, setLoading] = useState(true);
+  const savingWorkout = useRef(false);
+  const [savingSession, setSavingSession] = useState(false);
+  const runWorkoutSave = async (action: () => Promise<void>) => {
+    if (savingWorkout.current) return;
+    savingWorkout.current = true;
+    setSavingSession(true);
+    setErrorMsg(null);
+    try {
+      await action();
+    } catch {
+      setAddExerciseOpen(false);
+      setErrorMsg(t('fixNovember.saveFailed'));
+    } finally {
+      savingWorkout.current = false;
+      setSavingSession(false);
+    }
+  };
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [activePlan, setActivePlan] = useState<GeneratedWorkoutPlan | null>(null);
@@ -196,7 +212,6 @@ export function WorkoutV1Container({
   } | null>(null);
   const [rebuildSheetOpen, setRebuildSheetOpen] = useState(false);
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
-  const [feedComingSoonOpen, setFeedComingSoonOpen] = useState(false);
   const [completionSummary, setCompletionSummary] = useState<{
     workoutName: string;
     stats: SessionCompletionStats;
@@ -302,27 +317,22 @@ export function WorkoutV1Container({
     return getNextTrainingDay(activePlan.days, todayWeekday);
   }, [activePlan, todayWeekday]);
 
-  const handleStartDaySession = async (day: GeneratedPlanDay) => {
-    setErrorMsg(null);
-    try {
+  const handleStartDaySession = async (day: GeneratedPlanDay) =>
+    runWorkoutSave(async () => {
       const started = await workoutRedesignService.startSession(day, effectiveDate);
       setActiveSession(started);
       setScreen('active');
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : t('common.errorTitle'));
-    }
-  };
+    });
 
-  const handleStartEmpty = async () => {
-    setErrorMsg(null);
-    try {
-      const started = await workoutRedesignService.startEmptyWorkout(effectiveDate);
+  const handleStartEmpty = async () =>
+    runWorkoutSave(async () => {
+      const started = await workoutRedesignService.startEmptyWorkout(
+        effectiveDate,
+        t('workoutsV1.strengthSession'),
+      );
       setActiveSession(started);
       setScreen('active');
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : t('common.errorTitle'));
-    }
-  };
+    });
 
   const handlePressProgram = (program: WorkoutProgramWithUnlock) => {
     setSeeAllProgramsOpen(false);
@@ -602,10 +612,6 @@ export function WorkoutV1Container({
     setScreen('start');
   };
 
-  const handleShareToFeed = () => {
-    setFeedComingSoonOpen(true);
-  };
-
   const handleUpdateSettings = async (updates: Partial<WorkoutSettings>) => {
     setSettings((prev) => ({ ...prev, ...updates }));
     const saved = await workoutRedesignService.updateWorkoutSettings(updates);
@@ -680,21 +686,23 @@ export function WorkoutV1Container({
         ) : screen === 'active' && activeSession ? (
           <ActiveWorkoutV1Screen
             session={activeSession}
+            saving={savingSession}
+            saveError={errorMsg}
             weightUnit={settings.weight_unit}
             autoRestTimer={settings.auto_start_rest_timer}
             onMinimize={() => setScreen('start')}
             onFinish={() => {
-              void handleFinishSession();
+              void runWorkoutSave(() => handleFinishSession());
             }}
             onInspectExercise={inspectCatalogExercise}
             onOpenAddExercise={() => setAddExerciseOpen(true)}
             onTickSet={handleTickSet}
             onAddSet={(weId) => {
-              void handleAddSet(weId);
+              void runWorkoutSave(() => handleAddSet(weId));
             }}
             onDeleteSet={handleDeleteSet}
             onDiscardSession={() => {
-              void handleDiscardSession();
+              void runWorkoutSave(() => handleDiscardSession());
             }}
           />
         ) : screen === 'complete' && completionSummary ? (
@@ -703,7 +711,6 @@ export function WorkoutV1Container({
             userFirstName={userFirstName}
             weightUnit={settings.weight_unit}
             stats={completionSummary.stats}
-            onShareToFeed={handleShareToFeed}
             onDone={onClose}
           />
         ) : screen === 'build_plan' ? (
@@ -838,7 +845,7 @@ export function WorkoutV1Container({
           </SafeAreaView>
         ) : (
           <WorkoutStartV1Screen
-            loading={loading}
+            loading={loading || savingSession}
             error={errorMsg}
             activePlan={activePlan}
             todayPlanDay={todayPlanDay}
@@ -982,7 +989,7 @@ export function WorkoutV1Container({
           customExercises={customExercises}
           onInspectExercise={(ex) => inspectCatalogExercise({ id: ex.id, name: ex.name })}
           onAddExercises={(selected) => {
-            void handleAddExercisesToSession(selected);
+            void runWorkoutSave(() => handleAddExercisesToSession(selected));
           }}
           onCreateExercise={handleCreateCustomExercise}
           onClose={() => setAddExerciseOpen(false)}
@@ -1081,12 +1088,6 @@ export function WorkoutV1Container({
             onClose={() => setInspectedExercise(null)}
           />
         ) : null}
-
-        <FeedComingSoonModal
-          visible={feedComingSoonOpen}
-          onClose={() => setFeedComingSoonOpen(false)}
-          testID="workout-feed-coming-soon"
-        />
       </View>
     </Modal>
   );

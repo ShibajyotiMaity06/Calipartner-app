@@ -33,6 +33,8 @@ export interface ActiveWorkoutV1ScreenProps {
   session: ActiveWorkoutSession;
   weightUnit: 'kg' | 'lbs';
   autoRestTimer: boolean;
+  saving?: boolean;
+  saveError?: string | null;
   onMinimize: () => void;
   onFinish: (early?: boolean) => void;
   onInspectExercise: (ex: { id: string; name: string }) => void;
@@ -104,6 +106,8 @@ export function ActiveWorkoutV1Screen({
   session,
   weightUnit,
   autoRestTimer,
+  saving = false,
+  saveError,
   onMinimize,
   onFinish,
   onInspectExercise,
@@ -225,7 +229,11 @@ export function ActiveWorkoutV1Screen({
   const weightHeaderUnit = weightUnit.toUpperCase();
 
   return (
-    <SafeAreaView style={styles.safeArea} testID="screen-active-workout-v1">
+    <SafeAreaView
+      pointerEvents={saving ? 'none' : 'auto'}
+      style={styles.safeArea}
+      testID="screen-active-workout-v1"
+    >
       {/* Top header */}
       <View style={styles.headerRow}>
         <Pressable
@@ -253,10 +261,17 @@ export function ActiveWorkoutV1Screen({
           compact
           fullWidth={false}
           onPress={handleFinishPress}
+          disabled={saving}
+          loading={saving}
           testID="active-workout-finish-btn"
         />
       </View>
 
+      {saveError ? (
+        <Text variant="meta" color="danger" accessibilityRole="alert" testID="workout-save-error">
+          {saveError}
+        </Text>
+      ) : null}
       {/* Segmented progress bar */}
       <View style={styles.progressWrap}>
         <View style={styles.segmentsRow}>

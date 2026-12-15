@@ -36,7 +36,7 @@ vi.mock('@calipartner/ui/v1', () => {
   return {
     ChartBarIcon: 'ChartBarIcon',
     CloseIcon: 'CloseIcon',
-    FeedImageIcon: 'FeedImageIcon',
+    ProfileIcon: 'ProfileIcon',
     HomeIcon: 'HomeIcon',
     IconButton: passThrough('IconButton'),
     PlusIcon: 'PlusIcon',
@@ -135,7 +135,7 @@ describe('HomeTourOverlayV1 & homeTourService', () => {
     expect(onTryLog).toHaveBeenCalledTimes(1);
   });
 
-  it('renders navbar steps (today, squad, progress, feed) and final profile step', () => {
+  it('renders navbar steps (today, squad, progress, me) and final profile step', () => {
     const onClose = vi.fn();
     const onOpenProfile = vi.fn();
 

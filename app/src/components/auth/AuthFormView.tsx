@@ -307,14 +307,16 @@ export function AuthFormView({
             ) : null}
 
             <View style={styles.socialStack}>
-              <SocialButton
-                provider="apple"
-                title={t('onboardingV1.continueApple')}
-                icon={<AppleIcon size={18} color={colors.onBrand} />}
-                disabled={loading}
-                onPress={() => void authenticate(signInWithApple, () => onAuthenticated?.())}
-                testID="btn-apple-signin"
-              />
+              {process.env.EXPO_PUBLIC_APPLE_SIGN_IN_ENABLED === 'true' && (
+                <SocialButton
+                  provider="apple"
+                  title={t('onboardingV1.continueApple')}
+                  icon={<AppleIcon size={18} color={colors.onBrand} />}
+                  disabled={loading}
+                  onPress={() => void authenticate(signInWithApple, () => onAuthenticated?.())}
+                  testID="btn-apple-signin"
+                />
+              )}
               <SocialButton
                 provider="google"
                 title={t('onboardingV1.continueGoogle')}

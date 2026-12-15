@@ -295,11 +295,22 @@ export function WorkoutStartV1Screen({
           </Card>
         )}
 
-        <SecondaryButton
-          title={t('workoutsV1.startEmptyWorkout')}
-          onPress={onStartEmptyWorkout}
-          testID="workout-start-empty-btn"
-        />
+        {inProgressSession ? (
+          !activePlan ? (
+            <PrimaryButton
+              title={t('workoutsV1.resumeWorkout')}
+              onPress={onResumeWorkout}
+              testID="workout-start-resume-btn"
+            />
+          ) : null
+        ) : (
+          <SecondaryButton
+            disabled={loading}
+            title={t('workoutsV1.startEmptyWorkout')}
+            onPress={onStartEmptyWorkout}
+            testID="workout-start-empty-btn"
+          />
+        )}
 
         {/* PROGRAMS section */}
         <View style={styles.programsSection}>

@@ -399,7 +399,7 @@ it('offers the three-month term via See other plans without an intrusive exit po
   });
   const root = renderer!.root;
   // Default view shows Annual offer card and "See other plans"
-  expect(JSON.stringify(renderer!.toJSON())).toContain('Your free ');
+  expect(JSON.stringify(renderer!.toJSON())).not.toContain('Your free ');
   expect(JSON.stringify(renderer!.toJSON())).toContain('₹2,499');
 
   // Switch to All plans and pick 3 months (₹899)
@@ -407,7 +407,7 @@ it('offers the three-month term via See other plans without an intrusive exit po
   expect(root.findByProps({ testID: 'plan-option-annual' })).toBeDefined();
   expect(root.findByProps({ testID: 'plan-option-semiannual' })).toBeDefined();
   expect(root.findByProps({ testID: 'plan-option-quarterly' })).toBeDefined();
-  expect(root.findByProps({ testID: 'plan-option-monthly' })).toBeDefined();
+  expect(root.findAllByProps({ testID: 'plan-option-monthly' })).toHaveLength(0);
   expect(JSON.stringify(renderer!.toJSON())).toContain('₹899');
 
   await act(async () => root.findByProps({ testID: 'plan-option-quarterly' }).props.onPress());
@@ -443,19 +443,19 @@ it('offers the onboarding Free action on the standard paywall without starting c
   expect(billing.trial).not.toHaveBeenCalled();
 });
 
-it('shows trial reminder timeline, team note, and clean Unlock CaliPartner features without comparison table', async () => {
+it('shows the actual payment period and benefits without promising a trial', async () => {
   await render();
   const content = JSON.stringify(renderer!.toJSON());
-  expect(content).toContain('Day 5: Trial reminder');
-  expect(content).toContain('A note from the team');
-  expect(content).toContain('Unlock ');
+  expect(content).not.toContain('Day 5: Trial reminder');
+  expect(content).not.toContain('A note from the team');
+  expect(content).not.toContain('Unlock ');
   expect(content).toContain('CaliPartner');
   expect(content).toContain('AI coach and photo meal scans');
   expect(content).toContain('Adaptive targets');
   expect(content).toContain('Partner Finder');
-  expect(content).toContain('Free workout program, 30% off more');
-  expect(content).toContain('All taxes included');
-  expect(content).toContain('/ week');
+  expect(content).not.toContain('Free workout program, 30% off more');
+  expect(content).not.toContain('All taxes included');
+  expect(content).not.toContain('/ week');
   expect(content).not.toContain('Renews yearly');
   expect(content).not.toMatch(/CaliPartner Plus|What's included/);
 });

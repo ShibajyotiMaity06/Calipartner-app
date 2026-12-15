@@ -19,8 +19,8 @@ export const homeTourV1 = {
   progressTitle: 'Progress tab',
   progressBody: 'Track weight trends, nutrition charts, workouts, and weekly reviews.',
 
-  feedTitle: 'Feed tab',
-  feedBody: 'Squad feed is coming in a future update.',
+  meTitle: 'You tab',
+  meBody: 'Open your profile, preferences and privacy settings.',
 
   profileTitle: 'Profile and settings',
   profileBody:

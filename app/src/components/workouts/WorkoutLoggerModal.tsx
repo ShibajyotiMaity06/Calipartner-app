@@ -1,3 +1,4 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { NumberField } from '@/components/onboarding/PlanPrimitives';
 import { WorkoutWeightField } from './ExerciseSetsForm';
 import { WorkoutPlanToday } from './WorkoutPlanToday';
@@ -538,7 +539,7 @@ export function WorkoutLoggerModal({
       transparent={false}
       onRequestClose={onClose}
     >
-      <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]}>
         {/* Top Header */}
         <View
           style={[
@@ -1037,7 +1038,7 @@ export function WorkoutLoggerModal({
           summary={finishSummary}
           onClose={handleFinishSummaryDone}
         />
-      </View>
+      </SafeAreaView>
     </Modal>
   );
 }
@@ -1052,7 +1053,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.md,
-    paddingTop: 54,
+    paddingTop: spacing.xs,
     paddingBottom: spacing.sm,
     borderBottomWidth: 1,
   },
