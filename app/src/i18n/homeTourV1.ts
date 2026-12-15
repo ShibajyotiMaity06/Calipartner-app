@@ -20,7 +20,7 @@ export const homeTourV1 = {
   progressBody: 'Track weight trends, nutrition charts, workouts, and weekly reviews.',
 
   feedTitle: 'Feed tab',
-  feedBody: 'Share updates and see posts from your friends and squad members.',
+  feedBody: 'Squad feed is coming in a future update.',
 
   profileTitle: 'Profile and settings',
   profileBody:

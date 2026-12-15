@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Image,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   Share,
@@ -31,6 +32,7 @@ import {
 } from '@calipartner/ui/v1';
 import { useAuth } from '@/contexts/AuthContext';
 import { getDb } from '@/db';
+import { useCurrentLocalDate } from '@/hooks/useCurrentLocalDate';
 import { t } from '@/i18n';
 import {
   deleteProgressPhoto,
@@ -74,7 +76,7 @@ export function ProgressPhotosV1Modal({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [splitPercent, setSplitPercent] = useState(50);
 
-  const localToday = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const { localDate: localToday } = useCurrentLocalDate();
 
   const refresh = useCallback(async () => {
     if (!userId) {
@@ -125,6 +127,7 @@ export function ProgressPhotosV1Modal({
     setBusy(true);
     setErrorMsg(null);
     try {
+      const isWeb = (Platform as { OS?: string } | undefined)?.OS === 'web';
       const perm = useCamera
         ? await ImagePicker.requestCameraPermissionsAsync()
         : await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -140,13 +143,19 @@ export function ProgressPhotosV1Modal({
         mediaTypes: ['images'],
         quality: 0.8,
         exif: false,
+        base64: isWeb,
       });
       if (res.canceled || !res.assets[0]) return;
+      const asset = res.assets[0];
+      const photoUri =
+        isWeb && asset.base64
+          ? `data:${asset.mimeType ?? 'image/jpeg'};base64,${asset.base64}`
+          : asset.uri;
       const db = await getDb();
       await saveProgressPhoto(db, {
         id: generateClientUuid(),
         user_id: userId,
-        photo_uri: res.assets[0].uri,
+        photo_uri: photoUri,
         captured_date: localToday,
         weight_kg: null,
         pose: capturePose,

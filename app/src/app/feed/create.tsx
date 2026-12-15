@@ -1,1 +1,1 @@
-export { FeedComposer as default } from '@/components/feed/FeedComposer';
+export { FeedLockedScreen as default } from '@/components/feed/FeedComingSoonModal';

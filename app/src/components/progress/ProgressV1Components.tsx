@@ -2,6 +2,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 import {
+  calculateWeeklyPace,
+  calculateWeightTrend,
+  getDaysDifference,
   getPreviousDateString,
   isCalorieDayWithinPercent,
   kgToLb,
@@ -43,9 +46,51 @@ import { workoutEvents } from '@/services/workoutEvents';
 import type { DayDetailData } from './DayDetailModal';
 
 function formatShortMonthDay(isoDate: string): string {
-  const parsed = new Date(`${isoDate}T12:00:00`);
+  const parsed = new Date(`${isoDate}T12:00:00Z`);
   if (Number.isNaN(parsed.getTime())) return isoDate;
-  return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(parsed);
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  }).format(parsed);
+}
+
+function formatMonthSpanLabel(dates: string[]): string {
+  if (!dates.length) return '';
+  const first = dates[0]!;
+  const last = dates[dates.length - 1]!;
+  const startDate = new Date(`${first}T12:00:00Z`);
+  const endDate = new Date(`${last}T12:00:00Z`);
+  if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) return '';
+  const startMonth = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' }).format(
+    startDate,
+  );
+  const endMonth = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' }).format(
+    endDate,
+  );
+  const startYear = startDate.getUTCFullYear();
+  const endYear = endDate.getUTCFullYear();
+  if (startYear === endYear && startMonth === endMonth) {
+    return `${endMonth} ${endYear}`;
+  }
+  if (startYear === endYear) {
+    return `${startMonth} – ${endMonth} ${endYear}`;
+  }
+  return `${startMonth} ${startYear} – ${endMonth} ${endYear}`;
+}
+
+function formatRangeCaption(data: IndividualProgressData): string {
+  const span = `${formatShortMonthDay(data.start_date)} – ${formatShortMonthDay(data.end_date)}`;
+  if (data.range === '7d') return t('progressV1.rangeWindow7d', { span });
+  if (data.range === '30d') return t('progressV1.rangeWindow30d', { span });
+  if (data.range === '90d') return t('progressV1.rangeWindow90d', { span });
+  return t('progressV1.rangeWindowAll', { span });
+}
+
+function buildDailyDateRange(startDate: string, endDate: string, maxDays = 90): string[] {
+  const diff = Math.max(0, getDaysDifference(endDate, startDate));
+  const total = Math.min(maxDays, diff + 1);
+  return Array.from({ length: total }, (_, idx) => getPreviousDateString(endDate, total - 1 - idx));
 }
 
 function formatSessionDateLabel(isoDate: string, todayDate: string): string {
@@ -118,15 +163,7 @@ export function ProgressWeightTabV1({
     [startKg, currentKg, effectiveTargetKg],
   );
 
-  const periodCheckIns = useMemo(() => {
-    const inRange = weight.logs.filter(
-      (item) => item.local_date >= data.start_date && item.local_date <= data.end_date,
-    );
-    if (inRange.length > 0) return inRange.length;
-    return data.weight.history.filter((p) => p.raw_weight_kg != null).length;
-  }, [weight.logs, data.weight.history, data.start_date, data.end_date]);
-
-  const points = useMemo(() => {
+  const rangeEntriesKg = useMemo(() => {
     const map = new Map<string, number>();
     for (const p of data.weight.history) {
       const val = p.raw_weight_kg ?? p.trend_weight_kg;
@@ -151,11 +188,29 @@ export function ProgressWeightTabV1({
     }
     return [...map.entries()]
       .sort(([a], [b]) => a.localeCompare(b))
-      .map(([date, kg]) => ({ date, value: useLb ? kgToLb(kg) : kg }));
-  }, [data.weight.history, data.start_date, data.end_date, weight.logs, useLb]);
+      .map(([date, weightKg]) => ({ date, weightKg }));
+  }, [data.weight.history, data.start_date, data.end_date, weight.logs]);
 
-  const paceKg = summary.pace ?? weight.weeklyPaceKg ?? data.weight.weekly_pace_kg;
-  const periodChangeKg = summary.periodChange ?? milestone.change ?? data.weight.total_change_kg;
+  const periodCheckIns = rangeEntriesKg.length;
+
+  const points = useMemo(
+    () => rangeEntriesKg.map((p) => ({ date: p.date, value: useLb ? kgToLb(p.weightKg) : p.weightKg })),
+    [rangeEntriesKg, useLb],
+  );
+
+  const paceKg = useMemo(() => {
+    if (rangeEntriesKg.length < 2) return null;
+    const computed = calculateWeeklyPace(calculateWeightTrend(rangeEntriesKg)).weeklyPaceKg;
+    return computed != null && Number.isFinite(computed) ? computed : data.weight.weekly_pace_kg;
+  }, [rangeEntriesKg, data.weight.weekly_pace_kg]);
+
+  const periodChangeKg = useMemo(() => {
+    if (rangeEntriesKg.length >= 2) {
+      return rangeEntriesKg[rangeEntriesKg.length - 1]!.weightKg - rangeEntriesKg[0]!.weightKg;
+    }
+    return summary.periodChange ?? null;
+  }, [rangeEntriesKg, summary.periodChange]);
+
   const projectedDate = weight.projectedDate ?? data.weight.projected_date;
 
   const trendRightLabel = useMemo(() => {
@@ -225,6 +280,9 @@ export function ProgressWeightTabV1({
 
   return (
     <View style={styles.sectionStack} testID="progress-tab-weight">
+      <Text variant="meta" color="textLo" testID="weight-range-caption" tabular>
+        {formatRangeCaption(data)}
+      </Text>
       {/* Current weight hero card */}
       <Card style={styles.cardPad} testID="weight-goal-hero">
         <View style={styles.rowBetween}>
@@ -436,23 +494,19 @@ export function ProgressNutritionTabV1({
   );
 
   const chartDays = useMemo(() => {
-    if (data.range === '7d') {
-      const map = new Map(daily.map((d) => [d.date, d]));
-      return Array.from({ length: 7 }, (_, i) => {
-        const date = getPreviousDateString(data.end_date, 6 - i);
-        return (
-          map.get(date) ?? {
-            date,
-            calories: 0,
-            target_calories: avgTarget,
-            is_logged_day: false,
-            is_goal_day: false,
-          }
-        );
-      });
-    }
-    return daily;
-  }, [data.range, data.end_date, daily, avgTarget]);
+    const map = new Map(daily.map((d) => [d.date, d]));
+    const windowDates = buildDailyDateRange(data.start_date, data.end_date, 90);
+    return windowDates.map(
+      (date) =>
+        map.get(date) ?? {
+          date,
+          calories: 0,
+          target_calories: avgTarget,
+          is_logged_day: false,
+          is_goal_day: false,
+        },
+    );
+  }, [data.start_date, data.end_date, daily, avgTarget]);
 
   const maxY = useMemo(() => {
     const vals = chartDays.map((d) => d.calories);
@@ -496,6 +550,12 @@ export function ProgressNutritionTabV1({
 
   return (
     <View style={styles.sectionStack} testID="progress-tab-nutrition">
+      <Text variant="meta" color="textLo" testID="nutrition-range-caption" tabular>
+        {`${formatRangeCaption(data)} · ${t('progressV1.loggedDaysInRange', {
+          logged: loggedDays.length,
+          total: summary.totalDays,
+        })}`}
+      </Text>
       {/* Daily average + On target summary */}
       <Card style={styles.cardPad}>
         <View style={styles.nutritionSummaryRow}>
@@ -695,6 +755,10 @@ export function ProgressWorkoutsTabV1({
 
   const [heatmapCounts, setHeatmapCounts] = useState<Record<string, number>>({});
   const [recentSessions, setRecentSessions] = useState<RecentSessionSummary[]>([]);
+  const [localRangeStats, setLocalRangeStats] = useState<{ count: number; minutes: number }>({
+    count: 0,
+    minutes: 0,
+  });
   const [revision, setRevision] = useState(0);
 
   useEffect(() => {
@@ -702,18 +766,37 @@ export function ProgressWorkoutsTabV1({
   }, []);
 
   const gridEnd = useMemo(() => {
+    if (data.range === '7d') return today;
     const d = new Date(`${today}T12:00:00Z`);
     const day = d.getUTCDay(); // 0=Sun..6=Sat
     const daysUntilSun = day === 0 ? 0 : 7 - day;
     return addDaysIso(today, daysUntilSun);
-  }, [today]);
+  }, [data.range, today]);
 
-  const gridDates = useMemo(
-    () => Array.from({ length: 35 }, (_, idx) => addDaysIso(gridEnd, idx - 34)),
-    [gridEnd],
-  );
+  const gridDates = useMemo(() => {
+    if (data.range === '7d') {
+      return Array.from({ length: 7 }, (_, idx) => addDaysIso(gridEnd, idx - 6));
+    }
+    if (data.range === '90d') {
+      return Array.from({ length: 91 }, (_, idx) => addDaysIso(gridEnd, idx - 90));
+    }
+    if (data.range === 'all') {
+      const spanDays = Math.max(35, getDaysDifference(gridEnd, data.start_date) + 1);
+      const weeks = Math.min(14, Math.max(5, Math.ceil(spanDays / 7)));
+      const total = weeks * 7;
+      return Array.from({ length: total }, (_, idx) => addDaysIso(gridEnd, idx - (total - 1)));
+    }
+    return Array.from({ length: 35 }, (_, idx) => addDaysIso(gridEnd, idx - 34));
+  }, [data.range, data.start_date, gridEnd]);
 
   const gridStart = gridDates[0] ?? today;
+  const heatmapMonthLabel = useMemo(() => formatMonthSpanLabel(gridDates), [gridDates]);
+  const calendarTitle = useMemo(() => {
+    if (data.range === '7d') return t('progressV1.last7Days');
+    if (data.range === '90d') return t('progressV1.last13Weeks');
+    if (data.range === 'all') return t('progressV1.allSessionsCalendar');
+    return t('progressV1.last5Weeks');
+  }, [data.range]);
 
   useEffect(() => {
     let active = true;
@@ -727,7 +810,7 @@ export function ProgressWorkoutsTabV1({
         }
         const [cal, history] = await Promise.all([
           getWorkoutsCalendarData(db, ownerId, gridStart, gridEnd),
-          getWorkoutsHistory(db, ownerId, 25, 0),
+          getWorkoutsHistory(db, ownerId, 120, 0),
         ]);
         if (!active) return;
 
@@ -739,15 +822,24 @@ export function ProgressWorkoutsTabV1({
         }
         setHeatmapCounts(mergedCounts);
 
+        const allInRange = history.filter(
+          (w) => w.local_date >= data.start_date && w.local_date <= data.end_date,
+        );
+        setLocalRangeStats({
+          count: allInRange.length,
+          minutes: allInRange.reduce(
+            (sum, w) => sum + Math.max(0, Math.round(w.duration_minutes ?? 0)),
+            0,
+          ),
+        });
+
         const bestByExercise = new Map<string, number>();
         for (const ex of data.workouts.exercise_progression ?? []) {
           const maxWt = Math.max(0, ...ex.data.map((d) => d.heaviest_weight_kg ?? 0));
           if (maxWt > 0) bestByExercise.set(ex.exercise_name, maxWt);
         }
 
-        const inRange = history
-          .filter((w) => w.local_date >= data.start_date && w.local_date <= data.end_date)
-          .slice(0, 5);
+        const inRange = allInRange.slice(0, 5);
         const detailed: WorkoutWithDetails[] = [];
         for (const w of inRange) {
           const full = await getWorkoutById(db, w.id);
@@ -784,6 +876,7 @@ export function ProgressWorkoutsTabV1({
           if (item.sessions > 0) rpcCounts[item.date] = item.sessions;
         }
         setHeatmapCounts(rpcCounts);
+        setLocalRangeStats({ count: 0, minutes: 0 });
         setRecentSessions([]);
       }
     }
@@ -804,32 +897,58 @@ export function ProgressWorkoutsTabV1({
     revision,
   ]);
 
-  const totalWorkoutsIn5Weeks = useMemo(
+  const effectiveTotalWorkouts = Math.max(data.workouts.total_workouts, localRangeStats.count);
+  const effectiveTotalMins = Math.max(
+    Math.round(data.workouts.total_duration_minutes ?? 0),
+    localRangeStats.minutes,
+  );
+  const rangeDaysCount = Math.max(1, getDaysDifference(data.end_date, data.start_date) + 1);
+  const effectiveSessionsPerWeek =
+    localRangeStats.count > data.workouts.total_workouts
+      ? Math.round((effectiveTotalWorkouts / (rangeDaysCount / 7)) * 10) / 10
+      : data.workouts.sessions_per_week;
+
+  const totalWorkoutsInWindow = useMemo(
     () => gridDates.reduce((sum, date) => sum + (heatmapCounts[date] ?? 0), 0),
     [gridDates, heatmapCounts],
   );
 
   const trainedLabel = useMemo(() => {
-    const mins = Math.round(data.workouts.total_duration_minutes ?? 0);
+    const mins = effectiveTotalMins;
     if (mins >= 60) {
       const hrs = Math.round((mins / 60) * 10) / 10;
       return t('progressV1.hoursShort', { hours: hrs % 1 === 0 ? hrs.toFixed(0) : hrs.toFixed(1) });
     }
     return t('progressV1.minsShort', { mins });
-  }, [data.workouts.total_duration_minutes]);
+  }, [effectiveTotalMins]);
 
   const weekRows = useMemo(
-    () => Array.from({ length: 5 }, (_, rowIdx) => gridDates.slice(rowIdx * 7, rowIdx * 7 + 7)),
+    () =>
+      Array.from({ length: Math.ceil(gridDates.length / 7) }, (_, rowIdx) =>
+        gridDates.slice(rowIdx * 7, rowIdx * 7 + 7),
+      ),
     [gridDates],
   );
 
+  const weekdayHeaders = useMemo(() => {
+    if (data.range === '7d') {
+      return gridDates.map((d) => formatWeekdayLetter(d));
+    }
+    return ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  }, [data.range, gridDates]);
+
+  const compactGrid = weekRows.length > 6;
+
   return (
     <View style={styles.sectionStack} testID="progress-tab-workouts">
+      <Text variant="meta" color="textLo" testID="workouts-range-caption" tabular>
+        {formatRangeCaption(data)}
+      </Text>
       {/* Top 3 stats */}
       <View style={styles.statsThreeRow}>
         <View style={styles.statTile}>
           <Text style={styles.statValLarge} tabular>
-            {String(data.workouts.total_workouts)}
+            {String(effectiveTotalWorkouts)}
           </Text>
           <Text variant="meta" color="textLo">
             {t('progressV1.workoutsCountLabel')}
@@ -845,7 +964,7 @@ export function ProgressWorkoutsTabV1({
         </View>
         <View style={styles.statTile}>
           <Text style={styles.statValLarge} tabular>
-            {data.workouts.sessions_per_week.toFixed(1)}
+            {effectiveSessionsPerWeek.toFixed(1)}
           </Text>
           <Text variant="meta" color="textLo">
             {t('progressV1.perWeek')}
@@ -853,28 +972,35 @@ export function ProgressWorkoutsTabV1({
         </View>
       </View>
 
-      {/* Last 5 weeks heatmap */}
+      {/* Range-responsive heatmap with visible month header */}
       <Card onPress={onOpenCalendar} style={styles.cardPad} testID="workouts-heatmap-card">
         <View style={styles.rowBetween}>
-          <Text variant="rowTitle" color="textHi">
-            {t('progressV1.last5Weeks')}
-          </Text>
+          <View style={styles.calTitleCol}>
+            <Text variant="rowTitle" color="textHi">
+              {calendarTitle}
+            </Text>
+            {heatmapMonthLabel ? (
+              <Text variant="meta" color="apricot" testID="workouts-heatmap-month" tabular>
+                {heatmapMonthLabel}
+              </Text>
+            ) : null}
+          </View>
           <Text variant="meta" color="textLo" tabular>
-            {t('progressV1.workoutsBadgeCount', { count: totalWorkoutsIn5Weeks })}
+            {t('progressV1.workoutsBadgeCount', { count: totalWorkoutsInWindow })}
           </Text>
         </View>
 
         <View style={styles.calHeaderRow}>
-          {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((dayLetter, idx) => (
+          {weekdayHeaders.map((dayLetter, idx) => (
             <Text key={idx} variant="micro" color="textLo" style={styles.calCellText}>
               {dayLetter}
             </Text>
           ))}
         </View>
 
-        <View style={styles.calGrid}>
+        <View style={[styles.calGrid, compactGrid ? styles.calGridCompact : null]}>
           {weekRows.map((row, rIdx) => (
-            <View key={rIdx} style={styles.calRow}>
+            <View key={rIdx} style={[styles.calRow, compactGrid ? styles.calRowCompact : null]}>
               {row.map((dateStr) => {
                 const count = heatmapCounts[dateStr] ?? 0;
                 const isToday = dateStr === today;
@@ -885,6 +1011,7 @@ export function ProgressWorkoutsTabV1({
                     key={dateStr}
                     style={[
                       styles.calCell,
+                      compactGrid ? styles.calCellCompact : null,
                       count > 0 ? styles.calCellFilled : styles.calCellEmpty,
                       isToday ? styles.calCellToday : null,
                     ]}
@@ -894,6 +1021,7 @@ export function ProgressWorkoutsTabV1({
                       tabular
                       style={[
                         styles.calDayNum,
+                        compactGrid ? styles.calDayNumCompact : null,
                         {
                           color:
                             count > 0 ? colors.onBrand : isFuture ? colors.textOff : colors.textLo,
@@ -1008,20 +1136,18 @@ export function ProgressHabitsTabV1({
         targetCalories,
         goalSteps,
         goalWaterMl,
-        fastingCompletedDates: fastingDates,
+        fastingCompletedDates: fastingDates.filter(
+          (d) => d >= data.start_date && d <= data.end_date,
+        ),
       }),
     [data, tracking.enabled, targetCalories, goalSteps, goalWaterMl, fastingDates],
   );
 
   const stepsDays = useMemo(() => {
     const map = new Map(data.steps.daily.map((d) => [d.date, d]));
-    if (data.range === '7d') {
-      return habits.last7Days.map(
-        (d) => map.get(d.date) ?? { date: d.date, steps: 0, distance_km: 0 },
-      );
-    }
-    return data.steps.daily;
-  }, [data.range, data.steps.daily, habits.last7Days]);
+    const windowDates = buildDailyDateRange(data.start_date, data.end_date, 90);
+    return windowDates.map((date) => map.get(date) ?? { date, steps: 0, distance_km: 0 });
+  }, [data.start_date, data.end_date, data.steps.daily]);
 
   const maxStep = useMemo(
     () => Math.max(goalSteps * 1.15, ...stepsDays.map((d) => d.steps * 1.15), 2000),
@@ -1048,6 +1174,9 @@ export function ProgressHabitsTabV1({
 
   return (
     <View style={styles.sectionStack} testID="progress-tab-habits">
+      <Text variant="meta" color="textLo" testID="habits-range-caption" tabular>
+        {formatRangeCaption(data)}
+      </Text>
       {/* Perfect days ring card */}
       <Card style={styles.perfectDaysCard} testID="habits-perfect-days">
         <Ring
@@ -1165,9 +1294,14 @@ export function ProgressHabitsTabV1({
       {/* Water weekly circles */}
       <Card style={styles.cardPad} testID="water-chart">
         <View style={styles.rowBetween}>
-          <Text variant="rowTitle" color="textHi">
-            {t('progressV1.waterTitle')}
-          </Text>
+          <View>
+            <Text variant="rowTitle" color="textHi">
+              {t('progressV1.waterTitle')}
+            </Text>
+            <Text variant="micro" color="textLo">
+              {t('progressV1.last7DaysLabel')}
+            </Text>
+          </View>
           <Text variant="meta" color="textLo" tabular>
             {t('progressV1.waterGoalHit', {
               hit: habits.waterHitDays,
@@ -1198,9 +1332,14 @@ export function ProgressHabitsTabV1({
       {/* Fasting weekly circles */}
       <Card style={styles.cardPad} testID="fasting-chart">
         <View style={styles.rowBetween}>
-          <Text variant="rowTitle" color="textHi">
-            {t('progressV1.fastingTitle')}
-          </Text>
+          <View>
+            <Text variant="rowTitle" color="textHi">
+              {t('progressV1.fastingTitle')}
+            </Text>
+            <Text variant="micro" color="textLo">
+              {t('progressV1.last7DaysLabel')}
+            </Text>
+          </View>
           <Text variant="meta" color="textLo" tabular>
             {completedFasts > 0 || (data.fasting?.total_fasts ?? 0) > 0
               ? t('progressV1.fastingCompleted', {
@@ -1388,6 +1527,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
+  calTitleCol: {
+    gap: 2,
+  },
   calCellText: {
     flex: 1,
     textAlign: 'center',
@@ -1395,9 +1537,15 @@ const styles = StyleSheet.create({
   calGrid: {
     gap: space.xs + 2,
   },
+  calGridCompact: {
+    gap: space.xs,
+  },
   calRow: {
     flexDirection: 'row',
     gap: space.xs + 2,
+  },
+  calRowCompact: {
+    gap: space.xs,
   },
   calCell: {
     flex: 1,
@@ -1405,6 +1553,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.checkbox,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  calCellCompact: {
+    borderRadius: radius.checkbox,
   },
   calCellFilled: {
     backgroundColor: colors.apricot,
@@ -1418,6 +1569,9 @@ const styles = StyleSheet.create({
   },
   calDayNum: {
     fontSize: 13,
+  },
+  calDayNumCompact: {
+    fontSize: 11,
   },
   recentHeaderWrap: {
     gap: space.sm + 2,

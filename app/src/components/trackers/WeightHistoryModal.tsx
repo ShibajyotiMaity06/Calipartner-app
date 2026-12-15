@@ -4,10 +4,23 @@ import { useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { weeklyWeightHistory, type WeightLog } from '@calipartner/core';
+import { colors as v1Colors, fonts as v1Fonts, radius as v1Radius, space as v1Space, borders as v1Borders } from '@calipartner/ui/v1';
 import { useCurrentLocalDate } from '@/hooks/useCurrentLocalDate';
-import { t } from '@/i18n';
+import { getLocale, t } from '@/i18n';
 import { fontSize, radius, spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
+
+function formatFriendlyWeightDate(isoDate: string, todayDate: string): string {
+  if (isoDate === todayDate) return t('homeV1.todayLabel');
+  const d = new Date(`${isoDate}T12:00:00Z`);
+  if (Number.isNaN(d.getTime())) return isoDate;
+  return new Intl.DateTimeFormat(getLocale(), {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  }).format(d);
+}
 
 export interface WeightHistoryModalProps {
   visible: boolean;
@@ -133,8 +146,10 @@ export function WeightHistoryModal({
                 </Text>
               </View>
             ) : (
-              displayedEntries.map((item) => {
+              displayedEntries.map((item, idx) => {
                 const isDeleting = deletingId === item.id;
+                const prev = displayedEntries[idx + 1];
+                const delta = prev ? item.weight_kg - prev.weight_kg : null;
 
                 return (
                   <View
@@ -142,18 +157,57 @@ export function WeightHistoryModal({
                     testID={`item-weight-log-${item.id}`}
                     style={[
                       styles.itemCard,
-                      { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
+                      {
+                        backgroundColor: v1Colors.s2,
+                        borderColor: v1Colors.hairline,
+                        borderRadius: v1Radius.card,
+                        borderWidth: v1Borders.width,
+                        paddingHorizontal: v1Space.lg,
+                        paddingVertical: v1Space.md,
+                      },
                     ]}
                   >
                     <View style={styles.itemInfo}>
                       <View style={styles.itemHeader}>
-                        <Text style={[styles.itemWeight, { color: colors.text }]}>
+                        <Text
+                          style={[
+                            styles.itemWeight,
+                            {
+                              color: v1Colors.textHi,
+                              fontFamily: v1Fonts.display,
+                              fontSize: 20,
+                              fontVariant: ['tabular-nums'],
+                            },
+                          ]}
+                        >
                           {item.weight_kg.toFixed(1)} kg
                         </Text>
-                        <Text style={[styles.itemDate, { color: colors.textMuted }]}>
-                          {item.local_date}
-                        </Text>
+                        {delta !== null && Math.abs(delta) >= 0.05 ? (
+                          <View
+                            style={{
+                              backgroundColor: v1Colors.s3,
+                              borderRadius: v1Radius.chip,
+                              paddingHorizontal: v1Space.sm,
+                              paddingVertical: 2,
+                            }}
+                          >
+                            <Text
+                              style={{
+                                fontFamily: v1Fonts.semiBold,
+                                fontSize: 11,
+                                color: v1Colors.apricot,
+                                fontVariant: ['tabular-nums'],
+                              }}
+                            >
+                              {delta > 0 ? '+' : ''}
+                              {delta.toFixed(1)} kg
+                            </Text>
+                          </View>
+                        ) : null}
                       </View>
+                      <Text style={[styles.itemDate, { color: v1Colors.textLo }]}>
+                        {formatFriendlyWeightDate(item.local_date, localDate)}
+                      </Text>
 
                       {item.notes ? (
                         <Text style={[styles.itemNotes, { color: colors.textMuted }]}>

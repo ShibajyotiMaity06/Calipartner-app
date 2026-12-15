@@ -1,8 +1,16 @@
 import { visualPrimitives } from '@calipartner/ui/tokens';
+import {
+  DumbbellIcon,
+  borders as v1Borders,
+  colors as v1Colors,
+  fonts as v1Fonts,
+  radius as v1Radius,
+  space as v1Space,
+} from '@calipartner/ui/v1';
 import { Button } from '@calipartner/ui';
 import { SegmentedControl } from '@calipartner/ui';
 import { NavigationIcon } from '@calipartner/ui';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -20,9 +28,35 @@ import { getLocale, t } from '@/i18n';
 import { useWorkoutCalendar } from '@/hooks/useWorkoutCalendar';
 import { useCurrentLocalDate } from '@/hooks/useCurrentLocalDate';
 import { getWorkoutById, getWorkoutsForDate, getWorkoutsHistory } from '@/services/workoutService';
-import { fontSize, radius, spacing } from '@/theme/tokens';
-import { useTheme } from '@/theme/useTheme';
 import { WorkoutDetailModal } from './WorkoutDetailModal';
+
+function formatFriendlyWorkoutDate(isoDate: string, todayDate: string): string {
+  if (isoDate === todayDate) return t('homeV1.todayLabel');
+  const todayMs = Date.parse(`${todayDate}T12:00:00Z`);
+  const itemMs = Date.parse(`${isoDate}T12:00:00Z`);
+  if (Number.isFinite(todayMs) && Number.isFinite(itemMs)) {
+    const diff = Math.round((todayMs - itemMs) / 86_400_000);
+    if (diff === 1) return 'Yesterday';
+  }
+  const d = new Date(`${isoDate}T12:00:00Z`);
+  if (Number.isNaN(d.getTime())) return isoDate;
+  return new Intl.DateTimeFormat(getLocale(), {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  }).format(d);
+}
+
+function formatMonthGroupTitle(isoDate: string): string {
+  const d = new Date(`${isoDate}T12:00:00Z`);
+  if (Number.isNaN(d.getTime())) return isoDate.slice(0, 7);
+  return new Intl.DateTimeFormat(getLocale(), {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(d);
+}
 
 interface WorkoutHistoryCalendarModalProps {
   visible: boolean;
@@ -37,8 +71,8 @@ export function WorkoutHistoryCalendarModal({
   onWorkoutSelected,
   testID = 'workout-history-modal',
 }: WorkoutHistoryCalendarModalProps) {
-  const { colors } = useTheme();
   const { user } = useAuth();
+  const { localDate: todayDate } = useCurrentLocalDate();
   const userId = user?.id ?? 'guest-user';
 
   const [activeTab, setActiveTab] = useState<'list' | 'calendar'>('list');
@@ -162,24 +196,24 @@ export function WorkoutHistoryCalendarModal({
             style={styles.monthShiftBtn}
             accessibilityRole="button"
           />
-          <Text style={[styles.monthHeaderText, { color: colors.text }]}>{monthName}</Text>
-          <Button
-            variant="tertiary"
-            fullWidth={false}
-            label={t('calendar.nextMonth')}
-            iconOnly
-            icon={<Ionicons name="chevron-forward" size={20} color={colors.text} />}
-            testID={`${testID}-btn-next-month`}
-            onPress={() => handleMonthShift(1)}
-            style={styles.monthShiftBtn}
-            accessibilityRole="button"
-          />
-        </View>
+          <Text style={[styles.monthHeaderText, { color: v1Colors.textHi }]}>{monthName}</Text>
+            <Button
+              variant="tertiary"
+              fullWidth={false}
+              label={t('calendar.nextMonth')}
+              iconOnly
+              icon={<Ionicons name="chevron-forward" size={20} color={v1Colors.textHi} />}
+              testID={`${testID}-btn-next-month`}
+              onPress={() => handleMonthShift(1)}
+              style={styles.monthShiftBtn}
+              accessibilityRole="button"
+            />
+          </View>
 
         {/* Days of Week Row */}
         <View style={styles.daysOfWeekRow}>
           {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((dw) => (
-            <Text key={dw} style={[styles.dayOfWeekText, { color: colors.textMuted }]}>
+            <Text key={dw} style={[styles.dayOfWeekText, { color: v1Colors.textLo }]}>
               {dw}
             </Text>
           ))}
@@ -210,8 +244,8 @@ export function WorkoutHistoryCalendarModal({
                 style={[
                   styles.gridCell,
                   isSelected && {
-                    backgroundColor: colors.cardHighlight,
-                    borderColor: colors.accent,
+                    backgroundColor: v1Colors.s2,
+                    borderColor: v1Colors.apricot,
                     borderWidth: 1.5,
                   },
                 ]}
@@ -223,14 +257,17 @@ export function WorkoutHistoryCalendarModal({
                 accessibilityState={{ selected: isSelected }}
               >
                 <Text
-                  style={[styles.cellDayNum, { color: isSelected ? colors.accent : colors.text }]}
+                  style={[
+                    styles.cellDayNum,
+                    { color: isSelected ? v1Colors.apricot : v1Colors.textHi },
+                  ]}
                 >
                   {cell.dayNum}
                 </Text>
                 {count > 0 && (
                   <View
                     testID={`workout-dot-${cell.dateStr}`}
-                    style={[styles.workoutDot, { backgroundColor: colors.accent }]}
+                    style={[styles.workoutDot, { backgroundColor: v1Colors.apricot }]}
                   />
                 )}
               </TouchableOpacity>
@@ -241,14 +278,14 @@ export function WorkoutHistoryCalendarModal({
         {/* Workouts for selected day */}
         {selectedCalendarDate && (
           <View style={styles.dateWorkoutsSection}>
-            <Text style={[styles.sectionHeading, { color: colors.textMuted }]}>
-              {selectedCalendarDate}
+            <Text style={[styles.sectionHeading, { color: v1Colors.textLo }]}>
+              {formatFriendlyWorkoutDate(selectedCalendarDate, todayDate)}
             </Text>
 
             {dateLoading ? (
-              <ActivityIndicator size="small" color={colors.accent} />
+              <ActivityIndicator size="small" color={v1Colors.apricot} />
             ) : dateWorkouts.length === 0 ? (
-              <Text style={[styles.emptyDateText, { color: colors.textMuted }]}>
+              <Text style={[styles.emptyDateText, { color: v1Colors.textLo }]}>
                 {t('workouts.history.noWorkoutsOnDate', {
                   date: selectedCalendarDate,
                 })}
@@ -258,23 +295,28 @@ export function WorkoutHistoryCalendarModal({
                 <TouchableOpacity
                   key={w.id}
                   testID={`date-workout-item-${w.id}`}
-                  style={[
-                    styles.historyItemCard,
-                    { backgroundColor: colors.surface, borderColor: colors.border },
-                  ]}
+                  style={styles.historyItemCard}
                   onPress={() => handleOpenDetail(w.id)}
                   accessibilityRole="button"
                   accessibilityLabel={`${w.name || w.type}, ${w.duration_minutes} minutes`}
                 >
+                  <View style={styles.itemIconTile}>
+                    <DumbbellIcon size={18} color={v1Colors.apricot} />
+                  </View>
                   <View style={styles.itemMain}>
-                    <Text style={[styles.itemName, { color: colors.text }]}>
+                    <Text style={styles.itemName}>
                       {w.name || t(`workouts.types.${w.type}` as const)}
                     </Text>
-                    <Text style={[styles.itemSub, { color: colors.textMuted }]}>
-                      {w.duration_minutes} min • {w.exercises.length} exercises
+                    <Text style={styles.itemSub}>
+                      {t(`workouts.types.${w.type}` as const)} · {w.exercises.length} exercises
                     </Text>
                   </View>
-                  <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+                  <View style={styles.itemRightCol}>
+                    <View style={styles.durationPill}>
+                      <Text style={styles.durationPillText}>{w.duration_minutes} min</Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={16} color={v1Colors.textLo} />
+                  </View>
                 </TouchableOpacity>
               ))
             )}
@@ -284,42 +326,68 @@ export function WorkoutHistoryCalendarModal({
     );
   };
 
-  const renderHistoryItem = ({ item }: { item: Workout }) => {
+  const monthCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of historyItems) {
+      const m = item.local_date.slice(0, 7);
+      counts.set(m, (counts.get(m) ?? 0) + 1);
+    }
+    return counts;
+  }, [historyItems]);
+
+  const totalHistoryMinutes = useMemo(
+    () => historyItems.reduce((sum, item) => sum + Math.max(0, item.duration_minutes ?? 0), 0),
+    [historyItems],
+  );
+
+  const renderHistoryItem = ({ item, index }: { item: Workout; index: number }) => {
+    const prev = index > 0 ? historyItems[index - 1] : null;
+    const monthKey = item.local_date.slice(0, 7);
+    const showMonthHeader = !prev || prev.local_date.slice(0, 7) !== monthKey;
+    const countInMonth = monthCounts.get(monthKey) ?? 1;
+    const effortLabel = item.effort ? item.effort.replace(/_/g, ' ') : '';
+
     return (
-      <TouchableOpacity
-        testID={`history-workout-item-${item.id}`}
-        style={[
-          styles.historyItemCard,
-          { backgroundColor: colors.surface, borderColor: colors.border },
-        ]}
-        onPress={() => handleOpenDetail(item.id)}
-        accessibilityRole="button"
-        accessibilityLabel={`${item.name || item.type}, ${item.local_date}`}
-      >
-        <View style={styles.itemMain}>
-          <View style={styles.itemTopRow}>
-            <Text style={[styles.itemName, { color: colors.text }]}>
-              {item.name || t(`workouts.types.${item.type}` as const)}
+      <View style={styles.historyGroupWrap}>
+        {showMonthHeader ? (
+          <View style={styles.monthGroupHeader}>
+            <Text style={styles.monthGroupTitle}>{formatMonthGroupTitle(item.local_date)}</Text>
+            <Text style={styles.monthGroupCount}>
+              {countInMonth} {countInMonth === 1 ? 'session' : 'sessions'}
             </Text>
-            <View
-              style={[
-                styles.typeTag,
-                { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
-              ]}
-            >
-              <Text style={[styles.typeTagText, { color: colors.textMuted }]}>
-                {t(`workouts.types.${item.type}` as const)}
-              </Text>
-            </View>
+          </View>
+        ) : null}
+
+        <TouchableOpacity
+          testID={`history-workout-item-${item.id}`}
+          style={styles.historyItemCard}
+          onPress={() => handleOpenDetail(item.id)}
+          accessibilityRole="button"
+          accessibilityLabel={`${item.name || item.type}, ${item.local_date}`}
+        >
+          <View style={styles.itemIconTile}>
+            <DumbbellIcon size={18} color={v1Colors.apricot} />
           </View>
 
-          <Text style={[styles.itemSub, { color: colors.textMuted }]}>
-            {item.local_date} • {item.duration_minutes} min
-          </Text>
-        </View>
+          <View style={styles.itemMain}>
+            <Text style={styles.itemName} numberOfLines={1}>
+              {item.name || t(`workouts.types.${item.type}` as const)}
+            </Text>
+            <Text style={styles.itemSub} numberOfLines={1}>
+              {formatFriendlyWorkoutDate(item.local_date, todayDate)} ·{' '}
+              {t(`workouts.types.${item.type}` as const)}
+              {effortLabel ? ` · ${effortLabel}` : ''}
+            </Text>
+          </View>
 
-        <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-      </TouchableOpacity>
+          <View style={styles.itemRightCol}>
+            <View style={styles.durationPill}>
+              <Text style={styles.durationPillText}>{item.duration_minutes} min</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={v1Colors.textLo} />
+          </View>
+        </TouchableOpacity>
+      </View>
     );
   };
 
@@ -332,15 +400,15 @@ export function WorkoutHistoryCalendarModal({
         transparent={false}
         onRequestClose={onClose}
       >
-        <View style={[styles.screen, { backgroundColor: colors.background }]}>
+        <View style={[styles.screen, { backgroundColor: v1Colors.bg0 }]}>
           {/* Header */}
           <View
             style={[
               styles.header,
-              { backgroundColor: colors.surface, borderBottomColor: colors.border },
+              { backgroundColor: v1Colors.s1, borderBottomColor: v1Colors.hairline },
             ]}
           >
-            <Text style={[styles.headerTitle, { color: colors.text }]}>
+            <Text style={[styles.headerTitle, { color: v1Colors.textHi }]}>
               {t('workouts.history.title')}
             </Text>
 
@@ -349,7 +417,7 @@ export function WorkoutHistoryCalendarModal({
               fullWidth={false}
               label={t('common.cancel')}
               iconOnly
-              icon={<Ionicons name="close" size={24} color={colors.text} />}
+              icon={<Ionicons name="close" size={24} color={v1Colors.textHi} />}
               testID={`${testID}-btn-close`}
               onPress={onClose}
               style={styles.headerBtn}
@@ -382,28 +450,28 @@ export function WorkoutHistoryCalendarModal({
             />
           ) : loading ? (
             <View style={styles.centerState}>
-              <ActivityIndicator size="large" color={colors.accent} />
-              <Text style={[styles.stateText, { color: colors.textMuted }]}>
+              <ActivityIndicator size="large" color={v1Colors.apricot} />
+              <Text style={[styles.stateText, { color: v1Colors.textLo }]}>
                 {t('common.loading')}
               </Text>
             </View>
           ) : error ? (
             <View style={styles.centerState}>
-              <Ionicons name="alert-circle-outline" size={36} color={colors.danger} />
-              <Text style={[styles.stateText, { color: colors.danger }]}>{error}</Text>
+              <Ionicons name="alert-circle-outline" size={36} color={v1Colors.danger} />
+              <Text style={[styles.stateText, { color: v1Colors.danger }]}>{error}</Text>
               <Button
                 variant="secondary"
                 fullWidth={false}
                 label={t('common.retry')}
                 testID={`${testID}-btn-retry`}
-                style={[styles.retryBtn, { backgroundColor: colors.accent }]}
+                style={[styles.retryBtn, { backgroundColor: v1Colors.apricot }]}
                 onPress={loadHistory}
               />
             </View>
           ) : historyItems.length === 0 ? (
             <View style={styles.centerState}>
-              <Ionicons name="calendar-outline" size={44} color={colors.textMuted} />
-              <Text style={[styles.emptyText, { color: colors.textMuted }]}>
+              <Ionicons name="calendar-outline" size={44} color={v1Colors.textLo} />
+              <Text style={[styles.emptyText, { color: v1Colors.textLo }]}>
                 {t('workouts.history.noHistory')}
               </Text>
             </View>
@@ -413,6 +481,22 @@ export function WorkoutHistoryCalendarModal({
               data={historyItems}
               keyExtractor={(item) => item.id}
               renderItem={renderHistoryItem}
+              ListHeaderComponent={
+                <View style={styles.summaryStrip}>
+                  <View style={styles.summaryTile}>
+                    <Text style={styles.summaryVal}>{historyItems.length}</Text>
+                    <Text style={styles.summaryLabel}>Sessions</Text>
+                  </View>
+                  <View style={styles.summaryTile}>
+                    <Text style={styles.summaryVal}>
+                      {totalHistoryMinutes >= 60
+                        ? `${(totalHistoryMinutes / 60).toFixed(1)} h`
+                        : `${totalHistoryMinutes} m`}
+                    </Text>
+                    <Text style={styles.summaryLabel}>Total trained</Text>
+                  </View>
+                </View>
+              }
               contentContainerStyle={styles.listContent}
               showsVerticalScrollIndicator={false}
             />
@@ -451,17 +535,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: v1Space.lg,
     paddingTop: 54,
-    paddingBottom: spacing.sm,
-    borderBottomWidth: 1,
+    paddingBottom: v1Space.sm,
+    borderBottomWidth: v1Borders.width,
   },
   headerBtn: {
     padding: 6,
   },
   headerTitle: {
-    fontSize: fontSize.md,
-    fontWeight: '700',
+    fontFamily: v1Fonts.display,
+    fontSize: 22,
+    lineHeight: 28,
   },
   tabSelectorWrap: {
     flexDirection: 'row',
@@ -476,84 +561,156 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   tabText: {
-    fontSize: fontSize.sm,
+    fontFamily: v1Fonts.medium,
+    fontSize: 14,
+  },
+  summaryStrip: {
+    flexDirection: 'row',
+    gap: v1Space.sm,
+    marginBottom: v1Space.sm,
+  },
+  summaryTile: {
+    flex: 1,
+    backgroundColor: v1Colors.s1,
+    borderRadius: v1Radius.card,
+    borderWidth: v1Borders.width,
+    borderColor: v1Colors.hairline,
+    paddingVertical: v1Space.md,
+    paddingHorizontal: v1Space.lg,
+    gap: 2,
+  },
+  summaryVal: {
+    fontFamily: v1Fonts.display,
+    fontSize: 24,
+    lineHeight: 28,
+    color: v1Colors.textHi,
+    fontVariant: ['tabular-nums'],
+  },
+  summaryLabel: {
+    fontFamily: v1Fonts.medium,
+    fontSize: 12,
+    color: v1Colors.textLo,
   },
   listContent: {
-    padding: spacing.md,
-    gap: spacing.xs,
+    padding: v1Space.lg,
+    gap: v1Space.sm,
     paddingBottom: 40,
+  },
+  historyGroupWrap: {
+    gap: v1Space.xs,
+  },
+  monthGroupHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: v1Space.md,
+    paddingBottom: v1Space.xs,
+    paddingHorizontal: 2,
+  },
+  monthGroupTitle: {
+    fontFamily: v1Fonts.bold,
+    fontSize: 13,
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+    color: v1Colors.textLo,
+  },
+  monthGroupCount: {
+    fontFamily: v1Fonts.medium,
+    fontSize: 12,
+    color: v1Colors.textLo,
+    fontVariant: ['tabular-nums'],
   },
   historyItemCard: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
+    gap: v1Space.md,
+    padding: v1Space.lg,
+    backgroundColor: v1Colors.s1,
+    borderRadius: v1Radius.card,
+    borderWidth: v1Borders.width,
+    borderColor: v1Colors.hairline,
+  },
+  itemIconTile: {
+    width: 44,
+    height: 44,
+    borderRadius: v1Radius.iconTile,
+    backgroundColor: v1Colors.s2,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   itemMain: {
     flex: 1,
-    gap: 4,
-  },
-  itemTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
+    gap: 3,
   },
   itemName: {
-    fontSize: fontSize.sm,
-    fontWeight: '700',
-  },
-  typeTag: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: radius.sm,
-    borderWidth: 0.5,
-  },
-  typeTagText: {
-    fontSize: 10,
-    fontWeight: '600',
+    fontFamily: v1Fonts.bold,
+    fontSize: 15,
+    lineHeight: 20,
+    color: v1Colors.textHi,
   },
   itemSub: {
-    fontSize: fontSize.xs,
+    fontFamily: v1Fonts.regular,
+    fontSize: 13,
+    lineHeight: 18,
+    color: v1Colors.textLo,
+  },
+  itemRightCol: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: v1Space.xs,
+  },
+  durationPill: {
+    backgroundColor: v1Colors.s2,
+    borderRadius: v1Radius.chip,
+    borderWidth: v1Borders.width,
+    borderColor: v1Colors.hairline,
+    paddingHorizontal: v1Space.sm,
+    paddingVertical: 4,
+  },
+  durationPillText: {
+    fontFamily: v1Fonts.semiBold,
+    fontSize: 12,
+    color: v1Colors.textHi,
+    fontVariant: ['tabular-nums'],
   },
   centerState: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: spacing.xl,
-    gap: spacing.sm,
+    padding: v1Space.xl,
+    gap: v1Space.sm,
   },
   stateText: {
-    fontSize: fontSize.sm,
-    fontWeight: '500',
+    fontFamily: v1Fonts.medium,
+    fontSize: 14,
   },
   emptyText: {
-    fontSize: fontSize.sm,
-    fontWeight: '500',
+    fontFamily: v1Fonts.medium,
+    fontSize: 14,
     textAlign: 'center',
   },
   retryBtn: {
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: v1Space.md,
     paddingVertical: 8,
-    borderRadius: radius.sm,
+    borderRadius: v1Radius.chip,
   },
   calendarContainer: {
-    padding: spacing.md,
-    gap: spacing.md,
+    padding: v1Space.lg,
+    gap: v1Space.md,
   },
   monthHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: spacing.xs,
+    paddingVertical: v1Space.xs,
   },
   monthShiftBtn: {
     padding: 6,
   },
   monthHeaderText: {
-    fontSize: fontSize.md,
-    fontWeight: '700',
+    fontFamily: v1Fonts.bold,
+    fontSize: 16,
   },
   daysOfWeekRow: {
     flexDirection: 'row',
@@ -563,8 +720,8 @@ const styles = StyleSheet.create({
   dayOfWeekText: {
     width: 36,
     textAlign: 'center',
-    fontSize: fontSize.xs,
-    fontWeight: '600',
+    fontFamily: v1Fonts.semiBold,
+    fontSize: 12,
   },
   gridWrap: {
     flexDirection: 'row',
@@ -575,11 +732,12 @@ const styles = StyleSheet.create({
     height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radius.sm,
+    borderRadius: v1Radius.checkbox,
   },
   cellDayNum: {
-    fontSize: fontSize.xs,
-    fontWeight: '600',
+    fontFamily: v1Fonts.semiBold,
+    fontSize: 13,
+    fontVariant: ['tabular-nums'],
   },
   workoutDot: {
     width: 5,
@@ -588,17 +746,18 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   dateWorkoutsSection: {
-    marginTop: spacing.sm,
-    gap: spacing.xs,
+    marginTop: v1Space.sm,
+    gap: v1Space.sm,
   },
   sectionHeading: {
-    fontSize: fontSize.xs,
-    fontWeight: '700',
+    fontFamily: v1Fonts.bold,
+    fontSize: 12,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   emptyDateText: {
-    fontSize: fontSize.xs,
-    paddingVertical: spacing.sm,
+    fontFamily: v1Fonts.regular,
+    fontSize: 13,
+    paddingVertical: v1Space.sm,
   },
 });

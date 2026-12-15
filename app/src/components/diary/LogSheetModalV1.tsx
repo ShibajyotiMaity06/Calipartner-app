@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
-import { useRouter, type Href } from 'expo-router';
 import {
   getMealSectionForTime,
   weightChange,
@@ -22,6 +21,7 @@ import {
   HistoryClockIcon,
   IconButton,
   LinkButton,
+  LockIcon,
   PulseIcon,
   ScaleIcon,
   SearchIcon,
@@ -41,6 +41,7 @@ import { DescribeMealModal } from '@/components/diary/DescribeMealModal';
 import { FoodLogModal } from '@/components/diary/FoodLogModal';
 import { QuickAddCaloriesModal } from '@/components/diary/QuickAddCaloriesModal';
 import { FastingTimerModal } from '@/components/fasting';
+import { FeedComingSoonModal } from '@/components/feed/FeedComingSoonModal';
 import { RecipeBrowseView } from '@/components/recipes';
 import { TrackingPreferencesSheet } from '@/components/rooms/TrackingPreferencesSheet';
 import {
@@ -94,7 +95,6 @@ export function LogSheetModalV1({
   preserveStackWhileHidden = false,
   onClose,
 }: LogSheetModalV1Props): React.JSX.Element {
-  const router = useRouter();
   const { user, profile } = useAuth();
   const { localDate: todayDate } = useCurrentLocalDate();
   const tracking = useTrackingPreferences();
@@ -104,6 +104,7 @@ export function LogSheetModalV1({
   );
   const [mealMenuOpen, setMealMenuOpen] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
+  const [feedComingSoonOpen, setFeedComingSoonOpen] = useState(false);
   const [flows, setFlows] = useState<LogFlowState[]>([initialFlow]);
   const [weightHistoryOpen, setWeightHistoryOpen] = useState(false);
   const [editingWeight, setEditingWeight] = useState<WeightLog | null>(null);
@@ -489,17 +490,14 @@ export function LogSheetModalV1({
             {t('homeV1.shareEyebrow')}
           </Text>
           <Pressable
-            onPress={() => {
-              handleCloseAll();
-              closeBrowserModalsThen(() => router.push('/feed/create' as Href));
-            }}
+            onPress={() => setFeedComingSoonOpen(true)}
             accessibilityRole="button"
-            accessibilityLabel={t('homeV1.postToFeed')}
+            accessibilityLabel={`${t('homeV1.postToFeed')}, ${t('homeV1.postToFeedDesc')}`}
             style={({ pressed }) => [styles.shareCard, pressed ? styles.pressedSurface : null]}
             testID="log-tile-post"
           >
             <View style={styles.shareIconTile}>
-              <FeedImageIcon size={18} color={colors.textMid} />
+              <FeedImageIcon size={18} color={colors.textLo} />
             </View>
             <View style={styles.flexOne}>
               <Text variant="rowTitle" color="textHi" style={styles.shareTitle}>
@@ -509,7 +507,7 @@ export function LogSheetModalV1({
                 {t('homeV1.postToFeedDesc')}
               </Text>
             </View>
-            <ChevronRightIcon size={18} color={colors.textLo} />
+            <LockIcon size={18} color={colors.textLo} testID="log-tile-post-lock" />
           </Pressable>
         </View>
       </Sheet>
@@ -739,6 +737,12 @@ export function LogSheetModalV1({
           }}
         />
       ) : null}
+
+      <FeedComingSoonModal
+        visible={feedComingSoonOpen}
+        onClose={() => setFeedComingSoonOpen(false)}
+        testID="log-feed-coming-soon"
+      />
     </>
   );
 }

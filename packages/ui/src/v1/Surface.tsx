@@ -16,6 +16,7 @@ import {
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useTheme } from '../theme/useTheme';
 import { AddButton, LogFabButton, PrimaryButton } from './Buttons';
+import { LockIcon } from './Icons';
 import { motion, usePressScale } from './motion';
 import { AvatarRing } from './Progress';
 import { Switch } from './Selection';
@@ -462,6 +463,7 @@ export interface FloatingTabItem {
   id: string;
   label: string;
   icon: (color: string, active: boolean) => React.ReactNode;
+  locked?: boolean;
   testID?: string;
 }
 
@@ -531,23 +533,41 @@ export function FloatingTabBar({
           style={[styles.tabPill, elevation.floatingBar]}
         >
           {tabs.map((tab) => {
-            const active = tab.id === activeId;
+            const active = tab.id === activeId && !tab.locked;
             const badgeCount = badges?.[tab.id] ?? 0;
+            const iconColor = tab.locked
+              ? colors.textOff
+              : active
+                ? colors.apricot
+                : colors.textLo;
             return (
               <Pressable
                 key={tab.id}
                 onPress={() => onSelect(tab.id)}
                 accessibilityRole="tab"
                 accessibilityLabel={
-                  badgeCount > 0 ? `${tab.label}, ${badgeCount} unread` : tab.label
+                  tab.locked
+                    ? `${tab.label}, locked, coming in a future update`
+                    : badgeCount > 0
+                      ? `${tab.label}, ${badgeCount} unread`
+                      : tab.label
                 }
-                accessibilityState={{ selected: active }}
+                accessibilityState={{ selected: active, disabled: Boolean(tab.locked) }}
                 testID={tab.testID ?? `tab-${tab.id}`}
                 style={[styles.tabSlot, active ? styles.tabSlotActive : null]}
               >
                 <View style={styles.tabIconWrap}>
-                  {tab.icon(active ? colors.apricot : colors.textLo, active)}
-                  {badgeCount > 0 && !active ? <View style={styles.tabBadgeDot} /> : null}
+                  {tab.icon(iconColor, active)}
+                  {tab.locked ? (
+                    <View
+                      style={styles.tabLockBadge}
+                      testID={`${tab.testID ?? `tab-${tab.id}`}-lock`}
+                    >
+                      <LockIcon size={9} color={colors.textLo} />
+                    </View>
+                  ) : badgeCount > 0 && !active ? (
+                    <View style={styles.tabBadgeDot} />
+                  ) : null}
                 </View>
                 {active ? (
                   <Text
@@ -813,6 +833,19 @@ const styles = StyleSheet.create({
     height: 7,
     borderRadius: radius.full,
     backgroundColor: colors.apricot,
+  },
+  tabLockBadge: {
+    position: 'absolute',
+    top: -5,
+    right: -7,
+    width: 16,
+    height: 16,
+    borderRadius: radius.full,
+    backgroundColor: colors.s2,
+    borderWidth: borders.width,
+    borderColor: colors.hairlineLit,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   notificationCard: {
     backgroundColor: colors.s1,

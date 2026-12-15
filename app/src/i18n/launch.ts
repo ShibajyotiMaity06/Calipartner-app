@@ -55,6 +55,7 @@ export const launch = {
   confirmDelete: 'Delete this photo from this device?',
   photoLabel: 'Progress photo from {date}',
   savePhoto: 'Save photo',
+  photoSaved: 'Photo saved to your private vault',
   meals: 'My meals',
   mealName: 'Meal name',
   saveMeal: 'Save selection to My meals',

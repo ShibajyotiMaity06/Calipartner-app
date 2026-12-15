@@ -4,6 +4,7 @@ import {
   Alert,
   Image,
   Modal,
+  Platform,
   ScrollView,
   SafeAreaView,
   StyleSheet,
@@ -69,6 +70,7 @@ export function PhotoVault({
   const [busy, setBusy] = useState(false);
   const acting = useRef(false);
   const [error, setError] = useState(false);
+  const [savedNotice, setSavedNotice] = useState(false);
   const [journey, setJourney] = useState(false);
   const [draft, setDraft] = useState<{ id: string; uri: string } | null>(null);
   const [date, setDate] = useState(localDate);
@@ -93,6 +95,7 @@ export function PhotoVault({
   }, [userId]);
   useEffect(() => {
     setDraft(null);
+    setSavedNotice(false);
     setJourney(false);
     if (visible) void refresh();
   }, [visible, refresh]);
@@ -102,16 +105,23 @@ export function PhotoVault({
     acting.current = true;
     setBusy(true);
     setError(false);
+    setSavedNotice(false);
     try {
+      const isWeb = (Platform as { OS?: string } | undefined)?.OS === 'web';
       const permission = camera
         ? await ImagePicker.requestCameraPermissionsAsync()
         : await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) throw new Error('PERMISSION_REQUIRED');
       const result = await (
         camera ? ImagePicker.launchCameraAsync : ImagePicker.launchImageLibraryAsync
-      )({ mediaTypes: ['images'], quality: 0.75, exif: false });
+      )({ mediaTypes: ['images'], quality: 0.75, exif: false, base64: isWeb });
       if (owner.current === pickerOwner && !result.canceled && result.assets[0]) {
-        setDraft({ id: generateClientUuid(), uri: result.assets[0].uri });
+        const asset = result.assets[0];
+        const uri =
+          isWeb && asset.base64
+            ? `data:${asset.mimeType ?? 'image/jpeg'};base64,${asset.base64}`
+            : asset.uri;
+        setDraft({ id: generateClientUuid(), uri });
         setDate(localDate);
       }
     } catch {
@@ -126,6 +136,7 @@ export function PhotoVault({
     acting.current = true;
     setBusy(true);
     setError(false);
+    setSavedNotice(false);
     try {
       if (
         date > localDate ||
@@ -133,18 +144,23 @@ export function PhotoVault({
         new Date(date + 'T12:00:00Z').toISOString().slice(0, 10) !== date
       )
         throw new Error('INVALID_DATE');
+      const parsedWeight = weight.trim() ? Number(weight.trim()) : null;
+      if (parsedWeight !== null && (!Number.isFinite(parsedWeight) || parsedWeight <= 0)) {
+        throw new Error('INVALID_WEIGHT');
+      }
       await saveProgressPhoto(await getDb(), {
         id: draft.id,
         user_id: user.id,
         photo_uri: draft.uri,
         captured_date: date,
-        weight_kg: weight.trim() ? Number(weight) : null,
+        weight_kg: parsedWeight,
         pose,
         notes,
       });
       setDraft(null);
       setNotes('');
       setWeight('');
+      setSavedNotice(true);
       await refresh();
     } catch {
       setError(true);
@@ -254,7 +270,47 @@ export function PhotoVault({
           />
         </View>
       )}
+      {savedNotice ? (
+        <Text
+          testID="photos-saved-msg"
+          style={{ color: colors.apricot }}
+          accessibilityLiveRegion="polite"
+        >
+          {t('launch.photoSaved')}
+        </Text>
+      ) : null}
       {!loading && !photos.length && <Text>{t('launch.photoEmpty')}</Text>}
+      {photos.length > 0 ? (
+        <View style={styles.galleryGrid} testID="photos-vault-grid">
+          {photos.slice(0, 6).map((item) => (
+            <View
+              key={item.id}
+              style={[
+                styles.thumbCard,
+                { backgroundColor: colors.s1, borderColor: colors.hairline },
+              ]}
+            >
+              {item.photo_uri ? (
+                <Image
+                  source={{ uri: item.photo_uri }}
+                  style={styles.thumbImage}
+                  resizeMode="cover"
+                  accessibilityLabel={t('launch.photoLabel', { date: item.captured_date })}
+                />
+              ) : null}
+              <View style={styles.thumbMeta}>
+                <Text variant="meta" color="textHi" tabular>
+                  {item.captured_date}
+                </Text>
+                <Text variant="micro" color="textLo">
+                  {t(`launch.${item.pose}`)}
+                  {item.weight_kg !== null ? ` · ${item.weight_kg} kg` : ''}
+                </Text>
+              </View>
+            </View>
+          ))}
+        </View>
+      ) : null}
       <Button
         variant="secondary"
         label={t('photoJourney.open')}
@@ -303,6 +359,25 @@ const styles = StyleSheet.create({
   comparison: { flexDirection: 'row', gap: space[2] },
   side: { flex: 1, minWidth: 0 },
   photo: { width: '100%', aspectRatio: 1 },
+  galleryGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: space[2],
+  },
+  thumbCard: {
+    width: '48%',
+    borderRadius: radius.control,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  thumbImage: {
+    width: '100%',
+    height: 140,
+  },
+  thumbMeta: {
+    padding: space[2],
+    gap: 2,
+  },
   input: {
     borderWidth: 1,
     borderRadius: radius.control,

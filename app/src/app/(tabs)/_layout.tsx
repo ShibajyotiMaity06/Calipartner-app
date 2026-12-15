@@ -15,6 +15,7 @@ import {
 } from '@calipartner/ui/v1';
 import { LogSheetModalV1, type LogFlowState } from '@/components/diary/LogSheetModalV1';
 import { QuickAddOverlayV1, type QuickAddAction } from '@/components/diary/QuickAddOverlayV1';
+import { FeedComingSoonModal } from '@/components/feed/FeedComingSoonModal';
 import { HOME_TOUR_STEPS, HomeTourOverlayV1 } from '@/components/home/HomeTourOverlayV1';
 import { useAuth } from '@/contexts/AuthContext';
 import { closeBrowserModalsThen } from '@/hooks/useBrowserModalBack';
@@ -42,6 +43,7 @@ export default function TabsLayout() {
   const [logSheetOpen, setLogSheetOpen] = useState(false);
   const [logInitialFlow, setLogInitialFlow] = useState<LogFlowState>('picker');
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [feedLockedOpen, setFeedLockedOpen] = useState(false);
   const [tourStep, setTourStep] = useState<number | null>(null);
 
   const isTodayRoute =
@@ -123,6 +125,7 @@ export default function TabsLayout() {
       id: 'feed',
       label: t('homeV1.tabFeed'),
       icon: (color) => <FeedImageIcon color={color} size={20} />,
+      locked: true,
       testID: 'tab-feed',
     },
   ];
@@ -152,6 +155,10 @@ export default function TabsLayout() {
           const activeId = v1Tabs.some((tab) => tab.id === normalized) ? normalized : 'today';
 
           const handleTabPress = (tabId: string) => {
+            if (tabId === 'feed') {
+              closeBrowserModalsThen(() => setFeedLockedOpen(true));
+              return;
+            }
             if (tabId === activeId) {
               const route = state.routes.find((r) => r.name === tabId);
               if (route) {
@@ -219,6 +226,12 @@ export default function TabsLayout() {
         bottomOffset={Math.max(v1Layout.floatingBottomOffset, insets.bottom)}
         onClose={() => setQuickAddOpen(false)}
         onSelectAction={handleQuickAddSelect}
+      />
+
+      <FeedComingSoonModal
+        visible={feedLockedOpen}
+        onClose={() => setFeedLockedOpen(false)}
+        testID="tab-feed-coming-soon"
       />
 
       <HomeTourOverlayV1

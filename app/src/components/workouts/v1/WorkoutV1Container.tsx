@@ -52,6 +52,7 @@ import {
   type WorkoutSettings,
 } from '@/services/workoutRedesignService';
 import { ExerciseDetailModal, type PlannedExercise } from '../ExerciseDetailModal';
+import { FeedComingSoonModal } from '@/components/feed/FeedComingSoonModal';
 import { WorkoutHistoryCalendarModal } from '../WorkoutHistoryCalendarModal';
 import { ActiveWorkoutV1Screen } from './ActiveWorkoutV1Screen';
 import { AddExerciseModalV1 } from './AddExerciseModalV1';
@@ -195,6 +196,7 @@ export function WorkoutV1Container({
   } | null>(null);
   const [rebuildSheetOpen, setRebuildSheetOpen] = useState(false);
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
+  const [feedComingSoonOpen, setFeedComingSoonOpen] = useState(false);
   const [completionSummary, setCompletionSummary] = useState<{
     workoutName: string;
     stats: SessionCompletionStats;
@@ -601,21 +603,7 @@ export function WorkoutV1Container({
   };
 
   const handleShareToFeed = () => {
-    if (!completionSummary) return;
-    const { workoutName, stats } = completionSummary;
-    const factor = settings.weight_unit === 'lbs' ? 2.20462 : 1;
-    const volumeText = `${Math.round(stats.totalVolumeKg * factor).toLocaleString('en-US')} ${settings.weight_unit}`;
-    const draft = t('workoutsV1.sharePostDraft', {
-      name: workoutName,
-      sets: stats.completedSets,
-      volume: volumeText,
-      time: stats.formattedDuration,
-    });
-    onClose();
-    router.push({
-      pathname: '/feed/create',
-      params: { prefill: draft },
-    } as unknown as Href);
+    setFeedComingSoonOpen(true);
   };
 
   const handleUpdateSettings = async (updates: Partial<WorkoutSettings>) => {
@@ -1093,6 +1081,12 @@ export function WorkoutV1Container({
             onClose={() => setInspectedExercise(null)}
           />
         ) : null}
+
+        <FeedComingSoonModal
+          visible={feedComingSoonOpen}
+          onClose={() => setFeedComingSoonOpen(false)}
+          testID="workout-feed-coming-soon"
+        />
       </View>
     </Modal>
   );

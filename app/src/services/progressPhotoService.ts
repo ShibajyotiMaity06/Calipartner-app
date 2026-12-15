@@ -1,5 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { persistPhoto, photoUri, removePhoto } from './progressPhotoFiles';
+import * as photoFiles from './progressPhotoFiles';
 import { getSupabase } from '@/lib/supabase';
 
 export interface ProgressPhoto {
@@ -21,11 +21,12 @@ export async function getProgressPhotos(
   owner: string,
 ): Promise<ProgressPhoto[]> {
   await assertOwner(owner);
+  await photoFiles.hydrateOwnerPhotos?.(owner);
   const rows = await db.getAllAsync<ProgressPhoto>(
     'SELECT * FROM local_progress_photos WHERE user_id = ? ORDER BY captured_date DESC',
     [owner],
   );
-  return rows.map((row) => ({ ...row, photo_uri: photoUri(owner, row.photo_uri) }));
+  return rows.map((row) => ({ ...row, photo_uri: photoFiles.photoUri(owner, row.photo_uri) }));
 }
 export async function saveProgressPhoto(
   db: SQLiteDatabase,
@@ -44,7 +45,7 @@ export async function saveProgressPhoto(
     [photo.user_id, photo.id],
   );
   if (existing) return;
-  const stored = await persistPhoto(photo.user_id, photo.id, photo.photo_uri);
+  const stored = await photoFiles.persistPhoto(photo.user_id, photo.id, photo.photo_uri);
   try {
     await assertOwner(photo.user_id);
     await db.runAsync(
@@ -61,7 +62,7 @@ export async function saveProgressPhoto(
       ],
     );
   } catch (error) {
-    await removePhoto(photo.user_id, stored).catch(() => undefined);
+    await photoFiles.removePhoto(photo.user_id, stored).catch(() => undefined);
     throw error;
   }
 }
@@ -76,6 +77,6 @@ export async function deleteProgressPhoto(
     [owner, id],
   );
   if (!row) return;
-  await removePhoto(owner, row.photo_uri);
+  await photoFiles.removePhoto(owner, row.photo_uri);
   await db.runAsync('DELETE FROM local_progress_photos WHERE user_id = ? AND id = ?', [owner, id]);
 }
