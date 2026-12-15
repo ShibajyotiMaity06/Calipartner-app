@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar, Button, HiddenMetric, Text, useTheme } from '@calipartner/ui';
 import type { FriendAction, SocialProfile } from '@calipartner/core';
 import { planStyles } from '@/components/onboarding/PlanPrimitives';
+import { FriendProgress } from './FriendProgress';
 import { t } from '@/i18n';
 
 export function PublicSocialProfile({
@@ -104,6 +105,7 @@ export function PublicSocialProfile({
           {profile.relationship === 'friends' ? (
             <>
               <Text>{t('friends.connected')}</Text>
+              <FriendProgress key={profile.id} friend={profile.id} name={profile.nickname} />
               <Text variant="bodyS">{t('friends.removeNote')}</Text>
               <Button
                 variant="destructive"

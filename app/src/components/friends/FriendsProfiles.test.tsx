@@ -3,6 +3,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SocialProfile } from '@calipartner/core';
 import { HiddenMetric } from '@calipartner/ui';
+vi.mock('./FriendProgress', () => ({ FriendProgress: 'FriendProgress' }));
 vi.mock('react-native', () => ({
   Modal: 'Modal',
   ScrollView: 'ScrollView',

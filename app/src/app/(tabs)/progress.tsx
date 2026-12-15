@@ -22,7 +22,6 @@ import {
   space as v1Space,
 } from '@calipartner/ui/v1';
 import {
-  getPreviousDateString,
   isFeatureAllowed,
   type ProgressDateRange,
   type WeightLog,
@@ -40,7 +39,6 @@ import { WorkoutHistoryCalendarModal } from '@/components/workouts/WorkoutHistor
 import { useAuth } from '@/contexts/AuthContext';
 import { getDb } from '@/db';
 import { getWorkoutById } from '@/services/workoutService';
-import { useCurrentLocalDate } from '@/hooks/useCurrentLocalDate';
 import { useIndividualProgress } from '@/hooks/useIndividualProgress';
 import { useSubscription } from '@/hooks/useSubscription';
 import { useTargets } from '@/hooks/useTargets';
@@ -57,7 +55,6 @@ export default function ProgressScreen() {
   const { currentTier, hasActiveAccess } = useSubscription();
   const { range, setRange, data, loading, error, refresh } = useIndividualProgress('30d');
   const weight = useWeight();
-  const { localDate } = useCurrentLocalDate();
   const { currentGoalProfile } = useTargets();
 
   const [category, setCategory] = useState<ProgressCategory>('weight');
@@ -90,11 +87,6 @@ export default function ProgressScreen() {
     hasActiveAccess ? currentTier : 'free',
   );
   const useLb = profile?.units === 'imperial';
-
-  const photoStart =
-    range === 'all'
-      ? undefined
-      : getPreviousDateString(localDate, range === '7d' ? 6 : range === '30d' ? 29 : 89);
 
   const refreshWeight = weight.refresh;
   const refreshAll = useCallback(async () => {
@@ -134,8 +126,6 @@ export default function ProgressScreen() {
     [],
   );
 
-  const latestConsistencyScore = data?.consistency.weekly_scores.at(-1)?.consistency_score ?? 0;
-
   return (
     <View style={styles.rootContainer} testID="screen-progress">
       <ScrollView
@@ -165,6 +155,7 @@ export default function ProgressScreen() {
 
             <View style={styles.headerActionGroup}>
               <Pressable
+                disabled={!data || loading || !!error}
                 onPress={() => setShowSummary(true)}
                 accessibilityRole="button"
                 accessibilityLabel={t('progressV1.shareLabel')}
@@ -224,7 +215,7 @@ export default function ProgressScreen() {
 
           {/* Active Category Content */}
           {category === 'photos' ? (
-            <ProgressPhotosView startDate={photoStart} endDate={localDate} />
+            <ProgressPhotosView />
           ) : error && !data ? (
             <View style={styles.errorBox}>
               <V1Text variant="body" color="textMid" accessibilityRole="alert">
@@ -340,17 +331,9 @@ export default function ProgressScreen() {
         testID="progress-day-detail-modal"
       />
 
-      <WeeklySummaryModal
-        visible={showSummary}
-        onClose={() => setShowSummary(false)}
-        loggedDays={data?.calories.logged_days_count ?? 0}
-        goalDays={data?.calories.goal_days_count ?? 0}
-        totalDays={data?.calories.total_days_in_range ?? 0}
-        weightChangeKg={data?.weight.total_change_kg ?? null}
-        workoutCount={data?.workouts.total_workouts ?? 0}
-        avgSteps={data?.steps.average_steps ?? 0}
-        consistencyScore={latestConsistencyScore}
-      />
+      {showSummary && data && (
+        <WeeklySummaryModal data={data} onClose={() => setShowSummary(false)} />
+      )}
     </View>
   );
 }

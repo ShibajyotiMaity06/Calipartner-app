@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "lib": ["ESNext", "DOM"], "types": [] },
+  "include": ["src/services/exportReel.web.ts"],
+  "exclude": ["node_modules"]
+}

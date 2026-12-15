@@ -151,3 +151,9 @@ Deno.test(
     }
   },
 );
+
+Deno.test('release endpoint refuses requests before reading private media', async () => {
+  const { pausedFeed } = await import('./index.ts');
+  const response = pausedFeed(new Request('https://example.org', { method: 'POST' }));
+  if (response.status !== 403) throw Error('Feed exposed');
+});

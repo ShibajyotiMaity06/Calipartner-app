@@ -31,6 +31,11 @@ for (const f of (await readdir('supabase/migrations')).filter((f) => f.endsWith(
       const { runBillingGoalTests } = await import('./billing_goal_cases.mjs');
       await runBillingGoalTests(db);
     }
+    if (f === '20261215000001_pause_feed.sql') {
+      // Exercise the archived feature with its original grants before testing the lock.
+      const { runFeedTests } = await import('./feed_cases.mjs');
+      await runFeedTests(db);
+    }
     await db.exec(await readFile(`supabase/migrations/${f}`, 'utf8'));
     migrations++;
   } catch (error) {
@@ -40,8 +45,8 @@ for (const f of (await readdir('supabase/migrations')).filter((f) => f.endsWith(
 console.log(`Database migrations: ${migrations} passed`);
 const { runRoomTests } = await import('./rooms_v3_cases.mjs');
 try {
-  const { runFeedTests } = await import('./feed_cases.mjs');
-  await runFeedTests(db);
+  const { runFriendSharingTests } = await import('./friend_sharing_cases.mjs');
+  await runFriendSharingTests(db);
   const { runSubscriptionAndReferralReleaseTests } =
     await import('./subscription_release_cases.mjs');
   await runSubscriptionAndReferralReleaseTests(db);

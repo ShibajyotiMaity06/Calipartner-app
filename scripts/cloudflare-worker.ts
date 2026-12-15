@@ -146,6 +146,28 @@ export async function handleCloudflareRequest(
   const url = new URL(request.url);
   const { pathname } = url;
 
+  // Keep OAuth callbacks and authenticated app routes on their original host.
+  const publicPath = pathname
+    .replace(/\.html$/, '')
+    .replace(/\/$/, '')
+    .slice(1);
+  const canonicalPage = PUBLIC_PAGES.has(publicPath);
+  if (
+    (request.method === 'GET' || request.method === 'HEAD') &&
+    !url.searchParams.has('code') &&
+    !url.searchParams.has('error')
+  ) {
+    if (
+      (url.hostname === 'calipartner.site' &&
+        (canonicalPage || pathname === '/' || pathname === '/index.html')) ||
+      (url.hostname === 'app.calipartner.site' && canonicalPage) ||
+      (url.hostname === 'www.calipartner.site' && canonicalPage && pathname.endsWith('/'))
+    ) {
+      return redirect301(
+        'https://www.calipartner.site/' + (canonicalPage ? publicPath : '') + url.search,
+      );
+    }
+  }
   if (pathname === '/index.html') {
     return redirect301('/');
   }

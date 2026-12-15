@@ -67,17 +67,16 @@ it('renders meaningful crawlable pages with unique metadata and no invented rati
 it('publishes the approved upfront terms without advertising a trial or monthly plan', () => {
   const html = renderPage(pages.find((page) => page.path === '/pricing')!);
   for (const price of [
-    '\u20b91,499 for 1 year',
-    '\u20b9999 for 6 months',
     '\u20b92,499 for 1 year',
     '\u20b91,599 for 6 months',
-    '$29.99 for 1 year',
-    '$19.99 for 6 months',
     '$49.99 for 1 year',
     '$32.99 for 6 months',
+    '$18.99 for 3 months',
+    '\u20b9899 for 3 months',
   ])
     expect(html).toContain(price);
   expect(html).toContain('Personal tracking is free forever.');
+  expect(html).not.toContain('Plus');
   expect(html).not.toMatch(/cardless|free trial|\$4\.99 monthly|\$9\.99 monthly/i);
 });
 
@@ -150,6 +149,9 @@ it('builds actual static HTML, a separate private app shell, sitemap and share i
   expect(sitemap).not.toMatch(/launch|auth|404|today/);
   expect((await readFile(path.join(temp, 'social-card.png'))).length).toBeGreaterThan(1000);
   const robots = await readFile(path.join(temp, 'robots.txt'), 'utf8');
+  expect(robots.match(/^Sitemap:.+$/gm)).toEqual([
+    'Sitemap: https://www.calipartner.site/sitemap.xml',
+  ]);
   expect(robots).toContain('User-agent: OAI-SearchBot');
   expect(robots).toContain('User-agent: ChatGPT-User');
   expect(await readFile(path.join(temp, 'b8f9a2e64c1d30587e9b0a2f4c6d8e1a.txt'), 'utf8')).toBe(
@@ -174,6 +176,11 @@ it('builds actual static HTML, a separate private app shell, sitemap and share i
     },
   };
 
+  const alias = await handleCloudflareRequest(
+    new Request('https://calipartner.site/features/?ref=friend'),
+    { ASSETS: fakeAssets },
+  );
+  expect(alias.headers.get('Location')).toBe('https://www.calipartner.site/features?ref=friend');
   const homeRes = await handleCloudflareRequest(new Request('https://www.calipartner.site/'), {
     ASSETS: fakeAssets,
   });

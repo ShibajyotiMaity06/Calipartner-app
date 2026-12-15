@@ -40,6 +40,13 @@ export function renderPage(page: PublicPage, env: Record<string, string | undefi
       email: copy.email,
     },
   ];
+  if (page.path === '/')
+    schemas.push({
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: 'CaliPartner',
+      url: canonical,
+    });
   if (page.path !== '/')
     schemas.push({
       '@context': 'https://schema.org',
@@ -70,7 +77,17 @@ export function renderPage(page: PublicPage, env: Record<string, string | undefi
       '@context': 'https://schema.org',
       '@type': 'MobileApplication',
       name: 'CaliPartner',
-      operatingSystem: 'iOS, Android, Web',
+      operatingSystem: 'iOS, Android',
+      ...(store.appleId || store.android
+        ? {
+            downloadUrl: [
+              ...(store.appleId ? ['https://apps.apple.com/app/id' + store.appleId] : []),
+              ...(store.android
+                ? ['https://play.google.com/store/apps/details?id=app.calipartner.mobile']
+                : []),
+            ],
+          }
+        : {}),
       applicationCategory: 'HealthApplication',
       description: copy.description,
       offers: {
@@ -90,7 +107,7 @@ export function renderPage(page: PublicPage, env: Record<string, string | undefi
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5">
 <title>${escapeHtml(page.title)}</title><meta name="description" content="${escapeHtml(page.description)}"><meta name="robots" content="${page.noindex ? 'noindex,follow' : 'index,follow'}"><link rel="canonical" href="${canonical}">
-<meta property="og:title" content="${escapeHtml(page.title)}"><meta property="og:description" content="${escapeHtml(page.description)}"><meta property="og:type" content="website"><meta property="og:url" content="${canonical}"><meta property="og:image" content="${copy.origin}/social-card.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="CaliPartner — Indian food and fitness accountability">
+<meta property="og:site_name" content="CaliPartner"><meta property="og:title" content="${escapeHtml(page.title)}"><meta property="og:description" content="${escapeHtml(page.description)}"><meta property="og:type" content="website"><meta property="og:url" content="${canonical}"><meta property="og:image" content="${copy.origin}/social-card.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="CaliPartner — Indian food and fitness accountability">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${escapeHtml(page.title)}"><meta name="twitter:description" content="${escapeHtml(page.description)}"><meta name="twitter:image" content="${copy.origin}/social-card.png">
 ${store.appleId ? `<meta name="apple-itunes-app" content="app-id=${store.appleId}">` : ''}
 <link rel="icon" href="/favicon.png"><link rel="stylesheet" href="/public-site.css">
@@ -99,7 +116,7 @@ ${store.appleId ? `<meta name="apple-itunes-app" content="app-id=${store.appleId
 <header><a class="brand" href="/" data-testid="site-home" aria-label="CaliPartner home"><img src="/logo.svg" width="48" height="48" alt=""><span>CaliPartner</span></a><nav aria-label="Main navigation">${link('/features', 'Features', 'nav-features')}${link('/pricing', 'Pricing', 'nav-pricing')}${link('/download', 'Get the app', 'nav-download')}</nav></header>
 <main id="main"><div class="hero"><p class="eyebrow">${escapeHtml(copy.audience)}</p><h1>${escapeHtml(page.heading)}</h1><p class="intro">${escapeHtml(page.intro)}</p>${link('/launch?utm_source=calipartner_site&utm_medium=website', 'Open CaliPartner', 'open-app', true)}</div>
 <div class="${page.path === '/about' || page.path === '/features' ? 'grid' : 'reading'}">${page.sections.map((section) => `<section><h2>${escapeHtml(section.title)}</h2><p>${escapeHtml(section.body)}</p></section>`).join('')}${extra}</div>
-</main><footer><p>CaliPartner · General information, not medical advice.</p><nav aria-label="Footer navigation">${link('/privacy', 'Privacy', 'footer-privacy')}${link('/terms', 'Terms', 'footer-terms')}${link('/support', 'Support', 'footer-support')}${link('/delete-account', 'Delete account', 'footer-delete')}</nav></footer></body></html>`;
+</main><footer><p>CaliPartner · General information, not medical advice.</p><nav aria-label="Footer navigation">${link('/about', 'About CaliPartner', 'footer-about')}${link('/privacy', 'Privacy', 'footer-privacy')}${link('/terms', 'Terms', 'footer-terms')}${link('/support', 'Support', 'footer-support')}${link('/delete-account', 'Delete account', 'footer-delete')}</nav></footer></body></html>`;
 }
 
 export const authReturnScript = `// Preserve existing root OAuth callbacks and launch app hosts directly into the Expo app.
@@ -182,9 +199,6 @@ User-agent: *
 Allow: /
 
 Sitemap: ${copy.origin}/sitemap.xml
-Sitemap: https://www.calipartner.site/sitemap.xml
-Sitemap: https://calipartner.site/sitemap.xml
-Sitemap: https://app.calipartner.site/sitemap.xml
 `;
   await fs.writeFile(path.join(dist, 'robots.txt'), robotsTxt);
   await fs.writeFile(

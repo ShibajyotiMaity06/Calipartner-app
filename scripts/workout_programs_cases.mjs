@@ -30,7 +30,8 @@ export async function runWorkoutProgramsTests(db) {
     }
   };
 
-  await db.exec('begin');
+  // Fixture profiles use UTC, even on hosts where current_date is still yesterday.
+  await db.exec("begin;set local time zone 'UTC'");
   try {
     await admin();
     for (let i = 1; i <= 3; i++) {

@@ -78,6 +78,7 @@ export function WorkoutHistoryCalendarModal({
   const [activeTab, setActiveTab] = useState<'list' | 'calendar'>('list');
 
   // History list state
+  const [historyLimit, setHistoryLimit] = useState(10);
   const [historyItems, setHistoryItems] = useState<Workout[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -105,14 +106,14 @@ export function WorkoutHistoryCalendarModal({
       setLoading(true);
       setError(null);
       const db = await getDb();
-      const list = await getWorkoutsHistory(db, userId, 100, 0);
+      const list = await getWorkoutsHistory(db, userId, historyLimit + 1, 0);
       setHistoryItems(list);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setLoading(false);
     }
-  }, [userId]);
+  }, [userId, historyLimit]);
 
   // Load workouts for selected calendar date
   const loadDateWorkouts = useCallback(
@@ -197,18 +198,18 @@ export function WorkoutHistoryCalendarModal({
             accessibilityRole="button"
           />
           <Text style={[styles.monthHeaderText, { color: v1Colors.textHi }]}>{monthName}</Text>
-            <Button
-              variant="tertiary"
-              fullWidth={false}
-              label={t('calendar.nextMonth')}
-              iconOnly
-              icon={<Ionicons name="chevron-forward" size={20} color={v1Colors.textHi} />}
-              testID={`${testID}-btn-next-month`}
-              onPress={() => handleMonthShift(1)}
-              style={styles.monthShiftBtn}
-              accessibilityRole="button"
-            />
-          </View>
+          <Button
+            variant="tertiary"
+            fullWidth={false}
+            label={t('calendar.nextMonth')}
+            iconOnly
+            icon={<Ionicons name="chevron-forward" size={20} color={v1Colors.textHi} />}
+            testID={`${testID}-btn-next-month`}
+            onPress={() => handleMonthShift(1)}
+            style={styles.monthShiftBtn}
+            accessibilityRole="button"
+          />
+        </View>
 
         {/* Days of Week Row */}
         <View style={styles.daysOfWeekRow}>
@@ -326,18 +327,19 @@ export function WorkoutHistoryCalendarModal({
     );
   };
 
+  const shown = useMemo(() => historyItems.slice(0, historyLimit), [historyItems, historyLimit]);
   const monthCounts = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const item of historyItems) {
+    for (const item of shown) {
       const m = item.local_date.slice(0, 7);
       counts.set(m, (counts.get(m) ?? 0) + 1);
     }
     return counts;
-  }, [historyItems]);
+  }, [shown]);
 
   const totalHistoryMinutes = useMemo(
-    () => historyItems.reduce((sum, item) => sum + Math.max(0, item.duration_minutes ?? 0), 0),
-    [historyItems],
+    () => shown.reduce((sum, item) => sum + Math.max(0, item.duration_minutes ?? 0), 0),
+    [shown],
   );
 
   const renderHistoryItem = ({ item, index }: { item: Workout; index: number }) => {
@@ -345,7 +347,9 @@ export function WorkoutHistoryCalendarModal({
     const monthKey = item.local_date.slice(0, 7);
     const showMonthHeader = !prev || prev.local_date.slice(0, 7) !== monthKey;
     const countInMonth = monthCounts.get(monthKey) ?? 1;
-    const effortLabel = item.effort ? item.effort.replace(/_/g, ' ') : '';
+    const effortLabel = item.effort_rating
+      ? t('progressExtras.effort', { value: item.effort_rating })
+      : '';
 
     return (
       <View style={styles.historyGroupWrap}>
@@ -353,7 +357,9 @@ export function WorkoutHistoryCalendarModal({
           <View style={styles.monthGroupHeader}>
             <Text style={styles.monthGroupTitle}>{formatMonthGroupTitle(item.local_date)}</Text>
             <Text style={styles.monthGroupCount}>
-              {countInMonth} {countInMonth === 1 ? 'session' : 'sessions'}
+              {t(countInMonth === 1 ? 'progressExtras.oneWorkout' : 'progressExtras.workouts', {
+                count: countInMonth,
+              })}
             </Text>
           </View>
         ) : null}
@@ -370,10 +376,10 @@ export function WorkoutHistoryCalendarModal({
           </View>
 
           <View style={styles.itemMain}>
-            <Text style={styles.itemName} numberOfLines={1}>
+            <Text style={styles.itemName}>
               {item.name || t(`workouts.types.${item.type}` as const)}
             </Text>
-            <Text style={styles.itemSub} numberOfLines={1}>
+            <Text style={styles.itemSub}>
               {formatFriendlyWorkoutDate(item.local_date, todayDate)} ·{' '}
               {t(`workouts.types.${item.type}` as const)}
               {effortLabel ? ` · ${effortLabel}` : ''}
@@ -478,14 +484,24 @@ export function WorkoutHistoryCalendarModal({
           ) : (
             <FlatList
               testID={`${testID}-list`}
-              data={historyItems}
+              data={shown}
+              ListFooterComponent={
+                historyItems.length > historyLimit ? (
+                  <Button
+                    variant="secondary"
+                    label={t('progressExtras.more')}
+                    onPress={() => setHistoryLimit((n) => n + 10)}
+                    testID="history-more"
+                  />
+                ) : null
+              }
               keyExtractor={(item) => item.id}
               renderItem={renderHistoryItem}
               ListHeaderComponent={
                 <View style={styles.summaryStrip}>
                   <View style={styles.summaryTile}>
-                    <Text style={styles.summaryVal}>{historyItems.length}</Text>
-                    <Text style={styles.summaryLabel}>Sessions</Text>
+                    <Text style={styles.summaryVal}>{shown.length}</Text>
+                    <Text style={styles.summaryLabel}>{t('progressExtras.shown')}</Text>
                   </View>
                   <View style={styles.summaryTile}>
                     <Text style={styles.summaryVal}>
@@ -493,7 +509,7 @@ export function WorkoutHistoryCalendarModal({
                         ? `${(totalHistoryMinutes / 60).toFixed(1)} h`
                         : `${totalHistoryMinutes} m`}
                     </Text>
-                    <Text style={styles.summaryLabel}>Total trained</Text>
+                    <Text style={styles.summaryLabel}>{t('progressExtras.trained')}</Text>
                   </View>
                 </View>
               }
@@ -669,7 +685,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   durationPillText: {
-    fontFamily: v1Fonts.semiBold,
+    fontFamily: v1Fonts.semibold,
     fontSize: 12,
     color: v1Colors.textHi,
     fontVariant: ['tabular-nums'],
@@ -720,7 +736,7 @@ const styles = StyleSheet.create({
   dayOfWeekText: {
     width: 36,
     textAlign: 'center',
-    fontFamily: v1Fonts.semiBold,
+    fontFamily: v1Fonts.semibold,
     fontSize: 12,
   },
   gridWrap: {
@@ -735,7 +751,7 @@ const styles = StyleSheet.create({
     borderRadius: v1Radius.checkbox,
   },
   cellDayNum: {
-    fontFamily: v1Fonts.semiBold,
+    fontFamily: v1Fonts.semibold,
     fontSize: 13,
     fontVariant: ['tabular-nums'],
   },

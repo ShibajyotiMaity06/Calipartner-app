@@ -194,7 +194,8 @@ export function ProgressWeightTabV1({
   const periodCheckIns = rangeEntriesKg.length;
 
   const points = useMemo(
-    () => rangeEntriesKg.map((p) => ({ date: p.date, value: useLb ? kgToLb(p.weightKg) : p.weightKg })),
+    () =>
+      rangeEntriesKg.map((p) => ({ date: p.date, value: useLb ? kgToLb(p.weightKg) : p.weightKg })),
     [rangeEntriesKg, useLb],
   );
 
@@ -765,38 +766,15 @@ export function ProgressWorkoutsTabV1({
     return workoutEvents.subscribe(() => setRevision((v) => v + 1));
   }, []);
 
-  const gridEnd = useMemo(() => {
-    if (data.range === '7d') return today;
-    const d = new Date(`${today}T12:00:00Z`);
-    const day = d.getUTCDay(); // 0=Sun..6=Sat
-    const daysUntilSun = day === 0 ? 0 : 7 - day;
-    return addDaysIso(today, daysUntilSun);
-  }, [data.range, today]);
-
-  const gridDates = useMemo(() => {
-    if (data.range === '7d') {
-      return Array.from({ length: 7 }, (_, idx) => addDaysIso(gridEnd, idx - 6));
-    }
-    if (data.range === '90d') {
-      return Array.from({ length: 91 }, (_, idx) => addDaysIso(gridEnd, idx - 90));
-    }
-    if (data.range === 'all') {
-      const spanDays = Math.max(35, getDaysDifference(gridEnd, data.start_date) + 1);
-      const weeks = Math.min(14, Math.max(5, Math.ceil(spanDays / 7)));
-      const total = weeks * 7;
-      return Array.from({ length: total }, (_, idx) => addDaysIso(gridEnd, idx - (total - 1)));
-    }
-    return Array.from({ length: 35 }, (_, idx) => addDaysIso(gridEnd, idx - 34));
-  }, [data.range, data.start_date, gridEnd]);
-
+  const gridEnd = data.end_date;
+  const gridDates = useMemo(
+    () => buildDailyDateRange(data.start_date, data.end_date, 98),
+    [data.start_date, data.end_date],
+  );
   const gridStart = gridDates[0] ?? today;
   const heatmapMonthLabel = useMemo(() => formatMonthSpanLabel(gridDates), [gridDates]);
-  const calendarTitle = useMemo(() => {
-    if (data.range === '7d') return t('progressV1.last7Days');
-    if (data.range === '90d') return t('progressV1.last13Weeks');
-    if (data.range === 'all') return t('progressV1.allSessionsCalendar');
-    return t('progressV1.last5Weeks');
-  }, [data.range]);
+  const calendarTitle =
+    gridStart > data.start_date ? t('progressExtras.latestCalendar') : t('progressExtras.calendar');
 
   useEffect(() => {
     let active = true;
@@ -925,17 +903,15 @@ export function ProgressWorkoutsTabV1({
   const weekRows = useMemo(
     () =>
       Array.from({ length: Math.ceil(gridDates.length / 7) }, (_, rowIdx) =>
-        gridDates.slice(rowIdx * 7, rowIdx * 7 + 7),
+        Array.from({ length: 7 }, (_, i) => gridDates[rowIdx * 7 + i] ?? ''),
       ),
     [gridDates],
   );
 
-  const weekdayHeaders = useMemo(() => {
-    if (data.range === '7d') {
-      return gridDates.map((d) => formatWeekdayLetter(d));
-    }
-    return ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-  }, [data.range, gridDates]);
+  const weekdayHeaders = useMemo(
+    () => Array.from({ length: 7 }, (_, i) => formatWeekdayLetter(addDaysIso(gridStart, i))),
+    [gridStart],
+  );
 
   const compactGrid = weekRows.length > 6;
 
@@ -1001,7 +977,8 @@ export function ProgressWorkoutsTabV1({
         <View style={[styles.calGrid, compactGrid ? styles.calGridCompact : null]}>
           {weekRows.map((row, rIdx) => (
             <View key={rIdx} style={[styles.calRow, compactGrid ? styles.calRowCompact : null]}>
-              {row.map((dateStr) => {
+              {row.map((dateStr, index) => {
+                if (!dateStr) return <View key={index} style={styles.calCell} />;
                 const count = heatmapCounts[dateStr] ?? 0;
                 const isToday = dateStr === today;
                 const isFuture = dateStr > today;

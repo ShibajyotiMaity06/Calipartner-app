@@ -4,7 +4,13 @@ import { useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { weeklyWeightHistory, type WeightLog } from '@calipartner/core';
-import { colors as v1Colors, fonts as v1Fonts, radius as v1Radius, space as v1Space, borders as v1Borders } from '@calipartner/ui/v1';
+import {
+  colors as v1Colors,
+  fonts as v1Fonts,
+  radius as v1Radius,
+  space as v1Space,
+  borders as v1Borders,
+} from '@calipartner/ui/v1';
 import { useCurrentLocalDate } from '@/hooks/useCurrentLocalDate';
 import { getLocale, t } from '@/i18n';
 import { fontSize, radius, spacing } from '@/theme/tokens';
@@ -193,7 +199,7 @@ export function WeightHistoryModal({
                           >
                             <Text
                               style={{
-                                fontFamily: v1Fonts.semiBold,
+                                fontFamily: v1Fonts.semibold,
                                 fontSize: 11,
                                 color: v1Colors.apricot,
                                 fontVariant: ['tabular-nums'],

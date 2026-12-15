@@ -192,7 +192,7 @@ export default function TabsLayout() {
                 today: badges.today,
                 room: badges.room,
                 progress: badges.progress,
-                feed: badges.feed,
+                feed: 0,
               }}
               visible={!isFullScreenFlow}
             />

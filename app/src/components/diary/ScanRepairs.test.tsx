@@ -43,6 +43,7 @@ vi.mock('@calipartner/ui/v1', async () => {
   return {
     ...theme,
     Badge: 'Badge',
+    LockIcon: 'LockIcon',
     BarcodeIcon: 'BarcodeIcon',
     BookmarkIcon: 'BookmarkIcon',
     CameraIcon: 'CameraIcon',

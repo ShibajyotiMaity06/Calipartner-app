@@ -1,3 +1,4 @@
+import { ReelExport } from '@/components/progress/ReelExport';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -270,6 +271,9 @@ export function PhotoVault({
           />
         </View>
       )}
+      {userId && loadedOwner === userId && (
+        <ReelExport key={userId} owner={userId} photos={rows} disabled={loading || busy} />
+      )}
       {savedNotice ? (
         <Text
           testID="photos-saved-msg"
@@ -282,7 +286,7 @@ export function PhotoVault({
       {!loading && !photos.length && <Text>{t('launch.photoEmpty')}</Text>}
       {photos.length > 0 ? (
         <View style={styles.galleryGrid} testID="photos-vault-grid">
-          {photos.slice(0, 6).map((item) => (
+          {photos.map((item) => (
             <View
               key={item.id}
               style={[
@@ -299,7 +303,7 @@ export function PhotoVault({
                 />
               ) : null}
               <View style={styles.thumbMeta}>
-                <Text variant="meta" color="textHi" tabular>
+                <Text variant="bodyS" color="textHi" tabular>
                   {item.captured_date}
                 </Text>
                 <Text variant="micro" color="textLo">

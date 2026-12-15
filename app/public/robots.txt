@@ -17,5 +17,3 @@ User-agent: *
 Allow: /
 
 Sitemap: https://www.calipartner.site/sitemap.xml
-Sitemap: https://calipartner.site/sitemap.xml
-Sitemap: https://app.calipartner.site/sitemap.xml

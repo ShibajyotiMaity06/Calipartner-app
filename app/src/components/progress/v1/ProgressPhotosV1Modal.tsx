@@ -1,3 +1,4 @@
+import { ReelExport } from '@/components/progress/ReelExport';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -100,6 +101,7 @@ export function ProgressPhotosV1Modal({
   useEffect(() => {
     if (visible) {
       setMode('gallery');
+      setPhotos([]);
       void refresh();
     }
   }, [refresh, visible]);
@@ -508,6 +510,9 @@ export function ProgressPhotosV1Modal({
             </View>
           ) : null}
 
+          {userId && photos.every((p) => p.user_id === userId) && (
+            <ReelExport key={userId} owner={userId} photos={photos} disabled={loading || busy} />
+          )}
           {loading ? (
             <View style={styles.centerState}>
               <ActivityIndicator color={colors.apricot} />

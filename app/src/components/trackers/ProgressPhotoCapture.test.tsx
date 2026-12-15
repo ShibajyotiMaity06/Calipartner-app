@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
   save: vi.fn(),
 }));
 vi.mock('react-native', () => ({
+  Platform: { OS: 'android' },
   ActivityIndicator: 'Spinner',
   Image: 'Image',
   Modal: 'Modal',

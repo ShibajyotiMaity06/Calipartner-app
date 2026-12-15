@@ -298,3 +298,27 @@ it('renders Screen 83 Habits tab with Perfect days ring and habit strips', async
   expect(tree.root.findByProps({ testID: 'water-chart' })).toBeDefined();
   expect(tree.root.findByProps({ testID: 'fasting-chart' })).toBeDefined();
 });
+
+it('shares a dated period without fabricated steps, missing weekly score or raw weight', async () => {
+  const { progressCard } = await import('./progressCard');
+  const data = {
+    ...sampleData,
+    start_date: '2026-10-16',
+    calories: {
+      ...sampleData.calories,
+      total_days_in_range: 39,
+      logged_days_count: 1,
+      goal_days_count: 0,
+    },
+    steps: { ...sampleData.steps, average_steps: 0, total_steps: 0 },
+    workouts: { ...sampleData.workouts, total_workouts: 15 },
+    weight: { ...sampleData.weight, total_change_kg: -1 },
+    consistency: { ...sampleData.consistency, weekly_scores: [] },
+  };
+  const preview = progressCard(data, false, 'en-US').join('\n');
+  expect(preview).toContain('Oct 16, 2026');
+  expect(preview).toContain('15 workouts');
+  expect(preview).toContain('1 of 39');
+  expect(preview).not.toMatch(/steps|weekly|consistency|weight/i);
+  expect(progressCard(data, true, 'en-US').join(' ')).toContain('-1 kg');
+});

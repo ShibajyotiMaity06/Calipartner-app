@@ -507,7 +507,9 @@ export function LogSheetModalV1({
                 {t('homeV1.postToFeedDesc')}
               </Text>
             </View>
-            <LockIcon size={18} color={colors.textLo} testID="log-tile-post-lock" />
+            <View testID="log-tile-post-lock">
+              <LockIcon size={18} color={colors.textLo} />
+            </View>
           </Pressable>
         </View>
       </Sheet>

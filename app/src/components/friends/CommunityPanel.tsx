@@ -24,19 +24,21 @@ type Tab = 'discover' | 'requests' | 'friends';
 
 export function CommunityPanel({
   friends,
+  initialTab = 'discover',
   embedded: _embedded = false,
   onEdit,
   onBack,
   onNotifications,
 }: {
   friends: FriendsState;
+  initialTab?: Tab;
   embedded?: boolean;
   onEdit: () => void;
   onBack: () => void;
   onNotifications: () => void;
 }) {
   const { colors } = useTheme();
-  const [tab, setTab] = useState<Tab>('discover');
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [requestTab, setRequestTab] = useState<'incoming' | 'outgoing'>('incoming');
   const [query, setQuery] = useState('');
   const [shareError, setShareError] = useState(false);

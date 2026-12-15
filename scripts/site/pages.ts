@@ -1,7 +1,7 @@
 import { publicSite as copy } from '../../app/src/i18n/publicSite';
 import { subscriptionTerm } from '../../packages/core/src/subscriptions';
 
-function standardPlanPrices(tier: 'plus' | 'pro') {
+function standardPlanPrices(tier: 'pro') {
   const india = new Intl.NumberFormat('en-IN', {
     style: 'currency',
     currency: 'INR',
@@ -12,7 +12,24 @@ function standardPlanPrices(tier: 'plus' | 'pro') {
   const halfYearInr = india.format(subscriptionTerm(tier, 'INR', 'semiannual').amount);
   const annualUsd = international.format(subscriptionTerm(tier, 'USD', 'annual').amount);
   const halfYearUsd = international.format(subscriptionTerm(tier, 'USD', 'semiannual').amount);
-  return `India: ${annualInr} for 1 year or ${halfYearInr} for 6 months. International: ${annualUsd} for 1 year or ${halfYearUsd} for 6 months.`;
+  const quarterlyInr = india.format(subscriptionTerm(tier, 'INR', 'quarterly').amount);
+  const quarterlyUsd = international.format(subscriptionTerm(tier, 'USD', 'quarterly').amount);
+  return [
+    'In India, pay ' +
+      annualInr +
+      ' for 1 year, ' +
+      halfYearInr +
+      ' for 6 months or ' +
+      quarterlyInr +
+      ' for 3 months.',
+    'International prices are ' +
+      annualUsd +
+      ' for 1 year, ' +
+      halfYearUsd +
+      ' for 6 months or ' +
+      quarterlyUsd +
+      ' for 3 months.',
+  ].join(' ');
 }
 
 export type Section = { title: string; body: string };
@@ -30,9 +47,9 @@ export const pages: PublicPage[] = [
     path: '/',
     title: copy.title,
     description: copy.description,
-    heading: 'Your food. Your goals. Someone on your side.',
+    heading: 'Track Indian meals and workouts with CaliPartner',
     intro:
-      'An Indian food calorie tracker with workouts and partner accountability. Build your day around the meals you actually eat.',
+      'Log the meals you actually eat, follow your goals and share progress with a training partner.',
     sections: [
       {
         title: 'Log familiar meals',
@@ -40,7 +57,7 @@ export const pages: PublicPage[] = [
       },
       {
         title: 'Keep each other going',
-        body: 'Start a room for two on Free. Chat with your squad and share only the progress you choose. Compare consistency against your own goals.',
+        body: 'Create a solo squad or join one with friends. Share selected progress with a friend or trainer, even outside a squad.',
       },
       {
         title: 'Make movement part of your day',
@@ -49,7 +66,7 @@ export const pages: PublicPage[] = [
       { title: 'Start with Free', body: copy.trial },
       {
         title: 'Add tools when you need them',
-        body: 'Plus adds 90+ recipes, fasting and larger rooms. Purchased Plus and Pro include AI plans with consent. Purchased Pro adds your AI coach, food-photo estimates and monthly progress reviews. Review and accept changes yourself.',
+        body: 'Pro adds recipes, progress photos and more ways to train together. With your consent, use AI meal estimates, workout plans and a personal coach.',
       },
     ],
   },
@@ -58,26 +75,21 @@ export const pages: PublicPage[] = [
     title: `About CaliPartner — Indian Food, Workouts & Accountability`,
     description:
       'Learn about CaliPartner: our mission to make Indian food tracking, workouts, and social accountability accessible to everyone.',
-    heading: 'Your food. Your goals. Someone on your side.',
+    heading: 'About CaliPartner',
     intro:
-      'An Indian food calorie tracker with workouts and partner accountability. Build your day around the meals you actually eat.',
+      'CaliPartner brings a food diary and workout log together for people who train on their own, with friends or with a coach.',
     sections: [
       {
-        title: 'Log familiar meals',
-        body: 'Search roti, dal, sabzi and more. Track calories and macros, scan a barcode or save a meal combination for next time.',
+        title: 'Why Indian meals matter',
+        body: 'A bowl of dal and two rotis should be as easy to record as a packaged snack. Search by food name, adjust the portion and save the combination for next time.',
       },
       {
-        title: 'Keep each other going',
-        body: 'Start a room for two on Free. Chat with your squad and share only the progress you choose. Compare consistency against your own goals.',
+        title: 'How sharing works',
+        body: 'A friend can follow your workouts without seeing your weight. You choose which details to share with each accepted friend. Squad settings are separate.',
       },
       {
-        title: 'Make movement part of your day',
-        body: 'Log exercises, sets and reps, track steps and water, and record outdoor running routes with foreground GPS.',
-      },
-      { title: 'Start with Free', body: copy.trial },
-      {
-        title: 'Add tools when you need them',
-        body: 'Plus adds 90+ recipes, fasting and larger rooms. Purchased Plus and Pro include AI plans with consent. Purchased Pro adds your AI coach, food-photo estimates and monthly progress reviews. Review and accept changes yourself.',
+        title: 'Your own goals',
+        body: 'Use your own targets to review nutrition and activity. Compare your progress across dates, and decide which changes to make.',
       },
     ],
   },
@@ -85,7 +97,7 @@ export const pages: PublicPage[] = [
     path: '/features',
     title: 'Indian Food, Workouts and Partner Features | CaliPartner',
     description:
-      'Explore food logging, private saved meals, workouts, GPS runs, partner rooms and recipes. See which CaliPartner tools are Free, Plus or purchased Pro.',
+      'Explore food logging, private saved meals, workouts, GPS runs, partner rooms and recipes. See which CaliPartner tools are free or part of Pro.',
     heading: 'Small daily actions, shared consistency.',
     intro: 'Track your own day and choose what to share with the people supporting you.',
     sections: [
@@ -95,19 +107,19 @@ export const pages: PublicPage[] = [
       },
       {
         title: 'Partner rooms — all plans',
-        body: 'Free can host a room for two; Plus and Pro support larger squads. Chat, invite friends and control per-room sharing. Hidden data stays private. Friend discovery is available; automated partner matching is Coming soon.',
+        body: 'Join a squad or start on your own. Choose which measurements, meals, workouts and habits each friend can see. Squad sharing has separate settings.',
       },
       {
         title: 'Workouts and GPS — Free tracking',
-        body: 'Log custom exercises, sets and reps. Record outdoor runs with foreground location and view your route, distance and pace. Purchased Plus and Pro can generate workout routines with consent. Background GPS, rest timers and personal records are not promised.',
+        body: 'Log custom exercises, sets and reps. Record outdoor runs with foreground location and view your route, distance and pace. Purchased Pro can generate workout routines with consent. Background GPS, rest timers and personal records are not promised.',
       },
       {
-        title: 'Recipes and planning — Plus and Pro',
-        body: 'Browse 90+ recipes and use the fasting tracker with its safety screening. Full AI meal plans and grocery lists require a paid Plus or Pro subscription and your consent.',
+        title: 'Recipes and planning — Pro',
+        body: 'Browse 90+ recipes and use the fasting tracker with its safety screening. Full AI meal plans and grocery lists require a paid Pro subscription and your consent.',
       },
       {
-        title: 'Private progress photos — Plus and Pro',
-        body: 'Save camera or gallery photos with a date, optional weight and notes. Compare two photos. Your vault stays on this device; there is no CaliPartner cloud backup.',
+        title: 'Private progress photos — Pro',
+        body: 'Save camera or gallery photos with a date, optional weight and notes. Compare two photos or export a dated progress reel. Your vault stays on this device; there is no CaliPartner cloud backup.',
       },
       {
         title: 'AI support — purchased Pro',
@@ -117,46 +129,35 @@ export const pages: PublicPage[] = [
   },
   {
     path: '/pricing',
-    title: 'Free, Plus and Pro Plans | CaliPartner',
+    title: 'Free and Pro Plans | CaliPartner',
     description:
-      'Compare CaliPartner Free, Plus and Pro. See 1-year and 6-month prices, what each plan includes and how to cancel a subscription.',
+      'Compare CaliPartner Free and Pro. See annual, six-month and three-month prices, what each plan includes and how to cancel a subscription.',
     heading: 'Start free. Choose the support you need.',
     intro: copy.trial,
     sections: [
       {
         title: 'Free — personal tracking',
-        body: 'Food and workout logging, saved meals, barcode search, steps, water, weight, a hosted room for two and squad text chat.',
-      },
-      {
-        title: 'Plus — more ways to stay consistent',
-        body:
-          standardPlanPrices('plus') +
-          ' Larger rooms, 90+ recipes, fasting, custom macros and device-local progress photos. Full AI meal and workout plans require a purchased subscription and consent.',
+        body: 'Food and workout logging, saved meals, barcode search, steps, water, weight, a solo squad and squad text chat.',
       },
       {
         title: 'Pro — personal AI support',
         body:
           standardPlanPrices('pro') +
-          ' Plus features, personal AI coach, food-photo estimates, chat-to-log, monthly progress reviews, room media sharing and Pro-tagged support.',
+          ' Recipes, fasting, progress photos, personal AI coach, food-photo estimates, chat-to-log, monthly progress reviews, room media sharing and Pro-tagged support.',
       },
       {
         title: 'How do billing and cancellation work?',
         body: 'Prices shown here are the published plan catalogue. Your checkout confirms the applicable price, currency, taxes and billing period. Paid purchases bill immediately and renew automatically unless cancelled. Cancel in Apple or Google subscription settings, or through your web billing provider. Deleting the app or account does not cancel billing.',
       },
-      {
-        title: 'Coming soon — not included today',
-        body: 'Body circumferences, full data export, partner matching and messaging, challenges, trophies and badges, workout timers and personal records, fits-my-day recipe collections and weekly AI insights are planned. There are no guaranteed release dates. Monthly progress reviews are available on purchased Pro.',
-      },
     ],
   },
   {
     path: '/download',
-    title: 'Open CaliPartner and Check App Availability | CaliPartner',
+    title: 'Get CaliPartner for Web, Android and iPhone',
     description:
       'Start using CaliPartner on the web. Find verified iPhone and Android download links when available, and learn about free personal tracking.',
-    heading: 'Your next small step starts here.',
-    intro:
-      'Open CaliPartner in your browser. You can create an account with a six-digit email code.',
+    heading: 'Get CaliPartner on your device',
+    intro: 'Open CaliPartner in your browser. Sign up or sign in to start tracking.',
     sections: [{ title: 'Track on your terms', body: copy.trial }],
   },
   ...(['privacy', 'terms'] as const).map((key) => ({

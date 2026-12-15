@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["ProgressReelModule"] },
+  "android": { "modules": ["expo.modules.progressreel.ProgressReelModule"] }
+}

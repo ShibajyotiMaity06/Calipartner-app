@@ -204,10 +204,15 @@ export function PartnerFinderV1Screen({
       <Segmented
         options={[
           { value: 'people', label: t('companionsV1.finderTabPeople') },
+          { value: 'connections', label: t('community.friends') },
           { value: 'squads', label: t('companionsV1.finderTabSquads') },
         ]}
         value={finderTab}
-        onChange={(next) => setFinderTab(next as 'people' | 'squads')}
+        onChange={(next) =>
+          next === 'connections'
+            ? router.push('/friends?tab=connections' as never)
+            : setFinderTab(next as 'people' | 'squads')
+        }
         testID="partner-finder-mode-tabs"
       />
     </View>

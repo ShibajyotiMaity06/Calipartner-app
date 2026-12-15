@@ -237,4 +237,10 @@ export async function handleFeedRequest(
   }
 }
 
-if (import.meta.main) Deno.serve((req) => handleFeedRequest(req));
+// The release endpoint is paused, including media signing and uploads from older clients.
+export function pausedFeed(req: Request) {
+  return req.method === 'OPTIONS'
+    ? new Response(null, { status: 204, headers: cors })
+    : json({ error: 'FEED_COMING_SOON' }, 403);
+}
+if (import.meta.main) Deno.serve(pausedFeed);

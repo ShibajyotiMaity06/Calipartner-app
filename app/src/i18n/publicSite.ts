@@ -4,7 +4,7 @@ export const publicSite = {
   email: 'shibajyoti.maity06@gmail.com',
   title: 'CaliPartner: Indian Calorie Tracker, Diet & Workout Partner',
   description:
-    'Log Indian meals in seconds, team up in accountability rooms, track workouts, and stay consistent with streaks. Built for Indian food.',
+    'Track calories and macros for Indian meals, log workouts and review your progress. Share selected updates with a friend or coach using CaliPartner.',
   audience: 'Built for Indian food & fitness accountability.',
   trial: 'Personal tracking is free forever. Pro is an optional paid subscription.',
   browserHelp:
@@ -14,7 +14,7 @@ export const publicSite = {
   closeLegal: 'Close legal information',
   agree: 'Agree and continue',
   done: 'Done',
-  updated: 'Updated 20 November 2026',
+  updated: 'Updated 14 December 2026',
   privacy: {
     title: 'Privacy policy',
     sections: [
@@ -32,11 +32,11 @@ export const publicSite = {
       },
       {
         title: 'Room privacy and sharing',
-        body: 'Room members receive only the progress allowed by your sharing settings and membership. Review per-room privacy before sharing. Messages and media you post are visible to permitted room members. Blocking and reporting tools help manage interactions. Other people may retain information they have already seen or copied.',
+        body: 'Accepted friends can see the last 30 days of the progress categories you explicitly share with each one. Change access in Friends and sharing. Exported videos are copies outside your photo vault. Room members receive only the progress allowed by your sharing settings and membership. Review per-room privacy before sharing. Messages and media you post are visible to permitted room members. Blocking and reporting tools help manage interactions. Other people may retain information they have already seen or copied.',
       },
       {
         title: 'Feed posts and comments',
-        body: 'Photos, videos, descriptions, captions and comments you submit to Feed are checked by server-side moderation providers before publication. Published media is stored privately and can be opened by the signed-in audience you choose. If you choose to share goal completion on a post, Pro viewers who can open that post can compare percentages for that day. Shares and links follow the same audience settings. You can delete your posts and comments and report or block other users.',
+        body: 'Feed is paused. Posts, comments and media are unavailable while it is paused. Contact support for help with previously submitted content.',
       },
       {
         title: 'AI processing and consent',

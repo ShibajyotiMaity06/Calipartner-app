@@ -84,6 +84,7 @@ function FriendsView({ embedded = false, onBack }: { embedded?: boolean; onBack?
         ) : (
           <>
             <CommunityPanel
+              initialTab="friends"
               friends={friends}
               embedded={embedded}
               onBack={handleBack}

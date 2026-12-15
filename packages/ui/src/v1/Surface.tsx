@@ -535,11 +535,7 @@ export function FloatingTabBar({
           {tabs.map((tab) => {
             const active = tab.id === activeId && !tab.locked;
             const badgeCount = badges?.[tab.id] ?? 0;
-            const iconColor = tab.locked
-              ? colors.textOff
-              : active
-                ? colors.apricot
-                : colors.textLo;
+            const iconColor = tab.locked ? colors.textOff : active ? colors.apricot : colors.textLo;
             return (
               <Pressable
                 key={tab.id}

@@ -21,11 +21,12 @@ export async function getProgressPhotos(
   owner: string,
 ): Promise<ProgressPhoto[]> {
   await assertOwner(owner);
-  await photoFiles.hydrateOwnerPhotos?.(owner);
+
   const rows = await db.getAllAsync<ProgressPhoto>(
     'SELECT * FROM local_progress_photos WHERE user_id = ? ORDER BY captured_date DESC',
     [owner],
   );
+  await assertOwner(owner);
   return rows.map((row) => ({ ...row, photo_uri: photoFiles.photoUri(owner, row.photo_uri) }));
 }
 export async function saveProgressPhoto(

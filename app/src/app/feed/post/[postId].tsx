@@ -1,1 +1,1 @@
-export { FeedPostScreen as default } from '@/components/feed/FeedViews';
+export { FeedLockedScreen as default } from '@/components/feed/FeedComingSoonModal';

@@ -63,3 +63,4 @@ export * from './cardio.ts';
 export * from './partnerFinder.ts';
 export * from './softPrompts.ts';
 export * from './companions.ts';
+export * from './progressReel.ts';
