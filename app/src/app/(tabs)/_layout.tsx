@@ -81,15 +81,16 @@ export default function TabsLayout() {
     });
   };
 
-  const handleQuickAddSelect = (action: QuickAddAction) => {
-    setQuickAddOpen(false);
+  const handleQuickAddSelect = async (action: QuickAddAction) => {
     if (action === 'water') {
-      void runWithActionRateLimit('water.quickAdd', 600, async () => {
+      await runWithActionRateLimit('water.quickAdd', 600, async () => {
         await water.addWater(250);
         diaryEvents.emitChange();
-      }).catch(() => undefined);
+        setQuickAddOpen(false);
+      });
       return;
     }
+    setQuickAddOpen(false);
     setLogInitialFlow(action === 'weight' ? 'weight' : 'photo');
     setLogSheetOpen(true);
   };

@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import {
@@ -193,7 +193,7 @@ export interface TodayDayCardV1Props {
   onRetry: () => void;
   onOpenDetail: () => void;
   onEditTracking?: () => void;
-  onQuickAddWater: () => void;
+  onQuickAddWater: () => Promise<unknown>;
   onOpenWater: () => void;
 }
 
@@ -216,6 +216,23 @@ export function TodayDayCardV1({
   onOpenWater,
 }: TodayDayCardV1Props): React.JSX.Element {
   const [stepsLockOpen, setStepsLockOpen] = useState(false);
+  const addingWater = useRef(false);
+  const [waterSaving, setWaterSaving] = useState(false);
+  const [waterSaveFailed, setWaterSaveFailed] = useState(false);
+  const addWater = async () => {
+    if (addingWater.current) return;
+    addingWater.current = true;
+    setWaterSaving(true);
+    setWaterSaveFailed(false);
+    try {
+      await onQuickAddWater();
+    } catch {
+      setWaterSaveFailed(true);
+    } finally {
+      addingWater.current = false;
+      setWaterSaving(false);
+    }
+  };
 
   const hasTarget = targetCalories != null && targetCalories > 0;
   const remaining = hasTarget ? targetCalories - eatenCalories : null;
@@ -407,7 +424,10 @@ export function TodayDayCardV1({
             })()}
 
             <Pressable
-              onPress={onOpenWater}
+              onPress={() => {
+                setWaterSaveFailed(false);
+                onOpenWater();
+              }}
               accessibilityRole="button"
               accessibilityLabel={t('homeV1.water')}
               style={[styles.miniTile, styles.innerTileCard]}
@@ -420,8 +440,10 @@ export function TodayDayCardV1({
                 <Pressable
                   onPress={(e) => {
                     e.stopPropagation();
-                    onQuickAddWater();
+                    void addWater();
                   }}
+                  disabled={waterSaving}
+                  accessibilityState={{ busy: waterSaving, disabled: waterSaving }}
                   hitSlop={10}
                   accessibilityRole="button"
                   accessibilityLabel={t('homeV1.addWaterLabel')}
@@ -455,6 +477,16 @@ export function TodayDayCardV1({
               </View>
             </Pressable>
           </View>
+          {waterSaveFailed ? (
+            <Text
+              variant="meta"
+              color="danger"
+              accessibilityRole="alert"
+              testID="today-water-save-error"
+            >
+              {t('waterV1.saveFailed')}
+            </Text>
+          ) : null}
         </>
       )}
       {stepsLocked && stepsLockOpen ? (
@@ -699,7 +731,12 @@ export function TodaySquadCardV1({
         })}
 
         <Pressable
-          onPress={() => router.push('/friends' as Href)}
+          onPress={() =>
+            router.push({
+              pathname: '/(tabs)/room',
+              params: { room: room.id, action: 'invite', returnTo: 'home' },
+            })
+          }
           accessibilityRole="button"
           accessibilityLabel={t('homeV1.invite')}
           style={styles.inviteCol}

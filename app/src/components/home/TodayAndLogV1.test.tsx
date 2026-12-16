@@ -314,7 +314,10 @@ describe('Screens 26–28 Design System v1 Today & Log sheet', () => {
     const onProfile = vi.fn();
     const onOpenDetail = vi.fn();
     const onEdit = vi.fn();
-    const onQuickWater = vi.fn();
+    const onQuickWater = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('NETWORK_UNAVAILABLE'))
+      .mockResolvedValue(undefined);
     const onOpenWater = vi.fn();
     const onRetrySquad = vi.fn();
 
@@ -377,11 +380,18 @@ describe('Screens 26–28 Design System v1 Today & Log sheet', () => {
 
     expect(byId('personal-day-open').props.accessibilityLabel).toBe('980 kcal left');
     await act(async () => byId('edit-daily-tracking').props.onPress());
-    await act(async () =>
-      byId('today-water-quick-add').props.onPress({ stopPropagation: vi.fn() }),
-    );
+    const addWater = () =>
+      byId('today-water-quick-add').props.onPress({ stopPropagation: vi.fn() });
+    await act(async () => {
+      addWater();
+      addWater();
+    });
     expect(onEdit).toHaveBeenCalledOnce();
     expect(onQuickWater).toHaveBeenCalledOnce();
+    expect(byId('today-water-save-error').props.accessibilityRole).toBe('alert');
+    await act(async () => addWater());
+    expect(onQuickWater).toHaveBeenCalledTimes(2);
+    expect(tree.root.findAllByProps({ testID: 'today-water-save-error' })).toHaveLength(0);
 
     // Squad card renders member ring for Priya (84%) and lock icon for hidden Jack (score: null)
     expect(byId('today-squad-card')).toBeTruthy();
@@ -393,7 +403,10 @@ describe('Screens 26–28 Design System v1 Today & Log sheet', () => {
     ).toBe('u2');
     expect(mocks.routerPush).not.toHaveBeenCalledWith(expect.stringContaining('/squad/person'));
     await act(async () => byId('today-squad-invite').props.onPress());
-    expect(mocks.routerPush).toHaveBeenCalledWith('/friends');
+    expect(mocks.routerPush).toHaveBeenCalledWith({
+      pathname: '/(tabs)/room',
+      params: { room: 'room-1', action: 'invite', returnTo: 'home' },
+    });
 
     // When Pro, TodayHeaderV1 renders Badge outlinePro without a duplicate outer border on the Pressable
     await act(async () => {

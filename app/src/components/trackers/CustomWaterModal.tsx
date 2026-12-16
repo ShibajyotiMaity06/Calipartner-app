@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Svg, { ClipPath, Defs, Path, Rect } from 'react-native-svg';
 import {
@@ -156,6 +156,7 @@ export function CustomWaterModal({
   const [unit, setUnit] = useState<WaterUnit>('ml');
   const [amountText, setAmountText] = useState('350');
   const [error, setError] = useState<string | null>(null);
+  const submitting = useRef(false);
   const [saving, setSaving] = useState(false);
   const [waterPlaying, setWaterPlaying] = useState(false);
 
@@ -174,11 +175,13 @@ export function CustomWaterModal({
         : t('waterV1.percentComplete', { pct: percent });
 
   const handleSaveAmount = async (amountMl: number, closeAfter = false) => {
-    if (saving || amountMl < 10 || amountMl > 5000) {
-      if (amountMl < 10 || amountMl > 5000) setError(t('trackers.water.invalidAmount'));
+    if (submitting.current) return;
+    if (amountMl < 10 || amountMl > 5000) {
+      setError(t('trackers.water.invalidAmount'));
       return;
     }
     try {
+      submitting.current = true;
       setSaving(true);
       setError(null);
       await onSave(amountMl);
@@ -186,8 +189,9 @@ export function CustomWaterModal({
       triggerWaterPulse();
       if (closeAfter) onClose();
     } catch {
-      setError(t('common.errorBody'));
+      setError(t('waterV1.saveFailed'));
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   };
@@ -212,14 +216,16 @@ export function CustomWaterModal({
   };
 
   const handleUndoLast = async () => {
-    if (!onUndo || saving || logs.length === 0) return;
+    if (!onUndo || submitting.current || logs.length === 0) return;
     try {
+      submitting.current = true;
       setSaving(true);
       setError(null);
       await onUndo();
     } catch {
-      setError(t('common.errorBody'));
+      setError(t('waterV1.saveFailed'));
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   };
@@ -407,7 +413,7 @@ export function CustomWaterModal({
         </View>
 
         {error ? (
-          <Text variant="meta" color="danger" accessibilityRole="alert">
+          <Text variant="meta" color="danger" accessibilityRole="alert" testID="water-save-error">
             {error}
           </Text>
         ) : null}

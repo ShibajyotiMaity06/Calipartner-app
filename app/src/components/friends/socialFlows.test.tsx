@@ -154,7 +154,8 @@ describe('real friend interface flows', () => {
     await act(async () => tree.unmount());
   });
 
-  it('Community tabs use real people, retain search, accept requests, and share the signed-in username', async () => {
+  it('Community lists search visible names and handles and clear stale searches when switching tabs', async () => {
+    const onMessages = vi.fn();
     const respond = vi.fn();
     const openProfile = vi.fn();
     const friends = {
@@ -180,6 +181,7 @@ describe('real friend interface flows', () => {
           friends={friends}
           onBack={vi.fn()}
           onEdit={vi.fn()}
+          onMessages={onMessages}
           onNotifications={vi.fn()}
         />,
       );
@@ -195,12 +197,31 @@ describe('real friend interface flows', () => {
     await act(async () =>
       tree.root.findByProps({ testID: 'community-tab-friends' }).props.onPress(),
     );
+    await act(async () => tree.root.findByProps({ testID: 'friends-messages' }).props.onPress());
+    expect(onMessages).toHaveBeenCalledOnce();
     expect(tree.root.findAllByProps({ testID: 'community-person-1' })).toHaveLength(0);
     expect(tree.root.findAllByProps({ testID: 'community-person-2' })).toHaveLength(1);
     await act(async () =>
       tree.root.findByProps({ testID: 'friend-username-search' }).props.onChangeText('@absent'),
     );
     expect(tree.root.findAllByProps({ testID: 'community-person-2' })).toHaveLength(0);
+    const search = (q: string) =>
+      act(async () =>
+        tree.root.findByProps({ testID: 'friend-username-search' }).props.onChangeText(q),
+      );
+    await search('  FRIEND 2  ');
+    expect(tree.root.findAllByProps({ testID: 'community-person-2' })).toHaveLength(1);
+    await search(' @FRIEND_2 ');
+    expect(tree.root.findAllByProps({ testID: 'community-person-2' })).toHaveLength(1);
+    await act(async () =>
+      tree.root.findByProps({ testID: 'community-tab-discover' }).props.onPress(),
+    );
+    await search('missing');
+    await act(async () =>
+      tree.root.findByProps({ testID: 'community-tab-friends' }).props.onPress(),
+    );
+    expect(tree.root.findByProps({ testID: 'friend-username-search' }).props.value).toBe('');
+    expect(tree.root.findAllByProps({ testID: 'community-person-2' })).toHaveLength(1);
     await act(async () => tree.root.findByProps({ testID: 'community-invite' }).props.onPress());
     expect(share).toHaveBeenCalledWith({ message: 'Find me on CaliPartner: @my_username' });
     await act(async () => tree.unmount());

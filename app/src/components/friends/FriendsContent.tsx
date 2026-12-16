@@ -85,11 +85,14 @@ function FriendsView({ embedded = false, onBack }: { embedded?: boolean; onBack?
               friends={friends}
               embedded={embedded}
               onBack={handleBack}
+              onMessages={() => router.navigate('/(tabs)/chat')}
               onEdit={() => setEditing(true)}
               onNotifications={() => router.push('/notifications/settings' as never)}
             />
             {friends.loading ? <LoadingState /> : null}
-            {friends.cached ? <Text variant="bodyS">{t('friends.cached')}</Text> : null}
+            {friends.cached && friends.inbox ? (
+              <Text variant="bodyS">{t('friends.cached')}</Text>
+            ) : null}
             {friends.error ? (
               <Text accessibilityRole="alert" color={colors.danger}>
                 {errorLabel}

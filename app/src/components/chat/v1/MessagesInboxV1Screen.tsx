@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import {
@@ -10,16 +10,23 @@ import {
   Text,
   borders,
   colors,
+  layout,
   radius,
   space,
 } from '@calipartner/ui/v1';
 import { useAuth } from '@/contexts/AuthContext';
 import { getDb } from '@/db';
+import { matchesPerson } from '@/components/friends/personSearch';
+import { useFriends } from '@/hooks/useFriends';
 import { useRooms } from '@/hooks/useRooms';
 import { t } from '@/i18n';
 import { getSupabase } from '@/lib/supabase';
 import { getChatMessages, getChatUnreadCount } from '@/services/chatService';
-import { listDirectThreads, type DirectThreadSummary } from '@/services/directMessageService';
+import {
+  getOrCreateDirectThread,
+  listDirectThreads,
+  type DirectThreadSummary,
+} from '@/services/directMessageService';
 import type { RoomSummary } from '@/types/rooms';
 
 function formatRelativeTime(iso: string | null | undefined): string {
@@ -35,8 +42,17 @@ function formatRelativeTime(iso: string | null | undefined): string {
 }
 
 export function MessagesInboxV1Screen(): React.JSX.Element {
-  const router = useRouter();
   const { user } = useAuth();
+  return <Inbox key={user?.id ?? 'guest'} owner={user?.id} />;
+}
+
+function Inbox({ owner }: { owner?: string }) {
+  const router = useRouter();
+  const friends = useFriends();
+  const opening = useRef(false);
+  const focus = useRef(0);
+  const [openingId, setOpeningId] = useState<string | null>(null);
+  const [openFailed, setOpenFailed] = useState(false);
   const { rooms, loading: roomsLoading, error: roomsError, refresh } = useRooms();
 
   const [tab, setTab] = useState<'squads' | 'direct'>('direct');
@@ -50,7 +66,7 @@ export function MessagesInboxV1Screen(): React.JSX.Element {
   >({});
 
   const loadDirect = useCallback(async () => {
-    if (!user?.id) {
+    if (!owner) {
       setDirectThreads([]);
       setDirectLoading(false);
       return;
@@ -60,17 +76,20 @@ export function MessagesInboxV1Screen(): React.JSX.Element {
     try {
       const rows = await listDirectThreads();
       setDirectThreads(rows);
-    } catch (err) {
-      setDirectError(err instanceof Error ? err.message : t('common.errorBody'));
+    } catch {
+      setDirectError(t('messagesV1.listFailed'));
     } finally {
       setDirectLoading(false);
     }
-  }, [user?.id]);
+  }, [owner]);
 
   useFocusEffect(
     useCallback(() => {
       void refresh();
       void loadDirect();
+      return () => {
+        focus.current++;
+      };
     }, [loadDirect, refresh]),
   );
 
@@ -86,7 +105,7 @@ export function MessagesInboxV1Screen(): React.JSX.Element {
         rooms.map(async (room) => {
           try {
             const [messages, unread] = await Promise.all([
-              getChatMessages(getSupabase(), db, room.id, { limit: 1, ownerId: user?.id }),
+              getChatMessages(getSupabase(), db, room.id, { limit: 1, ownerId: owner }),
               getChatUnreadCount(getSupabase(), room.id),
             ]);
             const last = messages.at(-1);
@@ -110,7 +129,7 @@ export function MessagesInboxV1Screen(): React.JSX.Element {
     return () => {
       active = false;
     };
-  }, [rooms, user?.id]);
+  }, [rooms, owner]);
 
   const normalizedQuery = query.trim().toLowerCase();
 
@@ -123,10 +142,34 @@ export function MessagesInboxV1Screen(): React.JSX.Element {
     if (!normalizedQuery) return directThreads;
     return directThreads.filter(
       (d) =>
-        d.partner_name.toLowerCase().includes(normalizedQuery) ||
+        matchesPerson(normalizedQuery, d.partner_name, d.partner_username) ||
         (d.last_message ?? '').toLowerCase().includes(normalizedQuery),
     );
   }, [directThreads, normalizedQuery]);
+
+  // An accepted friendship does not create a chat until someone opens it.
+  // Compare against every thread, including those filtered out of this search.
+  const started = new Set(directThreads.map((thread) => thread.partner_id));
+  const unstarted = (friends.inbox?.friends ?? []).filter(
+    (person) =>
+      !started.has(person.id) && matchesPerson(normalizedQuery, person.nickname, person.username),
+  );
+  const startConversation = async (partner: string) => {
+    if (opening.current || !owner) return;
+    const current = focus.current;
+    opening.current = true;
+    setOpeningId(partner);
+    setOpenFailed(false);
+    try {
+      const threadId = await getOrCreateDirectThread(partner, 'friends');
+      if (current === focus.current) router.push(`/messages/${threadId}` as never);
+    } catch {
+      if (current === focus.current) setOpenFailed(true);
+    } finally {
+      opening.current = false;
+      setOpeningId(null);
+    }
+  };
 
   const openRoom = (room: RoomSummary) => {
     router.push({
@@ -136,7 +179,7 @@ export function MessagesInboxV1Screen(): React.JSX.Element {
   };
 
   return (
-    <ScreenWrapper testID="messages-inbox-v1">
+    <ScreenWrapper padded={false} testID="messages-inbox-v1">
       <View style={styles.headerRow}>
         <Text variant="displayL" color={colors.textHi}>
           {t('messagesV1.title')}
@@ -174,7 +217,10 @@ export function MessagesInboxV1Screen(): React.JSX.Element {
             { value: 'direct', label: t('messagesV1.tabDirect') },
           ]}
           value={tab}
-          onChange={(val) => setTab(val as 'squads' | 'direct')}
+          onChange={(val) => {
+            setTab(val as 'squads' | 'direct');
+            setQuery('');
+          }}
           testID="messages-segmented"
         />
       </View>
@@ -182,23 +228,27 @@ export function MessagesInboxV1Screen(): React.JSX.Element {
       <ScrollView contentContainerStyle={styles.scrollContent}>
         {tab === 'direct' ? (
           <>
-            {directLoading && directThreads.length === 0 ? (
-              <View style={styles.centerState}>
-                <ActivityIndicator color={colors.apricot} />
-              </View>
-            ) : directError ? (
+            {directError || friends.error ? (
               <Card>
-                <Text variant="meta" color={colors.danger}>
-                  {directError}
+                <Text variant="meta" color={colors.danger} accessibilityRole="alert">
+                  {directError || t('friends.genericError')}
                 </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  testID="retry-direct-inbox"
+                  style={styles.link}
+                  onPress={() => {
+                    void loadDirect();
+                    void friends.refresh();
+                  }}
+                >
+                  <Text variant="label" color={colors.apricot}>
+                    {t('common.retry')}
+                  </Text>
+                </Pressable>
               </Card>
-            ) : filteredDirect.length === 0 ? (
-              <Card>
-                <Text variant="body" color={colors.textMid}>
-                  {t('messagesV1.emptyDirect')}
-                </Text>
-              </Card>
-            ) : (
+            ) : null}
+            {filteredDirect.length > 0 ? (
               <Card style={styles.listCard}>
                 {filteredDirect.map((item, idx) => {
                   const initial = item.partner_name.slice(0, 1).toUpperCase() || 'P';
@@ -244,8 +294,78 @@ export function MessagesInboxV1Screen(): React.JSX.Element {
                   );
                 })}
               </Card>
+            ) : null}
+            {openFailed ? (
+              <Text
+                variant="meta"
+                color={colors.danger}
+                accessibilityRole="alert"
+                testID="open-friend-error"
+              >
+                {t('messagesV1.openFailed')}
+              </Text>
+            ) : null}
+            {unstarted.length > 0 && (
+              <>
+                <Text variant="rowTitle" color="textHi" accessibilityRole="header">
+                  {t('messagesV1.newConversation')}
+                </Text>
+                <Card style={styles.listCard}>
+                  {unstarted.map((person, idx) => {
+                    const name = person.nickname || person.username;
+                    return (
+                      <Pressable
+                        key={person.id}
+                        disabled={openingId != null}
+                        accessibilityRole="button"
+                        accessibilityLabel={t('messagesV1.startChat', { name })}
+                        onPress={() => void startConversation(person.id)}
+                        style={[styles.threadRow, idx > 0 && styles.threadDivider]}
+                        testID={`direct-friend-${person.id}`}
+                      >
+                        <View style={[styles.avatarCircle, styles.avatarMuted]}>
+                          <Text variant="rowTitle" color={colors.textHi}>
+                            {name.slice(0, 1).toUpperCase()}
+                          </Text>
+                        </View>
+                        <View style={styles.threadMain}>
+                          <Text variant="body" color={colors.textHi}>
+                            {name}
+                          </Text>
+                          <Text variant="meta" color={colors.textMid}>
+                            @{person.username}
+                          </Text>
+                        </View>
+                        {openingId === person.id && <ActivityIndicator color={colors.apricot} />}
+                      </Pressable>
+                    );
+                  })}
+                </Card>
+              </>
             )}
-
+            {directLoading || friends.loading ? (
+              <ActivityIndicator
+                style={styles.centerState}
+                color={colors.apricot}
+                accessibilityLabel={t('common.loading')}
+              />
+            ) : !directError && !friends.error && !filteredDirect.length && !unstarted.length ? (
+              <Card>
+                <Text variant="body" color={colors.textMid}>
+                  {t(normalizedQuery ? 'community.noMatches' : 'messagesV1.emptyDirect')}
+                </Text>
+              </Card>
+            ) : null}
+            <Pressable
+              accessibilityRole="button"
+              style={styles.link}
+              testID="messages-open-friends"
+              onPress={() => router.push('/friends?tab=connections' as never)}
+            >
+              <Text variant="label" color={colors.apricot}>
+                {t('messagesV1.viewFriends')}
+              </Text>
+            </Pressable>
             <Text variant="micro" color={colors.textLo} style={styles.helperText}>
               {t('messagesV1.directHelper')}
             </Text>
@@ -346,7 +466,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: space.lg,
-    paddingBottom: space.xxl,
+    paddingBottom: layout.tabBarClearance,
     gap: space.md,
   },
   centerState: {
@@ -397,6 +517,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     backgroundColor: colors.apricot,
   },
+  link: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   helperText: {
     paddingHorizontal: space.xs,
     paddingTop: space.xs,

@@ -357,6 +357,21 @@ it('opens the Squad Member sheet when tapping a member on Today without leaving 
   expect(state.push).not.toHaveBeenCalled();
   expect(state.navigate).not.toHaveBeenCalled();
 });
+it('opens the invite picker directly instead of sharing a code without a choice', async () => {
+  state.paid = true;
+  await act(async () => {
+    tree = create(<RoomScreen />);
+  });
+  await act(async () =>
+    tree.root.findByProps({ testID: 'btn-squad-invite-friends' }).props.onPress(),
+  );
+  const picker = tree.root.findByType('InviteUserModal' as React.ElementType);
+  expect(picker.props.roomId).toBe('room');
+  expect(picker.props.friends).toEqual([]);
+  expect(picker.props.hostOnly).toBe(false);
+  expect(tree.root.findByProps({ testID: 'btn-squad-share-code' })).toBeDefined();
+});
+
 it('opens the tagged room directly in paid chat and passes its exact message ID', async () => {
   state.paid = true;
   state.params = { room: 'room', tab: 'chat', mention: 'old-message' };

@@ -28,11 +28,6 @@ vi.mock('@/lib/secureStore', () => ({
 }));
 
 vi.mock('@/lib/supabase', () => ({
-  AUTH_STORAGE_KEY: 'auth-token',
-  sessionStorage: {
-    getItem: async () =>
-      JSON.stringify({ user: { id: state.actor }, refresh_token: 'refresh-token' }),
-  },
   getSupabase: () => ({
     auth: { getUser: async () => ({ data: { user: { id: state.actor } } }) },
     rpc: state.rpc,
@@ -58,7 +53,7 @@ vi.mock('@/lib/supabase', () => ({
 }));
 
 import { flushOfflineQueue, loadAccountTable, saveRemote } from './accountDataService';
-import { clearOfflineWrites, readOfflineWrites } from './offlineQueueService';
+import { clearOfflineWrites, enqueueOfflineWrites, readOfflineWrites } from './offlineQueueService';
 import { logWater } from './waterService';
 import { logWeight } from './weightService';
 import { logWorkoutExercise } from './workoutLogService';
@@ -102,64 +97,95 @@ afterEach(() => {
   connections.splice(0).forEach((c) => c.close());
 });
 
-describe('offline manual logging and reconnect sync', () => {
-  it('saves manual macro/food, weight, water, and workout logs locally offline and flushes idempotently online', async () => {
+describe('signed-in logging and recovery of previously queued entries', () => {
+  it('rolls back offline weight, water and multi-row workout saves and rejects direct writes', async () => {
     const { db, sql } = openMemoryDb();
-
-    await logWeight(db, 'owner-1', 72.4, '2026-12-07', undefined, null, '2026-12-07', 'wt-uuid-1');
-    await logWater(db, 'owner-1', 350, '2026-12-07', 'wa-uuid-1');
-    await logWorkoutExercise(db, {
-      userId: 'owner-1',
-      localDate: '2026-12-07',
-      exerciseName: 'Bench Press',
-      durationMinutes: 25,
-      sets: [{ reps: 10, weightKg: 60 }],
-    });
-    await saveRemote(db, {
-      id: 'fe-uuid-1',
-      entity: 'food_entries',
-      operation: 'upsert',
-      payload: {
+    await expect(
+      logWeight(db, 'owner-1', 72.4, '2026-12-07', undefined, null, '2026-12-07', 'wt-uuid-1'),
+    ).rejects.toThrow('NETWORK_UNAVAILABLE');
+    await expect(logWater(db, 'owner-1', 350, '2026-12-07')).rejects.toThrow('NETWORK_UNAVAILABLE');
+    await expect(
+      logWorkoutExercise(db, {
+        userId: 'owner-1',
+        localDate: '2026-12-07',
+        exerciseName: 'Bench Press',
+        durationMinutes: 25,
+        sets: [{ reps: 10, weightKg: 60 }],
+      }),
+    ).rejects.toThrow('NETWORK_UNAVAILABLE');
+    await expect(
+      saveRemote(db, {
         id: 'fe-uuid-1',
-        user_id: 'owner-1',
-        local_date: '2026-12-07',
-        calories: 520,
-      },
-    });
-
+        entity: 'food_entries',
+        operation: 'upsert',
+        payload: {
+          id: 'fe-uuid-1',
+          user_id: 'owner-1',
+          local_date: '2026-12-07',
+          calories: 520,
+        },
+      }),
+    ).rejects.toThrow('NETWORK_UNAVAILABLE');
+    expect(sql.prepare('SELECT id FROM local_weight_logs').all()).toEqual([]);
+    expect(sql.prepare('SELECT id FROM local_water_logs').all()).toEqual([]);
+    expect(sql.prepare('SELECT id FROM local_workouts').all()).toEqual([]);
+    expect(sql.prepare('SELECT id FROM local_workout_exercises').all()).toEqual([]);
+    expect(sql.prepare('SELECT id FROM local_workout_sets').all()).toEqual([]);
+    expect(await readOfflineWrites('owner-1')).toEqual([]);
+    state.offline = false;
+    expect(await flushOfflineQueue()).toBe(0);
     expect(state.rpc).not.toHaveBeenCalled();
-    expect(sql.prepare('SELECT weight_kg FROM local_weight_logs').all()).toEqual([
-      { weight_kg: 72.4 },
-    ]);
+    await logWater(db, 'owner-1', 350, '2026-12-07');
+    expect(state.rpc).toHaveBeenCalledTimes(1);
     expect(sql.prepare('SELECT amount_ml FROM local_water_logs').all()).toEqual([
       { amount_ml: 350 },
     ]);
-    expect(sql.prepare('SELECT name FROM local_workouts').all()).toEqual([{ name: 'Bench Press' }]);
+  });
 
-    const queued = await readOfflineWrites('owner-1');
-    expect(queued.map((item) => item.entity)).toEqual([
-      'weight_logs',
-      'water_logs',
-      'workouts',
-      'workout_exercises',
-      'workout_sets',
-      'food_entries',
-    ]);
+  it('does not start an offline write when the adapter lacks transaction support', async () => {
+    const { db, sql } = openMemoryDb();
+    delete db.withTransactionAsync;
+    await expect(logWater(db, 'owner-1', 350, '2026-12-07')).rejects.toThrow('NETWORK_UNAVAILABLE');
+    expect(sql.prepare('SELECT id FROM local_water_logs').all()).toEqual([]);
+    expect(state.rpc).not.toHaveBeenCalled();
+  });
 
-    // Bring internet back -> flush automatically syncs queued writes cleanly
+  it('keeps a legacy queue on RPC failure and retries the original IDs only for its owner', async () => {
+    const batch: RemoteWrite[] = ['wt-uuid-1', 'wt-uuid-2'].map((id) => ({
+      id,
+      entity: 'weight_logs',
+      operation: 'upsert',
+      payload: { id, user_id: 'owner-1', weight_kg: 72.4 },
+    }));
+    await enqueueOfflineWrites('owner-1', batch);
+    expect(await flushOfflineQueue()).toBe(0);
     state.offline = false;
-    const flushedCount = await flushOfflineQueue();
-    expect(flushedCount).toBe(6);
-    expect(state.rpc).toHaveBeenCalledTimes(1);
-    const rpcChanges = state.rpc.mock.calls[0]![1].p_changes as RemoteWrite[];
-    expect(rpcChanges).toHaveLength(6);
-    expect(rpcChanges.find((c) => c.id === 'wt-uuid-1')?.entity).toBe('weight_logs');
+    state.actor = 'owner-2';
+    expect(await flushOfflineQueue(undefined, 'owner-1')).toBe(0);
+    expect(state.rpc).not.toHaveBeenCalled();
+    state.actor = 'owner-1';
+    state.rpc.mockResolvedValueOnce({ error: new Error('request failed') });
+    await expect(flushOfflineQueue()).rejects.toThrow('request failed');
+    expect(await readOfflineWrites('owner-1')).toEqual(batch);
+    expect(await flushOfflineQueue()).toBe(2);
+    expect(await flushOfflineQueue()).toBe(0);
+    expect(state.rpc).toHaveBeenCalledTimes(2);
+    for (const call of state.rpc.mock.calls) {
+      expect(call).toEqual(['save_tracking_changes', { p_changes: batch }]);
+    }
     expect(await readOfflineWrites('owner-1')).toEqual([]);
   });
 
   it('flushes pending offline logs before loadAccountTable replaces local cache rows', async () => {
     const { db, sql } = openMemoryDb();
-    await logWeight(db, 'owner-1', 73.1, '2026-12-07', undefined, null, '2026-12-07', 'wt-uuid-2');
+    await enqueueOfflineWrites('owner-1', [
+      {
+        id: 'wt-uuid-2',
+        entity: 'weight_logs',
+        operation: 'upsert',
+        payload: { id: 'wt-uuid-2', user_id: 'owner-1', weight_kg: 73.1, local_date: '2026-12-07' },
+      },
+    ]);
     expect(await readOfflineWrites('owner-1')).toHaveLength(1);
 
     state.offline = false;

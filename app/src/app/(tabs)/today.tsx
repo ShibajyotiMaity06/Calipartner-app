@@ -414,7 +414,7 @@ export default function TodayScreen() {
           onEditTracking={
             tracking.loading || tracking.error ? undefined : () => setEditingTracking(true)
           }
-          onQuickAddWater={() => void water.addWater(250)}
+          onQuickAddWater={() => water.addWater(250)}
           onOpenWater={() => setShowWaterModal(true)}
         />
 

@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import {
   DEFAULT_PARTNER_FILTERS,
   filterAndRankPartners,
@@ -7,7 +8,9 @@ import {
 } from '@calipartner/core';
 import { getDb } from '@/db';
 import { getSupabase } from '@/lib/supabase';
-import { respondFriendRequest, sendFriendRequest } from './friendsService';
+import { loadFriendInbox, respondFriendRequest, sendFriendRequest } from './friendsService';
+import { getOrCreateDirectThread } from './directMessageService';
+import { invalidateRequestInboxes } from './requestInboxEvents';
 
 export type PartnerFinderBrowseResult = {
   candidates: PartnerCandidate[];
@@ -71,30 +74,25 @@ export async function likePartnerCandidate(
 ): Promise<PartnerLikeResult> {
   const supabase = getSupabase();
   const db = await getDb();
-  const { data: inboxData } = await supabase.rpc('get_friend_inbox');
-  const incoming = Array.isArray((inboxData as { incoming?: unknown[] } | null)?.incoming)
-    ? ((inboxData as { incoming: Array<{ id: string; requester_id: string }> }).incoming ?? [])
-    : [];
-  const existingReq = incoming.find((item) => item.requester_id === targetId);
-
-  if (existingReq) {
-    await respondFriendRequest(db, userId, existingReq.id, 'accept');
-    const { data: threadData, error: threadError } = await supabase.rpc(
-      'get_or_create_direct_thread',
-      {
-        p_partner_id: targetId,
-        p_matched_via: 'partner_finder',
-      },
-    );
-    if (threadError) {
-      return { matched: true, threadId: null };
+  // A request may arrive after the candidate was fetched. Inbox rows identify
+  // the other person by id and the relationship itself by request_id.
+  const { data: inbox } = await loadFriendInbox(db, supabase, userId, true);
+  const incoming = inbox.incoming.find((person) => person.id === targetId);
+  if (incoming) {
+    if (!incoming.request_id) throw new Error(t('friends.actionUnconfirmed'));
+    await respondFriendRequest(db, userId, incoming.request_id, 'accept');
+  } else if (!inbox.friends.some((person) => person.id === targetId)) {
+    const result = await sendFriendRequest(db, userId, targetId);
+    const status = (result.data as { status?: string } | null)?.status;
+    if (status === 'pending') {
+      invalidateRequestInboxes();
+      return { matched: false, threadId: null };
     }
-    const threadId = (threadData as { thread_id?: string } | null)?.thread_id ?? null;
-    return { matched: true, threadId };
+    if (status !== 'accepted') throw new Error(t('friends.actionUnconfirmed'));
   }
-
-  await sendFriendRequest(db, userId, targetId);
-  return { matched: false, threadId: null };
+  invalidateRequestInboxes();
+  const threadId = await getOrCreateDirectThread(targetId, 'partner_finder').catch(() => null);
+  return { matched: true, threadId };
 }
 
 export async function updatePartnerFinderProfile(input: {

@@ -176,7 +176,7 @@ export function HomeSquads({
             icon={
               <Ionicons name="person-add-outline" size={homeLayout.iconSize} color={dark.textMid} />
             }
-            onPress={() => router.push('/friends' as Href)}
+            onPress={() => router.push('/friends?tab=connections' as Href)}
             style={styles.smallAction}
             accessibilityRole="button"
             accessibilityLabel={t('socialUpdate.addFriends')}

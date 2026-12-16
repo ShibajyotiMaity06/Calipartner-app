@@ -144,6 +144,7 @@ export default function RoomScreen() {
     ? (roomsHook.rooms.find((item) => item.id === params.room) ?? null)
     : (roomsHook.rooms[0] ?? null);
   const roomId = room?.id ?? null;
+  const inviteBlocked = Boolean(room?.is_solo_free && !hasActiveAccess && !isTrial);
 
   const { snapshot, refresh: refreshSnapshot } = useRoomSnapshot(roomId, visible, { pageSize: 20 });
   const { isOnline } = useNetworkStatus();
@@ -272,12 +273,16 @@ export default function RoomScreen() {
       entryFromHome.current = params.returnTo === 'home';
       setModal('connect');
       router.setParams({ action: undefined });
+    } else if (params.action === 'invite' && roomId) {
+      entryFromHome.current = params.returnTo === 'home';
+      setModal(inviteBlocked ? 'inviteGate' : 'invite');
+      router.setParams({ action: undefined });
     } else if (params.action === 'join') {
       entryFromHome.current = params.returnTo === 'home';
       setModal('join');
       router.setParams({ action: undefined });
     }
-  }, [params.action, params.returnTo, router]);
+  }, [params.action, params.returnTo, router, roomId, inviteBlocked]);
 
   useEffect(() => {
     if (params.tab === 'chat' && roomId) {
@@ -293,7 +298,13 @@ export default function RoomScreen() {
     modal !== null || report !== null || block !== null || activeMemberSheet !== null,
     () => {
       if (activeMemberSheet) setActiveMemberSheet(null);
-      else if (modal === 'connect' || modal === 'join') closeEntry();
+      else if (
+        modal === 'connect' ||
+        modal === 'join' ||
+        modal === 'invite' ||
+        modal === 'inviteGate'
+      )
+        closeEntry();
       else {
         setModal(null);
         setReport(null);
@@ -679,7 +690,7 @@ export default function RoomScreen() {
               <SquadInviteCardV1
                 room={room}
                 currentUserId={user?.id}
-                inviteBlocked={Boolean(room.is_solo_free && !hasActiveAccess && !isTrial)}
+                inviteBlocked={inviteBlocked}
                 onRequireInviteAccess={() => setModal('inviteGate')}
                 onInviteModal={() => setModal('invite')}
               />
@@ -756,7 +767,7 @@ export default function RoomScreen() {
             entryFromHome.current = false;
             router.setParams({ returnTo: undefined });
             setModal(null);
-            router.push('/friends' as Href);
+            router.push('/friends?tab=connections' as Href);
           }}
           onOpenPaywall={() => setModal('paywall')}
           onStartTrialSquad={async (name, ids, companionId) => {
@@ -938,14 +949,32 @@ export default function RoomScreen() {
             setTakeoverTarget({ roomId: room.id, name: room.name });
             setModal('paywall');
           }}
-          onClose={() => setModal(null)}
+          onClose={closeEntry}
         />
       )}
       {modal === 'invite' && room && (
         <InviteUserModal
+          key={room.id + ':' + user?.id}
           visible
           roomId={room.id}
-          onClose={() => setModal(null)}
+          friends={friends.inbox?.friends ?? []}
+          loading={friends.loading}
+          error={Boolean(friends.error)}
+          members={[profile?.username, ...members.map((member) => member.username)].filter(
+            (v): v is string => Boolean(v),
+          )}
+          pending={requests.outgoing
+            .filter(
+              (request) =>
+                request.room_id === room.id &&
+                request.type === 'invitation' &&
+                request.status === 'pending',
+            )
+            .map((request) => request.recipient_id)
+            .filter((v): v is string => Boolean(v))}
+          hostOnly={room.who_can_invite === 'host_only' && room.role !== 'host'}
+          onRetry={() => void friends.refresh()}
+          onClose={closeEntry}
           onSearchUsers={requests.searchUsers}
           onSendInvitation={requests.sendInvitation}
         />

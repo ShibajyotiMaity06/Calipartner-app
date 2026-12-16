@@ -131,6 +131,7 @@ import {
   TransferOwnershipModalV1,
   TrialEndingSheetV1,
 } from './SquadTrialModalsV1';
+import { SquadConnectModal } from './SquadConnectModal';
 import { JoinByCodeModal } from './JoinByCodeModal';
 import { LockedRoomPausedState } from './LockedRoomPausedState';
 import { HomeSoftPromptCardV1, LockedFeatureSheetV1 } from '@/components/home/SoftPromptV1';
@@ -159,6 +160,54 @@ describe('Squad trial, pause, ownership transfer & soft prompt v1 flows', () => 
       });
       tree = undefined;
     }
+  });
+
+  it('passes friend loading and retry through the real squad creation wrapper and lists every connection', async () => {
+    const retry = vi.fn();
+    const base = {
+      visible: true,
+      isPlusOrPro: true,
+      onCreateSquad: vi.fn(),
+      onOpenPaywall: vi.fn(),
+      onJoinSquad: vi.fn(),
+      onClose: vi.fn(),
+      onRetry: retry,
+    };
+    await act(async () => {
+      tree = create(<SquadConnectModal {...base} loading />);
+    });
+    expect(tree!.root.findByProps({ testID: 'squad-friends-loading' })).toBeDefined();
+    await act(async () => {
+      tree!.update(<SquadConnectModal {...base} error />);
+    });
+    await act(async () => {
+      tree!.root.findByProps({ testID: 'squad-retry-friends' }).props.onPress();
+    });
+    expect(retry).toHaveBeenCalledOnce();
+    const people = Array.from({ length: 5 }, (_, i) => ({
+      id: 'u' + i,
+      username: 'trail_' + i,
+      nickname: 'Friend ' + i,
+      relationship: 'friends' as const,
+      avatar_url: null,
+      request_id: 'req' + i,
+      is_public: false,
+      training_style: '',
+      bio: '',
+      instagram_handle: '',
+      website_url: '',
+    }));
+    await act(async () => {
+      tree!.update(<SquadConnectModal {...base} friends={people} />);
+    });
+    for (const person of people)
+      expect(tree!.root.findByProps({ testID: 'friend-chip-' + person.id })).toBeDefined();
+    await act(async () => {
+      tree!.root.findByProps({ testID: 'friend-chip-u4' }).props.onPress();
+    });
+    expect(
+      tree!.root.findByProps({ testID: 'friend-chip-u4' }).props.accessibilityState.checked,
+    ).toBe(true);
   });
 
   it('Screen 131: lets Free users start a no-card 7-day trial squad or switch to code/Pro', async () => {

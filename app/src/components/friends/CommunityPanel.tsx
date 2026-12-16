@@ -17,6 +17,7 @@ import { useFriendDiscovery } from '@/hooks/useFriendDiscovery';
 import type { useFriends } from '@/hooks/useFriends';
 import { t } from '@/i18n';
 import { LoadingState } from '@/components/LoadingState';
+import { matchesPerson } from './personSearch';
 import { FriendActions } from './FriendActions';
 
 type FriendsState = ReturnType<typeof useFriends>;
@@ -29,6 +30,7 @@ export function CommunityPanel({
   onEdit,
   onBack,
   onNotifications,
+  onMessages,
 }: {
   friends: FriendsState;
   initialTab?: Tab;
@@ -36,6 +38,7 @@ export function CommunityPanel({
   onEdit: () => void;
   onBack: () => void;
   onNotifications: () => void;
+  onMessages?: () => void;
 }) {
   const { colors } = useTheme();
   const [tab, setTab] = useState<Tab>(initialTab);
@@ -45,7 +48,7 @@ export function CommunityPanel({
   const [resolved, setResolved] = useState(new Set<string>());
   const [actionStatus, setActionStatus] = useState('');
   const friendshipKey = (person: SocialProfile) => `${person.id}:${person.request_id ?? ''}`;
-  const discovery = useFriendDiscovery(null, query);
+  const discovery = useFriendDiscovery(null, tab === 'discover' ? query.trim() : '');
   const incoming = friends.inbox?.incoming ?? [];
   const outgoing = friends.inbox?.outgoing ?? [];
   const connected = (friends.inbox?.friends ?? []).filter(
@@ -62,7 +65,7 @@ export function CommunityPanel({
   ).filter(
     (person) =>
       !resolved.has(friendshipKey(person)) &&
-      (!query || person.username.toLowerCase().includes(query.replace(/^@/, '').toLowerCase())),
+      matchesPerson(query, person.nickname, person.username),
   );
   const iconButton = (
     icon: React.ComponentProps<typeof Ionicons>['name'],
@@ -143,8 +146,10 @@ export function CommunityPanel({
         <TextInput
           value={query}
           onChangeText={setQuery}
-          accessibilityLabel={t('friends.searchLabel')}
-          placeholder={t('community.search')}
+          accessibilityLabel={t(
+            tab === 'discover' ? 'community.search' : 'community.searchFriends',
+          )}
+          placeholder={t(tab === 'discover' ? 'community.search' : 'community.searchFriends')}
           placeholderTextColor={colors.textLo}
           autoCapitalize="none"
           autoCorrect={false}
@@ -155,6 +160,14 @@ export function CommunityPanel({
             { fontFamily: inputTypography.body.fontFamily },
           ]}
         />
+        {query
+          ? iconButton(
+              'close-circle-outline',
+              t('community.clearSearch'),
+              () => setQuery(''),
+              'clear-friend-search',
+            )
+          : null}
       </View>
       <View style={[styles.tabBar, { borderBottomColor: colors.hairline }]} testID="community-tab">
         {(['friends', 'requests', 'discover'] as const).map((value) => {
@@ -165,7 +178,11 @@ export function CommunityPanel({
           return (
             <Pressable
               key={value}
-              onPress={() => setTab(value)}
+              onPress={() => {
+                setTab(value);
+                setQuery('');
+                if (value !== 'discover') void friends.refresh?.();
+              }}
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
               testID={`community-tab-${value}`}
@@ -193,7 +210,10 @@ export function CommunityPanel({
             return (
               <Pressable
                 key={value}
-                onPress={() => setRequestTab(value)}
+                onPress={() => {
+                  setRequestTab(value);
+                  setQuery('');
+                }}
                 accessibilityRole="button"
                 testID={`community-requests-${value}`}
                 style={[
@@ -225,19 +245,37 @@ export function CommunityPanel({
           accessibilityRole="header"
         >
           {t(
-            tab === 'discover'
-              ? query.trim()
-                ? 'compactProfile.searchResults'
-                : 'compactProfile.searchResults'
+            tab === 'discover' || query.trim()
+              ? 'compactProfile.searchResults'
               : tab === 'friends'
                 ? 'community.friendsCount'
                 : 'community.requestsCount',
             { count: people.length },
           )}
         </Text>
-        <Text variant="bodyS" fontSet="onboarding" color={colors.textLo}>
-          {t('community.tapProfile')}
-        </Text>
+        {tab === 'friends' && onMessages ? (
+          <Pressable
+            onPress={onMessages}
+            accessibilityRole="button"
+            accessibilityLabel={t('messagesV1.title')}
+            style={[styles.row, styles.messages]}
+            testID="friends-messages"
+          >
+            <Ionicons name="chatbubble-outline" size={layout.icon} color={colors.textMid} />
+            <Text
+              variant="bodyS"
+              fontSet="onboarding"
+              color={colors.textHi}
+              style={styles.messageText}
+            >
+              {t('messagesV1.title')}
+            </Text>
+          </Pressable>
+        ) : (
+          <Text variant="bodyS" fontSet="onboarding" color={colors.textLo}>
+            {t('community.tapProfile')}
+          </Text>
+        )}
       </View>
       {tab === 'discover' && discovery.loading ? <LoadingState /> : null}
       {tab === 'discover' && !query.trim() && (
@@ -264,7 +302,9 @@ export function CommunityPanel({
         <Text color={colors.textMid}>
           {t(
             query
-              ? 'friends.searchEmpty'
+              ? tab === 'discover'
+                ? 'friends.searchEmpty'
+                : 'community.noMatches'
               : tab === 'discover'
                 ? 'foodPolish.suggestionsEmpty'
                 : tab === 'friends'
@@ -455,9 +495,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 36,
+    minHeight: layout.touch,
   },
   flex: { flex: 1 },
+  messages: { minHeight: layout.touch, maxWidth: '100%' },
+  messageText: { flexShrink: 1 },
   heading: {
     flexGrow: 1,
     flexShrink: 0,

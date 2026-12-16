@@ -353,6 +353,10 @@ describe('You, Billing, Visibility, Search Everything & Quick Add v1', () => {
       tree!.root.findByProps({ testID: 'you-settings-button' }).props.onPress();
     });
     expect(mocks.routerPush).toHaveBeenCalledWith('/settings');
+    await act(async () => {
+      tree!.root.findByProps({ testID: 'you-explore-friends' }).props.onPress();
+    });
+    expect(mocks.routerPush).toHaveBeenCalledWith('/friends?tab=connections');
 
     mocks.tier = 'pro';
     await act(async () => {
@@ -472,10 +476,21 @@ describe('You, Billing, Visibility, Search Everything & Quick Add v1', () => {
 
     expect(tree!.root.findByProps({ testID: 'search-jump-recipes' })).toBeDefined();
     expect(tree!.root.findByProps({ testID: 'search-jump-programs' })).toBeDefined();
-    await act(async () => {
+    const addWater = () =>
       tree!.root.findByProps({ testID: 'search-action-water' }).props.onPress();
+    mocks.logWater.mockRejectedValueOnce(new Error('NETWORK_UNAVAILABLE'));
+    onClose.mockClear();
+    await act(async () => {
+      await Promise.all([addWater(), addWater()]);
     });
     expect(mocks.logWater).toHaveBeenCalledOnce();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(tree!.root.findByProps({ testID: 'search-water-error' }).props.accessibilityRole).toBe(
+      'alert',
+    );
+    await act(async () => addWater());
+    expect(mocks.logWater).toHaveBeenCalledTimes(2);
+    expect(onClose).toHaveBeenCalledOnce();
 
     await act(async () => {
       tree!.root.findByProps({ testID: 'search-everything-input' }).props.onChangeText('Salmon');
@@ -493,9 +508,21 @@ describe('You, Billing, Visibility, Search Everything & Quick Add v1', () => {
     });
     await act(async () => {
       tree!.root.findByProps({ testID: 'quick-add-weight' }).props.onPress();
-      tree!.root.findByProps({ testID: 'quick-add-water' }).props.onPress();
+    });
+    const addWater = () => tree!.root.findByProps({ testID: 'quick-add-water' }).props.onPress();
+    onSelect.mockRejectedValueOnce(new Error('NETWORK_UNAVAILABLE'));
+    await act(async () => {
+      addWater();
+      addWater();
+    });
+    expect(
+      tree!.root.findByProps({ testID: 'quick-add-water-error' }).props.accessibilityRole,
+    ).toBe('alert');
+    await act(async () => addWater());
+    expect(tree!.root.findAllByProps({ testID: 'quick-add-water-error' })).toHaveLength(0);
+    await act(async () => {
       tree!.root.findByProps({ testID: 'quick-add-scan' }).props.onPress();
     });
-    expect(onSelect.mock.calls.map(([a]) => a)).toEqual(['weight', 'water', 'scan']);
+    expect(onSelect.mock.calls.map(([a]) => a)).toEqual(['weight', 'water', 'water', 'scan']);
   });
 });

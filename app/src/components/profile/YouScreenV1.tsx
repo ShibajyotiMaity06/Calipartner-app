@@ -167,6 +167,14 @@ export function YouScreenV1(): React.JSX.Element {
       testID: 'you-explore-companions',
     },
     {
+      id: 'friends',
+      title: t('community.friends'),
+      subtitle: t('community.friendsSummary'),
+      icon: <UsersIcon size={18} color={colors.textMid} />,
+      onPress: () => router.push('/friends?tab=connections' as Href),
+      testID: 'you-explore-friends',
+    },
+    {
       id: 'partner-finder',
       title: t('youV1.explorePartnerFinder'),
       subtitle: t('youV1.explorePartnerFinderSub'),

@@ -64,7 +64,7 @@ it('uses actual pair and 20-person counts, opens the selected squad and scrolls 
     params: { action: 'create', returnTo: 'home' },
   });
   renderer.root.findByProps({ testID: 'home-open-friends' }).props.onPress();
-  expect(state.push).toHaveBeenLastCalledWith('/friends');
+  expect(state.push).toHaveBeenLastCalledWith('/friends?tab=connections');
   expect(state.push).toHaveBeenCalledTimes(3);
 });
 it('shows empty, loading and retry states without inventing a squad', async () => {

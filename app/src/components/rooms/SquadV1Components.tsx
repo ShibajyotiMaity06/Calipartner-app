@@ -405,7 +405,7 @@ export function SquadInviteCardV1({
 }): React.JSX.Element {
   const [copied, setCopied] = useState(false);
 
-  const handleInvite = async () => {
+  const shareCode = async () => {
     if (inviteBlocked && onRequireInviteAccess) {
       onRequireInviteAccess();
       return;
@@ -419,10 +419,10 @@ export function SquadInviteCardV1({
     }
     try {
       await Share.share({
-        message: `Join my ${room.name} squad on CaliPartner with code ${room.code}`,
+        message: t('squadV1.shareInvite', { name: room.name, code: room.code }),
       });
     } catch {
-      onInviteModal?.();
+      // A cancelled share leaves the copied code available.
     }
   };
 
@@ -448,17 +448,35 @@ export function SquadInviteCardV1({
                 })}
         </Text>
       </View>
-      <Pressable
-        onPress={() => void handleInvite()}
-        accessibilityRole="button"
-        accessibilityLabel={t('squadV1.inviteBtn')}
-        style={({ pressed }) => [styles.invitePillBtn, pressed ? styles.pressedApricot : null]}
-        testID="btn-squad-invite-friends"
-      >
-        <Text variant="buttonS" color="onBrand">
-          {t('squadV1.inviteBtn')}
-        </Text>
-      </Pressable>
+      <View style={styles.inviteActions}>
+        <Pressable
+          onPress={() => {
+            if (inviteBlocked) onRequireInviteAccess?.();
+            else if (onInviteModal) onInviteModal();
+            else void shareCode();
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={t('squadV1.inviteBtn')}
+          style={({ pressed }) => [styles.invitePillBtn, pressed ? styles.pressedApricot : null]}
+          testID="btn-squad-invite-friends"
+        >
+          <Text variant="buttonS" color="onBrand">
+            {t('squadV1.inviteBtn')}
+          </Text>
+        </Pressable>
+        {onInviteModal && !inviteBlocked && (
+          <Pressable
+            onPress={() => void shareCode()}
+            accessibilityRole="button"
+            testID="btn-squad-share-code"
+            style={styles.codeAction}
+          >
+            <Text variant="label" color="textHi">
+              {t('squadV1.shareCode')}
+            </Text>
+          </Pressable>
+        )}
+      </View>
     </View>
   );
 }
@@ -1001,12 +1019,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.md,
   },
+  inviteActions: { maxWidth: '48%' },
+  codeAction: { minHeight: layout.minTouchTarget, justifyContent: 'center', alignItems: 'center' },
   invitePillBtn: {
     borderRadius: radius.full,
     backgroundColor: colors.apricot,
     paddingHorizontal: space.lg,
-    paddingVertical: space.sm + 2,
-    minHeight: 38,
+    paddingVertical: space.sm,
+    minHeight: layout.minTouchTarget,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -63,6 +63,10 @@ export interface CreateSquadSheetV1Props {
   isPlusOrPro: boolean;
   onClose: () => void;
   friends?: SocialProfile[];
+  loading?: boolean;
+  error?: boolean;
+  onRetry?: () => void;
+  onFindFriend?: () => void;
   onStartTrialSquad?: (
     name: string,
     friendIds?: string[],
@@ -82,6 +86,10 @@ export function CreateSquadSheetV1({
   isPlusOrPro,
   onClose,
   friends = [],
+  loading = false,
+  error = false,
+  onRetry,
+  onFindFriend,
   onStartTrialSquad,
   onCreateSquad,
   onOpenPaywall,
@@ -122,6 +130,7 @@ export function CreateSquadSheetV1({
   };
 
   const handleCreate = async () => {
+    if (busy) return;
     const trimmed = name.trim();
     if (!trimmed) {
       setErrorText(t('squadTrialV1.createSheet.nameError'));
@@ -130,7 +139,8 @@ export function CreateSquadSheetV1({
     setBusy(true);
     setErrorText(null);
     try {
-      const friendIds = selectedFriends.length > 0 ? selectedFriends : undefined;
+      const activeIds = selectedFriends.filter((id) => friends.some((friend) => friend.id === id));
+      const friendIds = activeIds.length > 0 ? activeIds : undefined;
       if (!isPlusOrPro && choice === 'trial' && onStartTrialSquad) {
         if (companionId !== 'ember') {
           await onStartTrialSquad(trimmed, friendIds, companionId);
@@ -138,9 +148,9 @@ export function CreateSquadSheetV1({
           await onStartTrialSquad(trimmed, friendIds);
         }
       } else if (companionId !== 'ember') {
-        await onCreateSquad(trimmed, selectedFriends, companionId);
+        await onCreateSquad(trimmed, activeIds, companionId);
       } else {
-        await onCreateSquad(trimmed, selectedFriends);
+        await onCreateSquad(trimmed, activeIds);
       }
       setName('');
       setSelectedFriends([]);
@@ -162,194 +172,229 @@ export function CreateSquadSheetV1({
       accessibilityLabel={t('squadTrialV1.createSheet.title')}
       testID="squad-connect-modal"
     >
-      {step === 'choose' ? (
-        <View style={styles.sheetStack} testID="create-squad-choice-step">
-          <View style={styles.sheetHeaderRow}>
-            <View style={styles.flex}>
-              <Text variant="titleM" color="textHi">
-                {t('squadTrialV1.createSheet.title')}
-              </Text>
-              <Text variant="body" color="textLo" style={styles.mtXs}>
-                {t('squadTrialV1.createSheet.subtitle')}
-              </Text>
-            </View>
-            <IconButton
-              icon={<CloseIcon size={18} color={colors.textHi} />}
-              accessibilityLabel={t('squadTrialV1.createSheet.closeLabel')}
-              onPress={onClose}
-              testID="close-create-squad"
-            />
-          </View>
-
-          <Card
-            variant={choice === 'trial' ? 'highlight' : 'default'}
-            onPress={() => {
-              setChoice('trial');
-              setErrorText(null);
-            }}
-            accessibilityLabel={t('squadTrialV1.createSheet.trialTitle')}
-            testID="option-trial-squad"
-          >
-            <View style={styles.optionHeader}>
-              <Text variant="titleS" color="textHi" style={styles.boldLabel}>
-                {t('squadTrialV1.createSheet.trialTitle')}
-              </Text>
-              <Badge label={t('squadTrialV1.createSheet.trialBadge')} variant="pro" />
-            </View>
-            <View style={styles.checkList}>
-              <CheckItem text={t('squadTrialV1.createSheet.trialPoint1')} />
-              <CheckItem text={t('squadTrialV1.createSheet.trialPoint2')} />
-              <CheckItem text={t('squadTrialV1.createSheet.trialPoint3')} />
-            </View>
-            <View style={styles.cardDivider} />
-            <Text variant="meta" color="textLo">
-              {t('squadTrialV1.createSheet.trialFootnote')}
-            </Text>
-          </Card>
-
-          <Card
-            variant={choice === 'pro' ? 'highlight' : 'default'}
-            onPress={() => {
-              setChoice('pro');
-              setErrorText(null);
-            }}
-            accessibilityLabel={t('squadTrialV1.createSheet.proTitle')}
-            testID="option-pro-squad"
-          >
-            <View style={styles.optionHeader}>
-              <Text variant="titleS" color="textHi" style={styles.boldLabel}>
-                {t('squadTrialV1.createSheet.proTitle')}
-              </Text>
-              <Text variant="meta" color="textLo" tabular>
-                {`${quote.monthlyAnnual} · ${quote.annualTotal}`}
-              </Text>
-            </View>
-            <View style={styles.checkList}>
-              <CheckItem text={t('squadTrialV1.createSheet.proPoint1')} />
-              <CheckItem text={t('squadTrialV1.createSheet.proPoint2')} />
-            </View>
-          </Card>
-
-          <PrimaryButton
-            title={
-              choice === 'trial'
-                ? t('squadTrialV1.createSheet.ctaTrial')
-                : t('squadTrialV1.createSheet.ctaPro')
-            }
-            onPress={handlePrimaryChoice}
-            testID="btn-create-squad-continue"
-          />
-
-          <Pressable
-            onPress={() => {
-              onClose();
-              onJoinSquad();
-            }}
-            accessibilityRole="button"
-            style={styles.centerLinkBtn}
-            testID="btn-have-code-footer"
-          >
-            <Text variant="label" color="textLo">
-              {t('squadTrialV1.createSheet.footerHasCode')}
-            </Text>
-          </Pressable>
-        </View>
-      ) : (
-        <View style={styles.sheetStack} testID="create-squad-name-step">
-          <View style={styles.sheetHeaderRow}>
-            {!isPlusOrPro ? (
+      <ScrollView keyboardShouldPersistTaps="handled">
+        {step === 'choose' ? (
+          <View style={styles.sheetStack} testID="create-squad-choice-step">
+            <View style={styles.sheetHeaderRow}>
+              <View style={styles.flex}>
+                <Text variant="titleM" color="textHi">
+                  {t('squadTrialV1.createSheet.title')}
+                </Text>
+                <Text variant="body" color="textLo" style={styles.mtXs}>
+                  {t('squadTrialV1.createSheet.subtitle')}
+                </Text>
+              </View>
               <IconButton
-                icon={<ChevronLeftIcon size={18} color={colors.textHi} />}
-                accessibilityLabel={t('squadTrialV1.createSheet.backLabel')}
-                onPress={() => setStep('choose')}
-                testID="btn-create-squad-back"
+                icon={<CloseIcon size={18} color={colors.textHi} />}
+                accessibilityLabel={t('squadTrialV1.createSheet.closeLabel')}
+                onPress={onClose}
+                testID="close-create-squad"
               />
-            ) : null}
-            <View style={styles.flex}>
-              <Text variant="titleM" color="textHi">
-                {t('squadTrialV1.createSheet.step2Title')}
-              </Text>
-              <Text variant="meta" color="textLo" style={styles.mtXs}>
-                {choice === 'trial' && !isPlusOrPro
-                  ? t('squadTrialV1.createSheet.step2TrialNote')
-                  : t('squadTrialV1.createSheet.step2ProNote')}
-              </Text>
             </View>
-            <IconButton
-              icon={<CloseIcon size={18} color={colors.textHi} />}
-              accessibilityLabel={t('squadTrialV1.createSheet.closeLabel')}
-              onPress={onClose}
-              testID="close-create-squad"
-            />
-          </View>
 
-          <View style={styles.fieldGroup}>
-            <Text variant="label" color="textMid">
-              {t('squadTrialV1.createSheet.squadNameLabel')}
-            </Text>
-            <TextInput
-              value={name}
-              onChangeText={(val) => {
-                setName(val);
+            <Card
+              variant={choice === 'trial' ? 'highlight' : 'default'}
+              onPress={() => {
+                setChoice('trial');
                 setErrorText(null);
               }}
-              placeholder={t('squadTrialV1.createSheet.squadNamePlaceholder')}
-              placeholderTextColor={colors.textOff}
-              style={styles.nameInput}
-              testID="input-squad-name"
-            />
-          </View>
+              accessibilityLabel={t('squadTrialV1.createSheet.trialTitle')}
+              testID="option-trial-squad"
+            >
+              <View style={styles.optionHeader}>
+                <Text variant="titleS" color="textHi" style={styles.boldLabel}>
+                  {t('squadTrialV1.createSheet.trialTitle')}
+                </Text>
+                <Badge label={t('squadTrialV1.createSheet.trialBadge')} variant="pro" />
+              </View>
+              <View style={styles.checkList}>
+                <CheckItem text={t('squadTrialV1.createSheet.trialPoint1')} />
+                <CheckItem text={t('squadTrialV1.createSheet.trialPoint2')} />
+                <CheckItem text={t('squadTrialV1.createSheet.trialPoint3')} />
+              </View>
+              <View style={styles.cardDivider} />
+              <Text variant="meta" color="textLo">
+                {t('squadTrialV1.createSheet.trialFootnote')}
+              </Text>
+            </Card>
 
-          {friends.length > 0 ? (
+            <Card
+              variant={choice === 'pro' ? 'highlight' : 'default'}
+              onPress={() => {
+                setChoice('pro');
+                setErrorText(null);
+              }}
+              accessibilityLabel={t('squadTrialV1.createSheet.proTitle')}
+              testID="option-pro-squad"
+            >
+              <View style={styles.optionHeader}>
+                <Text variant="titleS" color="textHi" style={styles.boldLabel}>
+                  {t('squadTrialV1.createSheet.proTitle')}
+                </Text>
+                <Text variant="meta" color="textLo" tabular>
+                  {`${quote.monthlyAnnual} · ${quote.annualTotal}`}
+                </Text>
+              </View>
+              <View style={styles.checkList}>
+                <CheckItem text={t('squadTrialV1.createSheet.proPoint1')} />
+                <CheckItem text={t('squadTrialV1.createSheet.proPoint2')} />
+              </View>
+            </Card>
+
+            <PrimaryButton
+              title={
+                choice === 'trial'
+                  ? t('squadTrialV1.createSheet.ctaTrial')
+                  : t('squadTrialV1.createSheet.ctaPro')
+              }
+              onPress={handlePrimaryChoice}
+              testID="btn-create-squad-continue"
+            />
+
+            <Pressable
+              onPress={() => {
+                onClose();
+                onJoinSquad();
+              }}
+              accessibilityRole="button"
+              style={styles.centerLinkBtn}
+              testID="btn-have-code-footer"
+            >
+              <Text variant="label" color="textLo">
+                {t('squadTrialV1.createSheet.footerHasCode')}
+              </Text>
+            </Pressable>
+          </View>
+        ) : (
+          <View style={styles.sheetStack} testID="create-squad-name-step">
+            <View style={styles.sheetHeaderRow}>
+              {!isPlusOrPro ? (
+                <IconButton
+                  icon={<ChevronLeftIcon size={18} color={colors.textHi} />}
+                  accessibilityLabel={t('squadTrialV1.createSheet.backLabel')}
+                  onPress={() => setStep('choose')}
+                  testID="btn-create-squad-back"
+                />
+              ) : null}
+              <View style={styles.flex}>
+                <Text variant="titleM" color="textHi">
+                  {t('squadTrialV1.createSheet.step2Title')}
+                </Text>
+                <Text variant="meta" color="textLo" style={styles.mtXs}>
+                  {choice === 'trial' && !isPlusOrPro
+                    ? t('squadTrialV1.createSheet.step2TrialNote')
+                    : t('squadTrialV1.createSheet.step2ProNote')}
+                </Text>
+              </View>
+              <IconButton
+                icon={<CloseIcon size={18} color={colors.textHi} />}
+                accessibilityLabel={t('squadTrialV1.createSheet.closeLabel')}
+                onPress={onClose}
+                testID="close-create-squad"
+              />
+            </View>
+
+            <View style={styles.fieldGroup}>
+              <Text variant="label" color="textMid">
+                {t('squadTrialV1.createSheet.squadNameLabel')}
+              </Text>
+              <TextInput
+                value={name}
+                onChangeText={(val) => {
+                  setName(val);
+                  setErrorText(null);
+                }}
+                placeholder={t('squadTrialV1.createSheet.squadNamePlaceholder')}
+                placeholderTextColor={colors.textOff}
+                style={styles.nameInput}
+                testID="input-squad-name"
+              />
+            </View>
+
             <View style={styles.fieldGroup}>
               <Text variant="label" color="textMid">
                 {t('squadTrialV1.createSheet.inviteFriendsLabel')}
               </Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.friendChipRow}
-              >
+              {error ? (
+                <>
+                  <Text variant="body" color="danger" accessibilityRole="alert">
+                    {t('friends.genericError')}
+                  </Text>
+                  {onRetry && (
+                    <SecondaryButton
+                      title={t('friends.retry')}
+                      onPress={onRetry}
+                      testID="squad-retry-friends"
+                    />
+                  )}
+                </>
+              ) : loading && !friends.length ? (
+                <Text testID="squad-friends-loading" variant="body" color="textMid">
+                  {t('common.loading')}
+                </Text>
+              ) : !friends.length ? (
+                <>
+                  <Text variant="body" color="textMid">
+                    {t('friends.friendsEmpty')}
+                  </Text>
+                  {onFindFriend && (
+                    <SecondaryButton
+                      title={t('friends.search')}
+                      onPress={onFindFriend}
+                      testID="squad-find-friends"
+                    />
+                  )}
+                </>
+              ) : null}
+              <View style={styles.friendChipRow}>
                 {friends.map((friend) => {
                   const selected = selectedFriends.includes(friend.id);
                   return (
                     <Pressable
                       key={friend.id}
                       onPress={() => toggleFriend(friend.id)}
-                      accessibilityRole="button"
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: selected }}
+                      accessibilityLabel={friend.nickname + ' @' + friend.username}
+                      disabled={busy}
                       style={[styles.friendChip, selected ? styles.friendChipSelected : null]}
                       testID={`friend-chip-${friend.id}`}
                     >
-                      <Text variant="label" color={selected ? 'onBrand' : 'textHi'}>
+                      {selected && <CheckIcon size={16} color={colors.onBrand} />}
+                      <Text
+                        variant="label"
+                        style={styles.friendName}
+                        color={selected ? 'onBrand' : 'textHi'}
+                      >
                         {friend.nickname || friend.username}
                       </Text>
                     </Pressable>
                   );
                 })}
-              </ScrollView>
+              </View>
             </View>
-          ) : null}
 
-          <PickSquadCharacterSectionV1 value={companionId} onChange={setCompanionId} />
+            <PickSquadCharacterSectionV1 value={companionId} onChange={setCompanionId} />
 
-          {errorText ? (
-            <Text variant="meta" color="danger" accessibilityRole="alert">
-              {errorText}
-            </Text>
-          ) : null}
+            {errorText ? (
+              <Text variant="meta" color="danger" accessibilityRole="alert">
+                {errorText}
+              </Text>
+            ) : null}
 
-          <PrimaryButton
-            title={
-              choice === 'trial' && !isPlusOrPro
-                ? t('squadTrialV1.createSheet.createTrialAction')
-                : t('squadTrialV1.createSheet.createProAction')
-            }
-            loading={busy}
-            onPress={() => void handleCreate()}
-            testID="btn-submit-create-squad"
-          />
-        </View>
-      )}
+            <PrimaryButton
+              title={
+                choice === 'trial' && !isPlusOrPro
+                  ? t('squadTrialV1.createSheet.createTrialAction')
+                  : t('squadTrialV1.createSheet.createProAction')
+              }
+              loading={busy}
+              onPress={() => void handleCreate()}
+              testID="btn-submit-create-squad"
+            />
+          </View>
+        )}
+      </ScrollView>
     </Sheet>
   );
 }
@@ -997,9 +1042,16 @@ const styles = StyleSheet.create({
     color: colors.textHi,
   },
   friendChipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: space.sm,
   },
+  friendName: { flexShrink: 1 },
   friendChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    maxWidth: '100%',
     borderRadius: radius.full,
     borderWidth: borders.width,
     borderColor: colors.hairlineLit,

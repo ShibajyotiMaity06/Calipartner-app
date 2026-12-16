@@ -35,6 +35,14 @@ const browseMock = vi.fn();
 const passMock = vi.fn();
 const likeMock = vi.fn();
 const listDirectThreadsMock = vi.fn();
+const startThread = vi.fn();
+const friends = vi.hoisted(() => ({
+  inbox: { friends: [] as Array<{ id: string; nickname: string; username: string }> },
+  loading: false,
+  error: null as string | null,
+  refresh: vi.fn(),
+}));
+vi.mock('@/hooks/useFriends', () => ({ useFriends: () => friends }));
 const listDirectMessagesMock = vi.fn();
 const sendDirectMessageMock = vi.fn();
 const markReadMock = vi.fn();
@@ -85,6 +93,7 @@ vi.mock('@/services/partnerFinderService', () => ({
 }));
 
 vi.mock('@/services/directMessageService', () => ({
+  getOrCreateDirectThread: (...args: unknown[]) => startThread(...args),
   listDirectThreads: (...args: unknown[]) => listDirectThreadsMock(...args),
   listDirectMessages: (...args: unknown[]) => listDirectMessagesMock(...args),
   sendDirectMessage: (...args: unknown[]) => sendDirectMessageMock(...args),
@@ -101,6 +110,8 @@ async function flush() {
 describe('Partner Finder & Messages v1 (108-114)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    friends.inbox.friends = [];
+    friends.error = null;
     markReadMock.mockResolvedValue(undefined);
   });
 
@@ -222,7 +233,39 @@ describe('Partner Finder & Messages v1 (108-114)', () => {
     expect(pushMock).toHaveBeenCalledWith('/paywall');
   });
 
+  it('shows all five accepted contacts without threads, creates nothing on load, and retries on an explicit tap', async () => {
+    friends.inbox.friends = Array.from({ length: 5 }, (_, i) => ({
+      id: 'u' + i,
+      nickname: 'Friend ' + i,
+      username: 'trail_' + i,
+    }));
+    listDirectThreadsMock.mockResolvedValue([]);
+    startThread.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce('new-thread');
+    let tree!: ReactTestRenderer;
+    await act(async () => {
+      tree = create(<MessagesInboxV1Screen />);
+    });
+    for (const person of friends.inbox.friends)
+      expect(tree.root.findByProps({ testID: 'direct-friend-' + person.id })).toBeDefined();
+    expect(JSON.stringify(tree.toJSON())).not.toContain('No conversations yet');
+    expect(startThread).not.toHaveBeenCalled();
+    const press = () => tree.root.findByProps({ testID: 'direct-friend-u3' }).props.onPress();
+    await act(async () => {
+      press();
+      press();
+    });
+    expect(startThread).toHaveBeenCalledOnce();
+    expect(startThread).toHaveBeenCalledWith('u3', 'friends');
+    expect(tree.root.findByProps({ testID: 'open-friend-error' })).toBeDefined();
+    await act(async () => {
+      press();
+    });
+    expect(pushMock).toHaveBeenCalledWith('/messages/new-thread');
+    await act(async () => tree.unmount());
+  });
+
   it('renders 113 Messages inbox Direct and Squads tabs', async () => {
+    friends.inbox.friends = [{ id: 'partner-jack', nickname: 'Jack', username: 'jack27' }];
     listDirectThreadsMock.mockResolvedValue([
       {
         thread_id: 'thread-1',
@@ -245,6 +288,7 @@ describe('Partner Finder & Messages v1 (108-114)', () => {
 
     const directBlob = JSON.stringify(tree.toJSON());
     expect(directBlob).toContain('Jack');
+    expect(directBlob).not.toContain('direct-friend-partner-jack');
     expect(directBlob).toContain(
       'Direct messages are between two people. Squad chats stay inside each squad.',
     );

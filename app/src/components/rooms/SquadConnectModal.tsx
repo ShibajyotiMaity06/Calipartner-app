@@ -8,6 +8,10 @@ export function SquadConnectModal({
   onClose,
   isPlusOrPro,
   friends = [],
+  loading,
+  error,
+  onRetry,
+  onFindFriend,
   onStartTrialSquad,
   onCreateSquad,
   onOpenPaywall,
@@ -27,6 +31,10 @@ export function SquadConnectModal({
       isPlusOrPro={isPlusOrPro}
       onClose={onClose}
       friends={friends}
+      loading={loading}
+      error={error}
+      onRetry={onRetry}
+      onFindFriend={onFindFriend}
       onStartTrialSquad={onStartTrialSquad}
       onCreateSquad={onCreateSquad}
       onOpenPaywall={onOpenPaywall}

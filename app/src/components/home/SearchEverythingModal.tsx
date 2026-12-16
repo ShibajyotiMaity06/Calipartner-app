@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BackHandler,
   Modal,
@@ -66,6 +66,12 @@ export function SearchEverythingModal({
   const { user } = useAuth();
   const foodLib = useFoodLibrary();
   const [query, setQuery] = useState('');
+  const addingWater = useRef(false);
+  const [waterSaving, setWaterSaving] = useState(false);
+  const [waterSaveFailed, setWaterSaveFailed] = useState(false);
+  useEffect(() => {
+    if (visible) setWaterSaveFailed(false);
+  }, [visible]);
   const [storedRecent, setStoredRecent] = useState<string[]>([]);
   const storageKey = `calipartner_search_recent_${user?.id ?? 'guest'}`;
 
@@ -200,9 +206,21 @@ export function SearchEverythingModal({
         icon: <DropletIcon size={18} color={colors.textHi} />,
         pro: false,
         testID: 'search-action-water',
-        onPress: () => {
+        onPress: async () => {
+          if (addingWater.current) return;
+          addingWater.current = true;
+          setWaterSaving(true);
+          setWaterSaveFailed(false);
+          try {
+            await onLogWater();
+          } catch {
+            setWaterSaveFailed(true);
+            return;
+          } finally {
+            addingWater.current = false;
+            setWaterSaving(false);
+          }
           recordRecent(t('searchV1.logWater'));
-          void onLogWater();
           onClose();
         },
       },
@@ -402,6 +420,8 @@ export function SearchEverythingModal({
                     <Pressable
                       key={act.id}
                       onPress={act.onPress}
+                      disabled={act.id === 'water' && waterSaving}
+                      accessibilityState={{ busy: act.id === 'water' && waterSaving }}
                       accessibilityRole="button"
                       accessibilityLabel={act.title}
                       style={({ pressed }) => [
@@ -419,6 +439,16 @@ export function SearchEverythingModal({
                         <Text variant="micro" color="textLo">
                           {act.subtitle}
                         </Text>
+                        {act.id === 'water' && waterSaveFailed ? (
+                          <Text
+                            variant="meta"
+                            color="danger"
+                            accessibilityRole="alert"
+                            testID="search-water-error"
+                          >
+                            {t('waterV1.saveFailed')}
+                          </Text>
+                        ) : null}
                       </View>
                       {act.pro ? <Badge variant="pro" label={t('youV1.proBadge')} /> : null}
                     </Pressable>

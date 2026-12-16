@@ -678,10 +678,19 @@ describe('Screens 29–36 Design System v1 + AI alignment', () => {
     const plus = tree!.root.findByProps({ testID: 'water-stepper-plus' });
     expect(plus.props.style.width).toBeGreaterThanOrEqual(44);
     expect(tree!.root.findByProps({ testID: 'btn-cancel-water' }).props.size).toBe(44);
-    await act(async () => {
+    const addWater = () =>
       tree!.root.findByProps({ testID: 'water-quick-add-500' }).props.onPress();
+    onSave.mockRejectedValueOnce(new Error('NETWORK_UNAVAILABLE'));
+    await act(async () => {
+      addWater();
+      addWater();
     });
+    expect(onSave).toHaveBeenCalledOnce();
+    expect(allText(tree!)).toContain('Check your connection and try again.');
+    await act(async () => addWater());
+    expect(onSave).toHaveBeenCalledTimes(2);
     expect(onSave).toHaveBeenCalledWith(500);
+    expect(tree!.root.findAllByProps({ testID: 'water-save-error' })).toHaveLength(0);
     await act(async () => {
       tree!.root.findByProps({ testID: 'water-undo-last' }).props.onPress();
     });

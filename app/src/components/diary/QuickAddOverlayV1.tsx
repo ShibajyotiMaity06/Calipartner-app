@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import {
   CameraIcon,
@@ -21,7 +21,7 @@ export interface QuickAddOverlayV1Props {
   visible: boolean;
   bottomOffset: number;
   onClose: () => void;
-  onSelectAction: (action: QuickAddAction) => void;
+  onSelectAction: (action: QuickAddAction) => void | Promise<void>;
 }
 
 export function QuickAddOverlayV1({
@@ -30,6 +30,30 @@ export function QuickAddOverlayV1({
   onClose,
   onSelectAction,
 }: QuickAddOverlayV1Props): React.JSX.Element {
+  const submitting = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+  useEffect(() => {
+    if (visible) setSaveFailed(false);
+  }, [visible]);
+  const select = async (action: QuickAddAction) => {
+    if (action !== 'water') {
+      if (!submitting.current) await onSelectAction(action);
+      return;
+    }
+    if (submitting.current) return;
+    submitting.current = true;
+    setSaving(true);
+    setSaveFailed(false);
+    try {
+      await onSelectAction(action);
+    } catch {
+      setSaveFailed(true);
+    } finally {
+      submitting.current = false;
+      setSaving(false);
+    }
+  };
   const options: Array<{
     id: QuickAddAction;
     label: string;
@@ -81,10 +105,23 @@ export function QuickAddOverlayV1({
               {t('quickAddV1.header')}
             </Text>
 
+            {saveFailed ? (
+              <Text
+                variant="meta"
+                color="danger"
+                style={styles.error}
+                accessibilityRole="alert"
+                testID="quick-add-water-error"
+              >
+                {t('waterV1.saveFailed')}
+              </Text>
+            ) : null}
             {options.map((opt) => (
               <Pressable
                 key={opt.id}
-                onPress={() => onSelectAction(opt.id)}
+                onPress={() => void select(opt.id)}
+                disabled={saving}
+                accessibilityState={{ disabled: saving, busy: opt.id === 'water' && saving }}
                 accessibilityRole="button"
                 accessibilityLabel={opt.label}
                 style={({ pressed }) => [
@@ -127,10 +164,17 @@ const styles = StyleSheet.create({
   anchorWrap: {
     position: 'absolute',
     right: layout.floatingEdge,
+    left: layout.floatingEdge,
     alignItems: 'flex-end',
     gap: space.md + 2,
   },
+  error: {
+    borderRadius: radius.banner,
+    backgroundColor: colors.s1,
+    padding: space.md,
+  },
   pillsStack: {
+    maxWidth: '100%',
     alignItems: 'flex-end',
     gap: space.sm + 2,
   },

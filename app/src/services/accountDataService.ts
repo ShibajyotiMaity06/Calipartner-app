@@ -1,15 +1,8 @@
 import { isDeviceOffline } from './networkService';
-import { AUTH_STORAGE_KEY, getSupabase, sessionStorage } from '@/lib/supabase';
+import { getSupabase } from '@/lib/supabase';
 import { beforeAccountWrite } from './accountDataGate';
 import { diaryEvents } from './diaryEvents';
-import { readOfflineSession } from './sessionPersistence';
-import {
-  clearOfflineWrites,
-  enqueueOfflineWrites,
-  isOfflineQueueableEntity,
-  offlineWriteKey,
-  readOfflineWrites,
-} from './offlineQueueService';
+import { clearOfflineWrites, offlineWriteKey, readOfflineWrites } from './offlineQueueService';
 export interface LocalDb {
   withTransactionAsync?(action: () => Promise<void>): Promise<void>;
   runAsync(sql: string, ...params: unknown[]): Promise<unknown>;
@@ -82,11 +75,7 @@ export async function saveRemote(
     changes.set(`${item.entity}:${item.id}`, item);
     return;
   }
-  if (await isDeviceOffline()) {
-    await queueOfflineTrackingChanges([item], false);
-    diaryEvents.emitChange();
-    return;
-  }
+  if (await isDeviceOffline()) throw new Error('NETWORK_UNAVAILABLE');
   await commitChanges([item], client ?? getSupabase());
 }
 async function commitChanges(
@@ -107,35 +96,8 @@ async function commitChanges(
   if (result.error) throw result.error;
 }
 
-async function queueOfflineTrackingChanges(
-  changes: RemoteWrite[],
-  accountChecked = false,
-): Promise<void> {
-  if (!changes.length) return;
-  if (!accountChecked && (await beforeAccountWrite())) throw new Error('ACCOUNT_DATA_RESET');
-  let ownerId: string | null = null;
-  for (const change of changes) {
-    if (!isOfflineQueueableEntity(change.entity)) throw new Error('NETWORK_UNAVAILABLE');
-    const owner = change.payload.user_id ?? change.payload.owner_id ?? change.payload.sender_id;
-    const ownerStr = typeof owner === 'string' ? owner : '';
-    if (!ownerStr || ownerStr === 'guest-user') throw new Error('UNAUTHENTICATED');
-    if (ownerId && ownerId !== ownerStr) throw new Error('ACCOUNT_CHANGED');
-    ownerId = ownerStr;
-  }
-  if (!ownerId) throw new Error('UNAUTHENTICATED');
-  if (sessionStorage) {
-    const offlineSession = await readOfflineSession(sessionStorage, AUTH_STORAGE_KEY).catch(
-      () => null,
-    );
-    if (offlineSession?.user?.id && offlineSession.user.id !== ownerId) {
-      throw new Error('ACCOUNT_CHANGED');
-    }
-  }
-  await enqueueOfflineWrites(ownerId, changes);
-}
-
 let activeFlush: Promise<number> | null = null;
-/** Flushes locally queued offline tracking logs via idempotent save_tracking_changes RPC. */
+/** Deliver logs queued by older versions without discarding them during an upgrade. */
 export async function flushOfflineQueue(
   client?: DataClient,
   targetUserId?: string,
@@ -167,7 +129,7 @@ export async function flushOfflineQueue(
 
 const transactions = new WeakSet<LocalDb>();
 const saves = new WeakMap<LocalDb, Promise<unknown>>();
-/** Saves online via server acknowledgement, or queues manual tracking writes when offline. */
+/** Commit a tracking transaction only after the server acknowledges all its writes. */
 export async function withOnlineSave<T>(
   db: LocalDb,
   action: (transaction: LocalDb) => Promise<T>,
@@ -197,15 +159,16 @@ export async function withOnlineSave<T>(
           result = await action(transaction);
           const changes = [...requestChanges.get(transaction)!.values()];
           if (changes.length) {
-            if (await isDeviceOffline()) {
-              await queueOfflineTrackingChanges(changes, verifyAccount);
-            } else {
-              await commitChanges(changes, getSupabase(), verifyAccount);
-            }
+            if (await isDeviceOffline()) throw new Error('NETWORK_UNAVAILABLE');
+            await commitChanges(changes, getSupabase(), verifyAccount);
           }
         };
         if (db.withTransactionAsync) await db.withTransactionAsync(run);
-        else await run();
+        else {
+          // A non-transactional adapter cannot roll back an offline local write.
+          if (verifyAccount && (await isDeviceOffline())) throw new Error('NETWORK_UNAVAILABLE');
+          await run();
+        }
         for (const action of afterSaves.get(transaction) ?? []) void action().catch(() => {});
         if (requestChanges.get(transaction)?.size) diaryEvents.emitChange();
         return result;
