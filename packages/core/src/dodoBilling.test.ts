@@ -18,7 +18,7 @@ describe('Dodo subscription verification', () => {
     price: {
       type: 'recurring_price',
       currency: 'INR',
-      price: 249900,
+      price: 99900,
       payment_frequency_count: 1,
       payment_frequency_interval: 'Year',
       trial_period_days: 0,
@@ -29,7 +29,7 @@ describe('Dodo subscription verification', () => {
     expect(verifiedDodoProduct('pro_annual', product)).toEqual({
       key: 'pro_annual',
       currency: 'INR',
-      amount: 2499,
+      amount: 999,
       trialDays: 0,
     });
   });

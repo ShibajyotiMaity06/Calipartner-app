@@ -105,7 +105,7 @@ export interface TodayHeaderV1Props {
   onSearchPress?: () => void;
   onUpgradePress: () => void;
   onCoinPress?: () => void;
-  onProfilePress: () => void;
+  onProfilePress?: () => void;
 }
 
 export function TodayHeaderV1({
@@ -116,10 +116,8 @@ export function TodayHeaderV1({
   onSearchPress,
   onUpgradePress,
   onCoinPress: _onCoinPress,
-  onProfilePress,
+  onProfilePress: _onProfilePress,
 }: TodayHeaderV1Props): React.JSX.Element {
-  const cleanInitial = (userName.trim().slice(0, 1) || 'P').toUpperCase();
-
   return (
     <View style={styles.headerBlock} testID="today-header-v1">
       <View style={styles.headerTopRow}>
@@ -173,38 +171,7 @@ export function TodayHeaderV1({
           {t('homeV1.helloGreeting', { name: userName })}
         </Text>
 
-        <View style={styles.headerActions}>
-          {/* CaliCash hidden from UI for now
-          {coinBalance != null ? (
-            <Pressable
-              onPress={onCoinPress}
-              accessibilityRole="button"
-              accessibilityLabel={`${coinBalance} Cali Coins`}
-              style={({ pressed }) => [styles.coinPill, pressed ? styles.pressedTile : null]}
-              testID="today-coin-pill"
-            >
-              <View style={styles.coinDot}>
-                <View style={styles.coinInnerDot} />
-              </View>
-              <Text variant="label" color="textHi" tabular style={styles.coinText}>
-                {coinBalance.toLocaleString(getLocale())}
-              </Text>
-            </Pressable>
-          ) : null}
-          */}
-
-          <Pressable
-            onPress={onProfilePress}
-            accessibilityRole="button"
-            accessibilityLabel={t('tabs.me')}
-            style={({ pressed }) => [styles.profileButton, pressed ? styles.profilePressed : null]}
-            testID="today-profile-avatar"
-          >
-            <Text variant="buttonS" color="onBrand">
-              {cleanInitial}
-            </Text>
-          </Pressable>
-        </View>
+        <View style={styles.headerActions}>{/* CaliCash hidden from UI for now */}</View>
       </View>
     </View>
   );
@@ -459,7 +426,7 @@ export function TodayDayCardV1({
                   accessibilityLabel={t('homeV1.addWaterLabel')}
                   style={({ pressed }) => [
                     styles.waterQuickAdd,
-                    pressed ? styles.profilePressed : null,
+                    pressed ? styles.apricotPressedBg : null,
                   ]}
                   testID="today-water-quick-add"
                 >
@@ -1359,15 +1326,7 @@ const styles = StyleSheet.create({
   coinText: {
     fontSize: 13,
   },
-  profileButton: {
-    width: 38,
-    height: 38,
-    borderRadius: radius.full,
-    backgroundColor: colors.apricot,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  profilePressed: {
+  apricotPressedBg: {
     backgroundColor: colors.apricotPressed,
   },
   heroCard: {

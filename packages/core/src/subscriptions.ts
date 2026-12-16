@@ -170,15 +170,15 @@ export const PRICING_PLANS = Object.freeze({
     name: 'Pro',
     inr: {
       terms: {
-        annual: { amount: 2499, monthlyEquivalent: 208 },
-        semiannual: { amount: 1599, monthlyEquivalent: 266 },
-        quarterly: { amount: 899, monthlyEquivalent: 299 },
+        annual: { amount: 999, monthlyEquivalent: 83 },
+        semiannual: { amount: 699, monthlyEquivalent: 117 },
+        quarterly: { amount: 449, monthlyEquivalent: 150 },
       },
-      monthly: '₹499 / mo',
-      annual: '₹2,499 / yr',
-      perMonthAnnual: '₹208 / mo',
-      rawAnnual: 2499,
-      rawMonthly: 499,
+      monthly: '₹199 / mo',
+      annual: '₹999 / yr',
+      perMonthAnnual: '₹83 / mo',
+      rawAnnual: 999,
+      rawMonthly: 199,
     },
     usd: {
       terms: {
@@ -195,11 +195,11 @@ export const PRICING_PLANS = Object.freeze({
     trialDays: 0,
     roomCap: 9999,
     hostedRoomsMax: 20,
-    rawMonthly: 499,
-    rawAnnual: 2499,
-    aiScansPerMonth: 248,
+    rawMonthly: 199,
+    rawAnnual: 999,
+    aiScansPerMonth: 130,
     aiFreeTasteScans: 0,
-    aiCoachMessagesPerMonth: 465,
+    aiCoachMessagesPerMonth: 180,
   },
 });
 

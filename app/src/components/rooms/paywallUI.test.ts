@@ -41,7 +41,7 @@ describe('Phase 10 — View Layer UI Tests (Paywall, Lifecycle & Locked Cards)',
       expect(proSavings).toBe(58);
 
       const proPerMonth = Math.round(pricingTable.pro.annual / 12);
-      expect(proPerMonth).toBe(208);
+      expect(proPerMonth).toBe(83);
     });
 
     it('includes all mandatory plan feature inclusions and free guarantees', () => {

@@ -43,9 +43,10 @@ describe('web billing boundaries', () => {
     ['plus_annual', 'yearly', 1, 149900],
     ['plus_semiannual', 'monthly', 6, 99900],
     ['plus_quarterly', 'monthly', 3, 59900],
-    ['pro_annual', 'yearly', 1, 249900],
-    ['pro_semiannual', 'monthly', 6, 159900],
-    ['pro_quarterly', 'monthly', 3, 89900],
+    ['pro_annual', 'yearly', 1, 99900],
+    ['pro_semiannual', 'monthly', 6, 69900],
+    ['pro_quarterly', 'monthly', 3, 44900],
+    ['pro_monthly', 'monthly', 1, 19900],
   ] as const)('verifies %s INR checkout terms', (key, period, interval, amount) => {
     const plan = { period, interval, item: { currency: 'INR', amount } };
     expect(verifiedRazorpayPlan(key, plan)).toEqual({

@@ -96,9 +96,9 @@ function formatMoney(amount: number, currency: string): string {
 }
 
 const DEFAULT_FALLBACK_PRODUCTS: DodoCatalogProduct[] = [
-  { key: 'pro_annual', currency: 'INR', amount: 2499, trialDays: 0 },
-  { key: 'pro_semiannual', currency: 'INR', amount: 1599, trialDays: 0 },
-  { key: 'pro_quarterly', currency: 'INR', amount: 899, trialDays: 0 },
+  { key: 'pro_annual', currency: 'INR', amount: 999, trialDays: 0 },
+  { key: 'pro_semiannual', currency: 'INR', amount: 699, trialDays: 0 },
+  { key: 'pro_quarterly', currency: 'INR', amount: 449, trialDays: 0 },
 ];
 
 export function PaywallModal({
@@ -272,7 +272,7 @@ export function PaywallModal({
     () => findSubscriptionPackage(offerings, 'pro', selectedDuration),
     [offerings, selectedDuration],
   );
-  const quote = (tier: 'plus' | 'pro', duration: CheckoutDuration) =>
+  const quote = (tier: 'plus' | 'pro', duration: CheckoutDuration | 'monthly') =>
     Platform.OS === 'web'
       ? checkoutPrice(
           tier,
@@ -293,7 +293,7 @@ export function PaywallModal({
       Platform.OS !== 'web' ? findSubscriptionPackage(offerings, 'pro', duration) : null;
     const webProd =
       Platform.OS === 'web' ? catalog.find((item) => item.key === `pro_${duration}`) : undefined;
-    const checkoutQ = duration === 'monthly' ? null : quote('pro', duration as CheckoutDuration);
+    const checkoutQ = Platform.OS === 'web' && !webProd ? null : quote('pro', duration);
     return {
       ...meta,
       formattedTotal:
@@ -431,16 +431,17 @@ export function PaywallModal({
       }
 
       if (Platform.OS === 'web') {
-        if (duration === 'monthly') {
-          setStatusMessage(t('onboardingV1.paywallMonthlyStoreOnly'));
-          return;
-        }
         if (!catalog.length) {
           await loadCatalog();
           return;
         }
         const tier = 'pro';
-        const webDuration = duration as CheckoutDuration;
+        const webDuration = duration as CheckoutDuration | 'monthly';
+        const hasProduct = catalog.some((p) => p.key === `${tier}_${webDuration}`);
+        if (webDuration === 'monthly' && (webProvider !== 'razorpay' || !hasProduct)) {
+          setStatusMessage(t('onboardingV1.paywallMonthlyStoreOnly'));
+          return;
+        }
         if (!quote(tier, webDuration)) {
           setStatusMessage(t('fixes.priceUnavailable'));
           return;

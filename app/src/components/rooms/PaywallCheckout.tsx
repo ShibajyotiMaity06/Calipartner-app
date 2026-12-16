@@ -1,6 +1,7 @@
 import {
   CHECKOUT_MONTHS,
   CHECKOUT_DURATIONS,
+  PRICING_PLANS,
   subscriptionTerm,
   type CheckoutDuration,
   type DodoCatalogProduct,
@@ -21,7 +22,7 @@ export const PRO_BENEFITS = [
 
 export function checkoutPrice(
   tier: 'plus' | 'pro',
-  duration: CheckoutDuration,
+  duration: CheckoutDuration | 'monthly',
   webProduct?: DodoCatalogProduct,
   nativePackage?: PurchasesPackage | null,
 ) {
@@ -31,7 +32,14 @@ export function checkoutPrice(
 
   const fallbackCurrency =
     getLocale().startsWith('en-IN') || getLocale().startsWith('hi') ? 'INR' : 'INR';
-  const approvedFallback = subscriptionTerm(tier, fallbackCurrency, duration);
+  const getApproved = (cur: 'INR' | 'USD') =>
+    duration === 'monthly'
+      ? {
+          amount: PRICING_PLANS[tier][cur === 'USD' ? 'usd' : 'inr'].rawMonthly,
+          monthlyEquivalent: PRICING_PLANS[tier][cur === 'USD' ? 'usd' : 'inr'].rawMonthly,
+        }
+      : subscriptionTerm(tier, cur, duration);
+  const approvedFallback = getApproved(fallbackCurrency);
   const resolvedCurrency = currency ?? fallbackCurrency;
   const resolvedAmount =
     Number.isFinite(amount) && amount! > 0 ? amount! : approvedFallback?.amount;
@@ -46,11 +54,10 @@ export function checkoutPrice(
       ...(resolvedCurrency === 'INR' ? { maximumFractionDigits: 0 } : {}),
     }).format(value);
   const approved =
-    resolvedCurrency === 'INR' || resolvedCurrency === 'USD'
-      ? subscriptionTerm(tier, resolvedCurrency, duration)
-      : null;
+    resolvedCurrency === 'INR' || resolvedCurrency === 'USD' ? getApproved(resolvedCurrency) : null;
   if (approved && resolvedAmount !== approved.amount) return null;
-  const equivalent = approved?.monthlyEquivalent ?? resolvedAmount / CHECKOUT_MONTHS[duration];
+  const months = duration === 'monthly' ? 1 : CHECKOUT_MONTHS[duration];
+  const equivalent = approved?.monthlyEquivalent ?? resolvedAmount / months;
   return {
     total: product?.priceString ?? format(resolvedAmount),
     equivalent: t('releaseUpdate.equivalent', { amount: format(equivalent) }),

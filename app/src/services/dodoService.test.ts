@@ -23,7 +23,7 @@ describe('browser Dodo checkout', () => {
     expect(await fetchDodoCatalog()).toEqual(products);
     expect(invoke).toHaveBeenCalledWith('dodo-checkout', { body: { action: 'catalog' } });
   });
-  it.each([[], [{ key: 'pro_annual', currency: 'INR', amount: 2499 }], null])(
+  it.each([[], [{ key: 'pro_annual', currency: 'INR', amount: 999 }], null])(
     'rejects missing or incomplete provider pricing: %j',
     async (products) => {
       invoke.mockResolvedValue({ data: { products } });

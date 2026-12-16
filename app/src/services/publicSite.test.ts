@@ -67,12 +67,12 @@ it('renders meaningful crawlable pages with unique metadata and no invented rati
 it('publishes the approved upfront terms without advertising a trial or monthly plan', () => {
   const html = renderPage(pages.find((page) => page.path === '/pricing')!);
   for (const price of [
-    '\u20b92,499 for 1 year',
-    '\u20b91,599 for 6 months',
+    '\u20b9999 for 1 year',
+    '\u20b9699 for 6 months',
     '$49.99 for 1 year',
     '$32.99 for 6 months',
     '$18.99 for 3 months',
-    '\u20b9899 for 3 months',
+    '\u20b9449 for 3 months',
   ])
     expect(html).toContain(price);
   expect(html).toContain('Personal tracking is free forever.');

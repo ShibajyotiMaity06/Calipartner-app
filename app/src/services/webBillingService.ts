@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import {
   BILLING_COUNTRY_CODES,
   DODO_PRODUCT_KEYS,
+  RAZORPAY_PRODUCT_KEYS,
   type CheckoutDuration,
   type DodoCatalogProduct,
 } from '@calipartner/core';
@@ -95,7 +96,9 @@ async function loadWebCatalog(): Promise<WebCatalog> {
       data.products.length ||
     !data.products.every(
       (p: DodoCatalogProduct) =>
-        DODO_PRODUCT_KEYS.some((key) => key === p.key) &&
+        (data.provider === 'razorpay' ? RAZORPAY_PRODUCT_KEYS : DODO_PRODUCT_KEYS).some(
+          (key) => key === p.key,
+        ) &&
         p.currency === (data.provider === 'razorpay' ? 'INR' : 'USD') &&
         Number.isFinite(p.amount) &&
         p.amount > 0 &&
@@ -169,11 +172,12 @@ export async function loadRazorpay(): Promise<CheckoutConstructor> {
 export async function startWebCheckout(
   provider: WebPaymentProvider,
   tier: 'plus' | 'pro',
-  duration: CheckoutDuration,
+  duration: CheckoutDuration | 'monthly',
   requestId: string,
 ): Promise<'redirected' | 'pending' | 'cancelled'> {
   webOnly();
   if (provider === 'dodo') {
+    if (duration === 'monthly') throw new Error(t('onboardingV1.paywallMonthlyStoreOnly'));
     navigateToCheckout(await createDodoCheckout(tier, duration, requestId));
     return 'redirected';
   }

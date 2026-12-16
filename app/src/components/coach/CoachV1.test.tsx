@@ -80,8 +80,8 @@ vi.mock('@/hooks/useSubscription', () => ({
             {
               product: {
                 identifier: 'pro_annual',
-                priceString: '₹2,499',
-                price: 2499,
+                priceString: '₹999',
+                price: 999,
                 currencyCode: 'INR',
                 subscriptionPeriod: 'P1Y',
               },
@@ -132,8 +132,8 @@ vi.mock('@/components/rooms/PaywallCheckout', () => ({
     web?: { amount: number },
     pkg?: { product: { priceString?: string; price?: number } },
   ) => ({
-    total: pkg?.product?.priceString ?? `₹${web?.amount ?? 2499}`,
-    equivalent: '₹208 / month',
+    total: pkg?.product?.priceString ?? `₹${web?.amount ?? 999}`,
+    equivalent: '₹83 / month',
   }),
 }));
 vi.mock('@/services/aiCoachClient', () => ({
@@ -181,7 +181,7 @@ it('renders Screen 86 locked upsell sheet with live pricing and no star icon', a
     tree = create(<CoachLockedSheetV1 visible onClose={onClose} onSeeAllPlans={onSeeAllPlans} />);
   });
 
-  expect(tree.root.findByProps({ testID: 'coach-locked-price' }).props.children).toBe('₹2,499');
+  expect(tree.root.findByProps({ testID: 'coach-locked-price' }).props.children).toBe('₹999');
   expect(tree.root.findAllByProps({ testID: 'spark-icon' })).toHaveLength(0);
 
   await act(async () => {

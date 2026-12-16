@@ -121,7 +121,7 @@ describe('HomeTourOverlayV1 & homeTourService', () => {
     });
 
     const json = JSON.stringify(tree.toJSON());
-    expect(json).toContain('STEP 1 OF 6');
+    expect(json).toContain('STEP 1 OF 5');
     expect(json).toContain('homeTourV1.logTitle');
 
     act(() => {
@@ -135,9 +135,8 @@ describe('HomeTourOverlayV1 & homeTourService', () => {
     expect(onTryLog).toHaveBeenCalledTimes(1);
   });
 
-  it('renders navbar steps (today, squad, progress, me) and final profile step', () => {
+  it('renders navbar steps (today, squad, progress, me) without top profile duplicate', () => {
     const onClose = vi.fn();
-    const onOpenProfile = vi.fn();
 
     for (let i = 1; i < HOME_TOUR_STEPS.length; i += 1) {
       let tree!: ReactTestRenderer;
@@ -147,13 +146,10 @@ describe('HomeTourOverlayV1 & homeTourService', () => {
             visible
             stepIndex={i}
             bottomOffset={20}
-            topInset={0}
-            userInitial="S"
             onNext={vi.fn()}
             onSkip={vi.fn()}
             onClose={onClose}
             onTryLog={vi.fn()}
-            onOpenProfile={onOpenProfile}
           />,
         );
       });
@@ -163,10 +159,6 @@ describe('HomeTourOverlayV1 & homeTourService', () => {
       ).toBeTruthy();
 
       if (i === HOME_TOUR_STEPS.length - 1) {
-        act(() => {
-          tree.root.findByProps({ testID: 'tour-spotlight-profile' }).props.onPress();
-        });
-        expect(onOpenProfile).toHaveBeenCalledTimes(1);
         act(() => {
           tree.root.findByProps({ testID: 'tour-btn-next' }).props.onPress();
         });

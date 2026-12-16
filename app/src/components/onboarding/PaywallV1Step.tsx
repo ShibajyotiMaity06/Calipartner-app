@@ -2,12 +2,7 @@ import { openPolicy } from '@/components/legal/openPolicy';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  hasPlan,
-  type CheckoutDuration,
-  type DodoCatalogProduct,
-  type RoomPeriod,
-} from '@calipartner/core';
+import { hasPlan, type DodoCatalogProduct, type RoomPeriod } from '@calipartner/core';
 import {
   Badge,
   ChevronLeftIcon,
@@ -163,9 +158,7 @@ export function PaywallV1Step({
   };
 
   const [selectedDuration, setSelectedDuration] = useState<PaywallV1Duration>(
-    checkoutReturn?.duration ??
-      (Platform.OS === 'web' && initialDuration === 'monthly' ? 'annual' : initialDuration) ??
-      'annual',
+    checkoutReturn?.duration ?? initialDuration ?? 'annual',
   );
   const cached = Platform.OS === 'web' ? getCachedWebCatalog(session?.access_token) : undefined;
   const [priceError, setPriceError] = useState(false);
@@ -315,10 +308,6 @@ export function PaywallV1Step({
       }
 
       if (Platform.OS === 'web') {
-        if (selectedDuration === 'monthly') {
-          setStatusMessage(t('onboardingV1.paywallMonthlyStoreOnly'));
-          return;
-        }
         if (!profile?.id) {
           setStatusMessage(t('onboardingV1.paywallWebProfileNote'));
           return;
@@ -334,7 +323,15 @@ export function PaywallV1Step({
         }
         const key = `pro_${selectedDuration}`;
         if (!products.some((product) => product.key === key)) {
+          if (selectedDuration === 'monthly') {
+            setStatusMessage(t('onboardingV1.paywallMonthlyStoreOnly'));
+            return;
+          }
           setPriceError(true);
+          return;
+        }
+        if (selectedDuration === 'monthly' && provider !== 'razorpay') {
+          setStatusMessage(t('onboardingV1.paywallMonthlyStoreOnly'));
           return;
         }
         if (requestRef.current?.key !== key) {
@@ -343,7 +340,7 @@ export function PaywallV1Step({
         const result = await startWebCheckout(
           provider,
           'pro',
-          selectedDuration as CheckoutDuration,
+          selectedDuration,
           requestRef.current.id,
         );
         if (result === 'pending') {

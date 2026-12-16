@@ -8,7 +8,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFocusEffect, useRouter, type Href } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { Button, getTabBarHeight, homeLayout } from '@calipartner/ui';
 import {
   Chip,
@@ -48,7 +48,6 @@ import { t } from '@/i18n';
 const RANGES: ProgressDateRange[] = ['7d', '30d', '90d', 'all'];
 
 export default function ProgressScreen() {
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
   const { profile } = useAuth();
@@ -163,21 +162,6 @@ export default function ProgressScreen() {
                 testID="btn-progress-share"
               >
                 <ShareUploadIcon size={18} color={v1Colors.textHi} />
-              </Pressable>
-
-              <Pressable
-                onPress={() => router.push('/(tabs)/me' as Href)}
-                hitSlop={4}
-                accessibilityRole="button"
-                accessibilityLabel={t('tabs.me')}
-                style={({ pressed }) => [styles.avatarBtn, pressed ? styles.pressedAvatar : null]}
-                testID="btn-progress-profile-avatar"
-              >
-                <V1Text variant="buttonS" color="onBrand">
-                  {(profile?.nickname?.trim() || profile?.username?.trim() || 'Y')
-                    .charAt(0)
-                    .toUpperCase()}
-                </V1Text>
               </Pressable>
             </View>
           </View>
@@ -372,17 +356,6 @@ const styles = StyleSheet.create({
     borderColor: v1Colors.hairline,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  avatarBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: v1Radius.full,
-    backgroundColor: v1Colors.apricot,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pressedAvatar: {
-    backgroundColor: v1Colors.apricotPressed,
   },
   pressedBg: {
     backgroundColor: v1Colors.s2,

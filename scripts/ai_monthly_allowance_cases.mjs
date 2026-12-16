@@ -70,8 +70,8 @@ export async function runAiMonthlyAllowanceTests(db) {
     await rejected(() => access(peer, 'coach'), /FORBIDDEN/);
     await service();
     for (const [feature, cap] of [
-      ['coach', 465],
-      ['food_photo', 248],
+      ['coach', 180],
+      ['food_photo', 130],
     ]) {
       await db.query(
         "insert into public.ai_usage(user_id,feature,day,count) values($1,$2,(now() at time zone 'Pacific/Kiritimati')::date,$3)",
@@ -135,12 +135,12 @@ export async function runAiMonthlyAllowanceTests(db) {
     await finish(peer, pending, lease.lease_id, null);
     await db.query("update public.entitlements set tier='pro' where user_id=$1", [peer]);
     await db.query(
-      "update public.ai_usage set day=(date_trunc('month',(now() at time zone 'Pacific/Kiritimati'))-interval '1 day')::date,count=900 where user_id=$1",
+      "update public.ai_usage set day=(date_trunc('month',(now() at time zone 'Pacific/Kiritimati'))-interval '1 day')::date,count=180 where user_id=$1",
       [peer],
     );
     assert.equal((await access(peer, 'coach')).allowed, true);
     console.log(
-      'Monthly AI allowances: 248/465 boundaries, hidden counters, stored-zone month, concurrent reservations, replay, retries, lease fencing, entitlement recheck and RLS passed',
+      'Monthly AI allowances: 130/180 boundaries, hidden counters, stored-zone month, concurrent reservations, replay, retries, lease fencing, entitlement recheck and RLS passed',
     );
   } finally {
     await db.exec('rollback;reset role');

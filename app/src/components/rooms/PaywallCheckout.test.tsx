@@ -102,9 +102,9 @@ const products = [
   { key: 'plus_semiannual', currency: 'INR', amount: 999, trialDays: 0 },
   { key: 'plus_quarterly', currency: 'INR', amount: 599, trialDays: 0 },
   { key: 'plus_annual', currency: 'INR', amount: 1499, trialDays: 0 },
-  { key: 'pro_semiannual', currency: 'INR', amount: 1599, trialDays: 0 },
-  { key: 'pro_quarterly', currency: 'INR', amount: 899, trialDays: 0 },
-  { key: 'pro_annual', currency: 'INR', amount: 2499, trialDays: 0 },
+  { key: 'pro_semiannual', currency: 'INR', amount: 699, trialDays: 0 },
+  { key: 'pro_quarterly', currency: 'INR', amount: 449, trialDays: 0 },
+  { key: 'pro_annual', currency: 'INR', amount: 999, trialDays: 0 },
 ];
 beforeEach(() => {
   (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -149,7 +149,7 @@ describe('Chrome payment UI', () => {
     billing.prepared.mockReturnValue({ provider: 'razorpay', products });
     billing.catalog.mockReturnValue(new Promise(() => {}));
     await render();
-    expect(JSON.stringify(renderer!.toJSON())).toContain('₹2,499');
+    expect(JSON.stringify(renderer!.toJSON())).toContain('₹999');
     expect(JSON.stringify(renderer!.toJSON())).not.toContain('Loading prices');
     expect(renderer!.root.findAllByProps({ testID: 'paywall-pro-price-placeholder' })).toHaveLength(
       0,
@@ -180,7 +180,7 @@ describe('Chrome payment UI', () => {
     await render();
     const content = JSON.stringify(renderer!.toJSON());
     expect(content).not.toContain('₹1,499');
-    expect(content).toContain('₹2,499');
+    expect(content).toContain('₹999');
     await act(async () =>
       renderer!.root.findByProps({ testID: 'btn-paywall-cta' }).props.onPress(),
     );
@@ -400,15 +400,15 @@ it('offers the three-month term via See other plans without an intrusive exit po
   const root = renderer!.root;
   // Default view shows Annual offer card and "See other plans"
   expect(JSON.stringify(renderer!.toJSON())).not.toContain('Your free ');
-  expect(JSON.stringify(renderer!.toJSON())).toContain('₹2,499');
+  expect(JSON.stringify(renderer!.toJSON())).toContain('₹999');
 
-  // Switch to All plans and pick 3 months (₹899)
+  // Switch to All plans and pick 3 months (₹449)
   await act(async () => root.findByProps({ testID: 'btn-see-other-plans' }).props.onPress());
   expect(root.findByProps({ testID: 'plan-option-annual' })).toBeDefined();
   expect(root.findByProps({ testID: 'plan-option-semiannual' })).toBeDefined();
   expect(root.findByProps({ testID: 'plan-option-quarterly' })).toBeDefined();
   expect(root.findAllByProps({ testID: 'plan-option-monthly' })).toHaveLength(0);
-  expect(JSON.stringify(renderer!.toJSON())).toContain('₹899');
+  expect(JSON.stringify(renderer!.toJSON())).toContain('₹449');
 
   await act(async () => root.findByProps({ testID: 'plan-option-quarterly' }).props.onPress());
   await act(async () => root.findByProps({ testID: 'btn-paywall-cta' }).props.onPress());

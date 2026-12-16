@@ -2,9 +2,9 @@ import { applyRazorpayCC } from './ccBilling.ts';
 import { applyRazorpayWorkoutCommerce } from './workoutCommerce.ts';
 import {
   BILLING_WEBHOOK_PRODUCT_KEYS,
-  DODO_PRODUCT_KEYS,
-  dodoProductKey,
+  RAZORPAY_PRODUCT_KEYS,
   razorpayEpoch,
+  razorpayProductKey,
   verifiedRazorpayPlan,
   webBillingProvider,
   isCapturedRazorpayInvoice,
@@ -144,7 +144,7 @@ export async function handleRazorpayCheckout(req: Request, getConfig = razorpayC
       return billingResponse({
         provider: 'razorpay',
         products: await Promise.all(
-          DODO_PRODUCT_KEYS.filter((key) => plans[key]).map(async (key) => {
+          RAZORPAY_PRODUCT_KEYS.filter((key) => plans[key]).map(async (key) => {
             const product = verifiedRazorpayPlan(key, await api('/plans/' + plans[key]));
             return {
               ...product,
@@ -154,7 +154,7 @@ export async function handleRazorpayCheckout(req: Request, getConfig = razorpayC
         ),
       });
     }
-    const key = dodoProductKey(body.tier, body.duration);
+    const key = razorpayProductKey(body.tier, body.duration);
     if (!key || !uuid(body.request_id) || (body.action && body.action !== 'checkout'))
       return billingResponse({ error: 'INVALID_CHECKOUT' }, 400);
     if (!plans[key]) return billingResponse({ error: 'RAZORPAY_NOT_CONFIGURED' }, 503);

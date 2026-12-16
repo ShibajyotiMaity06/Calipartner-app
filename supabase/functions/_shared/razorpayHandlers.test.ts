@@ -156,10 +156,10 @@ function setup(
           plus_annual: 149900,
           plus_semiannual: 99900,
           plus_quarterly: 59900,
-          pro_monthly: 49900,
-          pro_annual: 249900,
-          pro_semiannual: 159900,
-          pro_quarterly: 89900,
+          pro_monthly: 19900,
+          pro_annual: 99900,
+          pro_semiannual: 69900,
+          pro_quarterly: 44900,
         };
         return {
           id: plans[key],
