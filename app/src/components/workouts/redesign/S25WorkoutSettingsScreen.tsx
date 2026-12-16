@@ -1,7 +1,7 @@
 import React from 'react';
-import { StyleSheet, Text, View, ScrollView, Pressable } from 'react-native';
+import { StyleSheet, View, ScrollView, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { workoutTokens, workoutRadius } from '@calipartner/ui';
+import { Text, workoutTokens, workoutRadius } from '@calipartner/ui';
 import { WorkoutToggle } from '../s_common';
 import type { WorkoutSettings } from '@/services/workoutRedesignService';
 

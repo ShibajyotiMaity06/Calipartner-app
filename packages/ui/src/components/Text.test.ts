@@ -2,21 +2,24 @@ import { describe, it, expect } from 'vitest';
 import { type, typeHindi, getTypeStyle } from '../tokens/type';
 import { onboardingType } from '../tokens/onboarding';
 
-describe('Onboarding typography contract', () => {
-  it('uses the same static Plus Jakarta Sans titles and numerals with tabular figures', () => {
-    expect(onboardingType.title1.fontFamily).toBe('PlusJakartaSans_700');
-    expect(onboardingType.numeralXL.fontFamily).toBe('PlusJakartaSans_700');
-    expect(onboardingType.numeralXL.fontVariant).toContain('tabular-nums');
-  });
-  it('uses one static font family for onboarding and the app', () => {
-    expect(onboardingType.body.fontFamily).toBe('PlusJakartaSans_400');
-    expect(onboardingType.label.fontFamily).toBe('PlusJakartaSans_500');
-    expect(onboardingType.heading.fontFamily).toBe('PlusJakartaSans_600');
-    expect(type.body.fontFamily).toBe('PlusJakartaSans_400');
-  });
-});
+import { fonts, type as v1 } from '../v1/theme';
 
-describe('Typography Scale (Plus Jakarta Sans & Apple Design)', () => {
+describe('Shared app and onboarding typography', () => {
+  it('uses v1 static fonts for every English role, including compact and onboarding views', () => {
+    for (const [variant, spec] of Object.entries(type)) {
+      expect(Object.values(fonts)).toContain(spec.fontFamily);
+      expect(onboardingType[variant as keyof typeof type]).toEqual(spec);
+    }
+    expect(v1.titleS).toMatchObject(type.title1);
+    expect(v1.body).toMatchObject(type.body);
+    expect(v1.buttonM).toMatchObject(type.button);
+    expect(v1.rowTitle).toMatchObject(type.heading);
+    for (const spec of [type.numeralXL, type.numeralL, type.numeralM, type.pickerValue]) {
+      expect(spec.fontFamily).toBe(fonts.display);
+      expect(spec.fontVariant).toContain('tabular-nums');
+    }
+  });
+
   it('includes all required type scale variants', () => {
     const requiredVariants = [
       'numeralXL',
@@ -40,40 +43,17 @@ describe('Typography Scale (Plus Jakarta Sans & Apple Design)', () => {
     }
   });
 
-  it('configures tabular-nums on all numeral variants', () => {
-    expect(type.numeralXL.fontVariant).toContain('tabular-nums');
-    expect(type.numeralL.fontVariant).toContain('tabular-nums');
-    expect(type.numeralM.fontVariant).toContain('tabular-nums');
-  });
-
-  it('uses Plus Jakarta Sans for titles and numerals', () => {
-    expect(type.numeralXL.fontFamily).toBe('PlusJakartaSans_700');
-    expect(type.numeralL.fontFamily).toBe('PlusJakartaSans_700');
-    expect(type.numeralM.fontFamily).toBe('PlusJakartaSans_600');
-    expect(type.title1.fontFamily).toBe('PlusJakartaSans_700');
-    expect(type.title2.fontFamily).toBe('PlusJakartaSans_700');
-  });
-
-  it('uses Plus Jakarta Sans for interface text', () => {
-    expect(type.heading.fontFamily).toBe('PlusJakartaSans_600');
-    expect(type.body.fontFamily).toBe('PlusJakartaSans_400');
-    expect(type.bodyS.fontFamily).toBe('PlusJakartaSans_400');
-    expect(type.label.fontFamily).toBe('PlusJakartaSans_500');
-    expect(type.micro.fontFamily).toBe('PlusJakartaSans_500');
-    expect(type.button.fontFamily).toBe('Figtree_600');
-  });
-
   it('scales Hindi line height by 1.15 to avoid clipping matras', () => {
     expect(typeHindi.body.lineHeight).toBe(Math.round(type.body.lineHeight * 1.15));
     expect(typeHindi.heading.lineHeight).toBe(Math.round(type.heading.lineHeight * 1.15));
     expect(typeHindi.body.fontFamily).toBe('AnekDevanagari_400');
     expect(typeHindi.heading.fontFamily).toBe('AnekDevanagari_600');
-    // Numerals stay Plus Jakarta Sans
-    expect(typeHindi.numeralXL.fontFamily).toBe('PlusJakartaSans_700');
+    // Numerals use the same tabular display face
+    expect(typeHindi.numeralXL.fontFamily).toBe(fonts.display);
   });
 
   it('getTypeStyle correctly switches for Hindi', () => {
-    expect(getTypeStyle('body', false).fontFamily).toBe('PlusJakartaSans_400');
+    expect(getTypeStyle('body', false).fontFamily).toBe(fonts.regular);
     expect(getTypeStyle('body', true).fontFamily).toBe('AnekDevanagari_400');
   });
 });

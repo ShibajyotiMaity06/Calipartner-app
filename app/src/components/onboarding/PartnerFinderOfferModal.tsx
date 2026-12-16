@@ -82,18 +82,10 @@ export function PartnerFinderOfferModal({
         {selected ? (
           <PublicSocialProfile
             profile={selected}
-            busy={friends.busy}
-
-            limitReached={friends.inbox?.quota.remaining === 0}
+            key={selected.id}
+            limitReached={friends.inbox?.quota.remaining === 0 && !friends.inbox.quota.premium}
             onClose={friends.closeProfile}
-            onSend={() => void friends.send(selected.id)}
-            onRespond={(action) => {
-              if (selected.request_id)
-                void friends.respond(selected.request_id, action, selected.id);
-            }}
             onUpgrade={browse}
-            onBlock={() => void friends.block(selected.id)}
-            onReport={browse}
           />
         ) : null}
       </SafeAreaView>

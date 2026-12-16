@@ -1,24 +1,25 @@
+import { colors, radius } from '../v1/theme';
 /**
  * CaliPartner Workout Redesign Tokens
  * Source of truth: Workout Redesign Specification & PDF (S00 to S32)
  */
 
 export const workoutColors = {
-  background: '#14110F',
-  card: '#1D1916',
-  inset: '#26211E',
-  selected: '#2F2924',
-  border: '#342E2A',
-  borderStrong: '#4A423C',
-  text: '#F5EFE9',
-  muted: '#A89F96',
-  dim: '#948B83',
-  accent: '#F4B684',
-  accentSoft: 'rgba(244, 182, 132, 0.14)',
-  onAccent: '#1B130C',
+  background: colors.bg0,
+  card: colors.s1,
+  inset: colors.s2,
+  selected: colors.s3,
+  border: colors.hairline,
+  borderStrong: colors.hairlineLit,
+  text: colors.textHi,
+  muted: colors.textMid,
+  dim: colors.textLo,
+  accent: colors.apricot,
+  accentSoft: colors.apricotGlow,
+  onAccent: colors.onBrand,
   success: '#86D3A0',
-  danger: '#F28B82',
-  scrim: 'rgba(8, 6, 5, 0.68)',
+  danger: colors.danger,
+  scrim: colors.scrim,
 } as const;
 
 export const workoutTokens = workoutColors;
@@ -30,15 +31,15 @@ export const workoutRadius = {
   indicator: 4,
   badge: 11,
   control: 12,
-  input: 14,
+  input: radius.input,
   row: 16,
   circleSmall: 17,
-  chip: 18,
-  card: 20,
+  chip: radius.chip,
+  card: radius.card,
   circleMedium: 22,
-  cardLg: 24,
-  button: 16,
-  sheet: 28,
+  cardLg: radius.heroCard,
+  button: radius.button,
+  sheet: radius.sheet,
   circleLarge: 32,
   full: 999,
 } as const;

@@ -3,6 +3,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
+  empty: false,
   params: { room: 'room-1', left: 'u1', right: 'u2' },
   locked: false,
   push: vi.fn(),
@@ -219,12 +220,14 @@ vi.mock('@/services/foodService', () => ({
 
 vi.mock('@/hooks/useSquad', () => ({
   useSquadCompare: () => ({
-    data: {
-      ...state.comparePayload,
-      locked: state.locked,
-      workouts_detail: state.locked ? null : state.comparePayload.workouts_detail,
-      meals_detail: state.locked ? null : state.comparePayload.meals_detail,
-    },
+    data: state.empty
+      ? []
+      : {
+          ...state.comparePayload,
+          locked: state.locked,
+          workouts_detail: state.locked ? null : state.comparePayload.workouts_detail,
+          meals_detail: state.locked ? null : state.comparePayload.meals_detail,
+        },
     loading: false,
     error: false,
     refresh: state.refresh,
@@ -237,6 +240,7 @@ let tree: ReactTestRenderer | undefined;
 
 describe('CompareScreen Design System v1', () => {
   beforeEach(() => {
+    state.empty = false;
     state.locked = false;
     vi.clearAllMocks();
   });
@@ -248,6 +252,18 @@ describe('CompareScreen Design System v1', () => {
       });
       tree = undefined;
     }
+  });
+
+  it('offers retry and disables sharing when the comparison response is empty', async () => {
+    state.empty = true;
+    await act(async () => {
+      tree = create(<CompareScreen />);
+    });
+    expect(tree!.root.findByProps({ testID: 'compare-share' }).props.disabled).toBe(true);
+    await act(async () => {
+      tree!.root.findByProps({ testID: 'retry-compare' }).props.onPress();
+    });
+    expect(state.refresh).toHaveBeenCalledOnce();
   });
 
   it('renders Pro overview, workouts, meals and opens How compare works sheet', async () => {

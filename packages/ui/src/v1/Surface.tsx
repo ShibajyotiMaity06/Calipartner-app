@@ -2,7 +2,7 @@
  * CaliPartner Design System v1 — Surfaces, Sheets, Rows & Tab Bar
  * Single source of truth: docs/ui/DESIGN_SYSTEM_V1.md (Section 6.6 & 6.7 & 7)
  */
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Modal,
@@ -501,6 +501,7 @@ export function FloatingTabBar({
   badges,
   testID = 'v1-floating-tab-bar',
 }: FloatingTabBarProps): React.JSX.Element | null {
+  const [stackLabel, setStackLabel] = useState(false);
   if (!visible) return null;
 
   return (
@@ -529,6 +530,11 @@ export function FloatingTabBar({
       >
         <View
           accessibilityRole="tablist"
+          onLayout={({ nativeEvent }) =>
+            setStackLabel(
+              nativeEvent.layout.width < tabs.length * layout.minTouchTarget + space.max * 3,
+            )
+          }
           testID={testID}
           style={[styles.tabPill, elevation.floatingBar]}
         >
@@ -548,9 +554,14 @@ export function FloatingTabBar({
                       ? `${tab.label}, ${badgeCount} unread`
                       : tab.label
                 }
+                aria-selected={active}
                 accessibilityState={{ selected: active, disabled: Boolean(tab.locked) }}
                 testID={tab.testID ?? `tab-${tab.id}`}
-                style={[styles.tabSlot, active ? styles.tabSlotActive : null]}
+                style={[
+                  styles.tabSlot,
+                  active && styles.tabSlotActive,
+                  active && stackLabel && styles.tabSlotStacked,
+                ]}
               >
                 <View style={styles.tabIconWrap}>
                   {tab.icon(iconColor, active)}
@@ -669,6 +680,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.scrim,
   },
   sheetSurface: {
+    maxHeight: '100%',
     backgroundColor: colors.s1,
     borderTopLeftRadius: radius.sheet,
     borderTopRightRadius: radius.sheet,
@@ -810,9 +822,14 @@ const styles = StyleSheet.create({
   tabLabelFlex: {
     flexShrink: 1,
   },
+  tabSlotStacked: {
+    flexDirection: 'column',
+    gap: 0,
+    paddingHorizontal: 0,
+  },
   tabSlotActive: {
     flex: 1,
-    minWidth: 0,
+    minWidth: layout.minTouchTarget,
     paddingHorizontal: space.optical10,
     backgroundColor: colors.s3,
   },

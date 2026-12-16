@@ -1,16 +1,13 @@
+import { Switch } from '@calipartner/ui/v1';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button } from '@calipartner/ui';
-import { type as inputTypography } from '@calipartner/ui';
-import { Text } from '@calipartner/ui';
-import { useEffect, useState } from 'react';
+import { Button, Text, type as inputTypography } from '@calipartner/ui';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   TextInput,
   View,
 } from 'react-native';
@@ -23,15 +20,48 @@ import { fontSize, radius, spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 
 export default function ProfileEditScreen() {
+  const { profile, isLoading, refreshProfile } = useAuth();
+  const router = useRouter();
+  if (!profile) {
+    return (
+      <SafeAreaView style={styles.scrollContent}>
+        <Button
+          label={t('common.back')}
+          variant="secondary"
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/me'))}
+        />
+        {isLoading ? (
+          <ActivityIndicator accessibilityLabel={t('common.loading')} />
+        ) : (
+          <>
+            <Text accessibilityRole="alert">{t('profileEdit.profileError')}</Text>
+            <Button
+              label={t('common.retry')}
+              onPress={refreshProfile}
+              testID="profile-edit-retry"
+            />
+          </>
+        )}
+      </SafeAreaView>
+    );
+  }
+  return <ProfileEditForm key={profile.id} profile={profile} />;
+}
+
+function ProfileEditForm({
+  profile,
+}: {
+  profile: NonNullable<ReturnType<typeof useAuth>['profile']>;
+}) {
   const router = useRouter();
   const { colors } = useTheme();
-  const { profile, updateProfile, changeUsername } = useAuth();
+  const { updateProfile, changeUsername } = useAuth();
   const { status: usernameStatus, checkAvailability } = useUsername();
 
-  const [nickname, setNickname] = useState(profile?.nickname ?? '');
-  const [heightCm, setHeightCm] = useState(profile ? String(profile.height_cm) : '175');
-  const [units, setUnits] = useState<Units>(profile?.units ?? 'metric');
-  const [discoverable, setDiscoverable] = useState(profile?.discoverable ?? true);
+  const [nickname, setNickname] = useState(profile.nickname ?? '');
+  const [heightCm, setHeightCm] = useState(String(profile.height_cm ?? ''));
+  const [units, setUnits] = useState<Units>(profile.units ?? 'metric');
+  const [discoverable, setDiscoverable] = useState(profile.discoverable ?? true);
   const [newUsername, setNewUsername] = useState('');
   const [loading, setLoading] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
@@ -49,9 +79,13 @@ export default function ProfileEditScreen() {
     setErrorMessage(null);
     setFeedbackMessage(null);
 
-    const heightNum = parseFloat(heightCm);
-    if (isNaN(heightNum) || heightNum < 50 || heightNum > 300) {
-      setErrorMessage('Height must be between 50 and 300 cm.');
+    if (!nickname.trim()) {
+      setErrorMessage(t('setup.nicknameRequired'));
+      return;
+    }
+    const heightNum = Number(heightCm.trim().replace(',', '.'));
+    if (!Number.isFinite(heightNum) || heightNum < 50 || heightNum > 300) {
+      setErrorMessage(t('profileEdit.heightError'));
       return;
     }
 
@@ -65,7 +99,7 @@ export default function ProfileEditScreen() {
     setLoading(false);
 
     if (error) {
-      setErrorMessage(error.message);
+      setErrorMessage(t('profileEdit.saveError'));
     } else {
       setFeedbackMessage(t('profileEdit.saveSuccess'));
     }
@@ -76,18 +110,16 @@ export default function ProfileEditScreen() {
     setErrorMessage(null);
     setFeedbackMessage(null);
 
-    const isAvailable = await checkAvailability(newUsername);
-    if (!isAvailable) {
-      setErrorMessage(t('profileSetup.usernameTaken'));
+    setLoading(true);
+    if (!(await checkAvailability(newUsername))) {
+      setLoading(false);
       return;
     }
-
-    setLoading(true);
     const { error } = await changeUsername(newUsername.trim());
     setLoading(false);
 
     if (error) {
-      setErrorMessage(error.message);
+      setErrorMessage(t('profileEdit.saveError'));
     } else {
       setNewUsername('');
       setFeedbackMessage(t('profileEdit.saveSuccess'));
@@ -108,12 +140,14 @@ export default function ProfileEditScreen() {
             <Button
               variant="secondary"
               fullWidth={false}
-              label="‹ Back"
+              label={t('common.back')}
               testID="btn-back"
               style={styles.backButton}
-              onPress={() => router.back()}
+              onPress={() => (router.canGoBack() ? router.back() : router.replace('/me'))}
             />
-            <Text style={[styles.title, { color: colors.text }]}>{t('profileEdit.title')}</Text>
+            <Text variant="title1" accessibilityRole="header">
+              {t('profileEdit.title')}
+            </Text>
           </View>
 
           {feedbackMessage && (
@@ -123,7 +157,12 @@ export default function ProfileEditScreen() {
                 { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
               ]}
             >
-              <Text style={{ color: colors.text, fontSize: fontSize.sm }}>{feedbackMessage}</Text>
+              <Text
+                accessibilityLiveRegion="polite"
+                style={{ color: colors.text, fontSize: fontSize.sm }}
+              >
+                {feedbackMessage}
+              </Text>
             </View>
           )}
 
@@ -134,7 +173,12 @@ export default function ProfileEditScreen() {
                 { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
               ]}
             >
-              <Text style={{ color: colors.danger, fontSize: fontSize.sm }}>{errorMessage}</Text>
+              <Text
+                accessibilityRole="alert"
+                style={{ color: colors.danger, fontSize: fontSize.sm }}
+              >
+                {errorMessage}
+              </Text>
             </View>
           )}
 
@@ -142,7 +186,9 @@ export default function ProfileEditScreen() {
           <View
             style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]}
           >
-            <Text style={[styles.label, { color: colors.textMuted }]}>Current @username</Text>
+            <Text style={[styles.label, { color: colors.textMuted }]}>
+              {t('profileEdit.currentUsername')}
+            </Text>
             <Text
               style={{
                 color: colors.text,
@@ -151,7 +197,7 @@ export default function ProfileEditScreen() {
                 marginBottom: spacing.md,
               }}
             >
-              @{profile?.username ?? '—'}
+              @{profile.username ?? '—'}
             </Text>
 
             <Text style={[styles.label, { color: colors.textMuted }]}>
@@ -159,6 +205,8 @@ export default function ProfileEditScreen() {
             </Text>
             <TextInput
               testID="input-edit-nickname"
+              editable={!loading}
+              accessibilityLabel={t('profileEdit.nicknameLabel')}
               style={[
                 [
                   styles.input,
@@ -174,9 +222,13 @@ export default function ProfileEditScreen() {
               onChangeText={setNickname}
             />
 
-            <Text style={[styles.label, { color: colors.textMuted }]}>Height (cm)</Text>
+            <Text style={[styles.label, { color: colors.textMuted }]}>
+              {t('profileSetup.heightLabel')}
+            </Text>
             <TextInput
               testID="input-edit-height"
+              editable={!loading}
+              accessibilityLabel={t('profileSetup.heightLabel')}
               style={[
                 [
                   styles.input,
@@ -205,13 +257,9 @@ export default function ProfileEditScreen() {
                   label={t(`profileSetup.${u}`)}
                   key={u}
                   testID={`btn-edit-units-${u}`}
-                  style={[
-                    styles.segmentButton,
-                    {
-                      backgroundColor: units === u ? colors.accent : colors.surface,
-                      borderColor: colors.border,
-                    },
-                  ]}
+                  style={styles.segmentButton}
+                  accessibilityState={{ selected: units === u }}
+                  disabled={loading}
                   onPress={() => setUnits(u)}
                 />
               ))}
@@ -219,7 +267,7 @@ export default function ProfileEditScreen() {
 
             {/* Discoverable toggle */}
             <View style={[styles.switchRow, { marginTop: spacing.md }]}>
-              <View style={{ flex: 1, paddingRight: 12 }}>
+              <View style={{ flex: 1, paddingRight: spacing.md }}>
                 <Text style={{ color: colors.text, fontSize: fontSize.sm, fontWeight: '500' }}>
                   {t('profileEdit.discoverableLabel')}
                 </Text>
@@ -228,29 +276,21 @@ export default function ProfileEditScreen() {
                 </Text>
               </View>
               <Switch
+                disabled={loading}
                 testID="switch-discoverable"
+                accessibilityLabel={t('profileEdit.discoverableLabel')}
                 value={discoverable}
                 onValueChange={setDiscoverable}
               />
             </View>
 
-            <Pressable
-              testID="btn-save-profile"
-              style={[
-                styles.primaryButton,
-                { backgroundColor: colors.accent, marginTop: spacing.lg },
-              ]}
+            <Button
+              label={t('common.save')}
+              loading={loading}
+              style={{ marginTop: spacing.md }}
               onPress={handleSaveProfile}
-              disabled={loading}
-            >
-              {loading ? (
-                <ActivityIndicator color={colors.onAccent} />
-              ) : (
-                <Text style={{ color: colors.onAccent, fontWeight: '600', fontSize: fontSize.md }}>
-                  {t('common.save')}
-                </Text>
-              )}
-            </Pressable>
+              testID="btn-save-profile"
+            />
           </View>
 
           {/* Change Username Card */}
@@ -275,6 +315,8 @@ export default function ProfileEditScreen() {
 
             <TextInput
               testID="input-change-username"
+              editable={!loading}
+              accessibilityLabel={t('profileSetup.usernameLabel')}
               style={[
                 [
                   styles.input,
@@ -287,37 +329,43 @@ export default function ProfileEditScreen() {
                 ],
                 { fontFamily: inputTypography.body.fontFamily },
               ]}
-              placeholder="new_username"
+              placeholder={t('profileSetup.usernamePlaceholder')}
               placeholderTextColor={colors.textMuted}
               autoCapitalize="none"
               value={newUsername}
               onChangeText={setNewUsername}
             />
 
-            {newUsername.length >= 3 && (
+            {newUsername.trim().length >= 3 && (
               <Text
                 style={{ color: colors.textMuted, fontSize: fontSize.sm, marginBottom: spacing.sm }}
               >
                 {usernameStatus === 'checking'
                   ? t('profileSetup.checkingAvailability')
                   : usernameStatus === 'available'
-                    ? t('profileSetup.usernameAvailable')
+                    ? t('profileEdit.usernameAvailable')
                     : usernameStatus === 'taken'
                       ? t('profileSetup.usernameTaken')
                       : usernameStatus === 'invalid'
                         ? t('profileSetup.usernameInvalid')
-                        : ''}
+                        : usernameStatus === 'reserved'
+                          ? t('profileSetup.usernameReserved')
+                          : usernameStatus === 'held'
+                            ? t('profileSetup.usernameHeld')
+                            : usernameStatus === 'error'
+                              ? t('profileEdit.usernameCheckError')
+                              : ''}
               </Text>
             )}
 
             <Button
               variant="secondary"
               fullWidth={false}
-              label="Update @username"
+              label={t('profileEdit.updateUsername')}
               testID="btn-change-username"
               style={[styles.secondaryButton, { borderColor: colors.border }]}
               onPress={handleChangeUsername}
-              disabled={loading || !newUsername.trim()}
+              disabled={loading || newUsername.trim().length < 3 || usernameStatus === 'checking'}
             />
           </View>
         </ScrollView>
@@ -333,14 +381,10 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: spacing.lg,
     paddingTop: spacing.xs,
-    paddingBottom: 48,
+    paddingBottom: spacing.xl,
   },
   header: {
     marginBottom: spacing.lg,
-  },
-  title: {
-    fontSize: fontSize.xl,
-    fontWeight: '700',
   },
   label: {
     fontSize: fontSize.sm,
@@ -371,7 +415,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: radius.sm,
     paddingHorizontal: spacing.md,
-    paddingVertical: 10,
+    paddingVertical: spacing.md,
     fontSize: fontSize.md,
     marginBottom: spacing.md,
   },
@@ -384,7 +428,7 @@ const styles = StyleSheet.create({
     flex: 1,
     borderWidth: 1,
     borderRadius: radius.sm,
-    paddingVertical: 10,
+    paddingVertical: spacing.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -393,15 +437,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  primaryButton: {
-    paddingVertical: 12,
-    borderRadius: radius.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   secondaryButton: {
     borderWidth: 1,
-    paddingVertical: 12,
+    paddingVertical: spacing.md,
     borderRadius: radius.sm,
     alignItems: 'center',
     justifyContent: 'center',

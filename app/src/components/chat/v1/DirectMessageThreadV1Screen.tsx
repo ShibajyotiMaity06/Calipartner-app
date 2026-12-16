@@ -1,3 +1,4 @@
+import { MemberSheet } from '@/components/friends/MemberControls';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -14,8 +15,10 @@ import {
   ArrowRightIcon,
   ChevronLeftIcon,
   MoreDotsIcon,
+  type as typography,
   ScreenWrapper,
   Text,
+  layout,
   borders,
   colors,
   radius,
@@ -43,9 +46,13 @@ export interface DirectMessageThreadV1ScreenProps {
 export function DirectMessageThreadV1Screen({
   threadId,
 }: DirectMessageThreadV1ScreenProps): React.JSX.Element {
-  const router = useRouter();
   const { user } = useAuth();
   const userId = user?.id ?? '';
+  return <Thread key={userId + ':' + threadId} userId={userId} threadId={threadId} />;
+}
+
+function Thread({ threadId, userId }: DirectMessageThreadV1ScreenProps & { userId: string }) {
+  const router = useRouter();
   const scrollRef = useRef<ScrollView | null>(null);
 
   const [detail, setDetail] = useState<DirectThreadDetail | null>(null);
@@ -53,6 +60,7 @@ export function DirectMessageThreadV1Screen({
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
+  const [showProfile, setShowProfile] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -74,7 +82,7 @@ export function DirectMessageThreadV1Screen({
 
   const handleSend = async () => {
     const trimmed = draft.trim();
-    if (!trimmed || sending) return;
+    if (!detail || !trimmed || sending) return;
     setSending(true);
     setError(null);
     try {
@@ -98,7 +106,8 @@ export function DirectMessageThreadV1Screen({
     }
   };
 
-  const partnerName = detail?.partner.nickname || 'Partner';
+  const partnerName =
+    detail?.partner.nickname || detail?.partner.username || t('homeRefresh.friend');
   const partnerInitial = partnerName.slice(0, 1).toUpperCase() || 'P';
 
   return (
@@ -118,24 +127,32 @@ export function DirectMessageThreadV1Screen({
             <ChevronLeftIcon size={20} color={colors.textHi} />
           </Pressable>
 
-          <View style={styles.headerIdentity}>
+          <Pressable
+            style={styles.headerIdentity}
+            accessibilityRole="button"
+            accessibilityLabel={t('friendSharing.options', { name: partnerName })}
+            testID="dm-profile"
+            disabled={!detail}
+            onPress={() => setShowProfile(true)}
+          >
             <View style={styles.headerAvatar}>
               <Text variant="rowTitle" color={colors.textHi}>
                 {partnerInitial}
               </Text>
             </View>
-            <View>
+            <View style={styles.flex}>
               <Text variant="rowTitle" color={colors.textHi}>
                 {partnerName}
               </Text>
               <Text variant="meta" color={colors.textLo}>
-                {t('messagesV1.activeToday')}
+                {detail ? '@' + detail.partner.username : ''}
               </Text>
             </View>
-          </View>
+          </Pressable>
 
           <Pressable
-            onPress={() => void load()}
+            disabled={!detail}
+            onPress={() => setShowProfile(true)}
             accessibilityRole="button"
             accessibilityLabel={t('messagesV1.moreLabel')}
             testID="dm-more"
@@ -145,6 +162,17 @@ export function DirectMessageThreadV1Screen({
           </Pressable>
         </View>
 
+        {showProfile && detail && (
+          <MemberSheet
+            id={detail.partner.id}
+            name={partnerName}
+            onClose={() => setShowProfile(false)}
+            onBlocked={() => {
+              setShowProfile(false);
+              router.replace('/(tabs)/chat');
+            }}
+          />
+        )}
         {loading && !detail ? (
           <View style={styles.centerState}>
             <ActivityIndicator color={colors.apricot} />
@@ -166,9 +194,25 @@ export function DirectMessageThreadV1Screen({
             </Text>
 
             {error ? (
-              <Text variant="meta" color={colors.danger} style={styles.centerText}>
-                {error}
-              </Text>
+              <View>
+                <Text
+                  variant="meta"
+                  accessibilityRole="alert"
+                  color={colors.danger}
+                  style={styles.centerText}
+                >
+                  {t('common.errorBody')}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('common.retry')}
+                  onPress={() => void load()}
+                  testID="dm-retry"
+                  style={styles.retry}
+                >
+                  <Text variant="buttonM">{t('common.retry')}</Text>
+                </Pressable>
+              </View>
             ) : null}
 
             {(detail?.messages ?? []).map((msg) => {
@@ -217,6 +261,7 @@ export function DirectMessageThreadV1Screen({
         <View style={styles.composerWrap}>
           <View style={styles.composerBar}>
             <TextInput
+              editable={Boolean(detail) && !sending}
               value={draft}
               onChangeText={setDraft}
               placeholder={t('messagesV1.messagePlaceholder', { name: partnerName })}
@@ -229,7 +274,7 @@ export function DirectMessageThreadV1Screen({
             />
             <Pressable
               onPress={() => void handleSend()}
-              disabled={sending || !draft.trim()}
+              disabled={!detail || sending || !draft.trim()}
               accessibilityRole="button"
               accessibilityLabel={t('messagesV1.sendLabel')}
               testID="dm-send-button"
@@ -273,6 +318,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.sm,
     paddingHorizontal: space.md,
+    minHeight: layout.navRowHeight,
   },
   headerAvatar: {
     width: 38,
@@ -359,7 +405,9 @@ const styles = StyleSheet.create({
     minHeight: 52,
     gap: space.sm,
   },
+  retry: { minHeight: layout.navRowHeight, justifyContent: 'center', alignItems: 'center' },
   composerInput: {
+    ...typography.body,
     flex: 1,
     color: colors.textHi,
     paddingVertical: space.sm,

@@ -163,7 +163,7 @@ export function CompanionGalleryV1({ onBack }: CompanionGalleryV1Props): React.J
   const previewManifest = previewChar ? COMPANION_MANIFEST.characters[previewChar] : null;
 
   return (
-    <ScreenWrapper testID="screen-companions">
+    <ScreenWrapper padded={false} testID="screen-companions">
       <View style={styles.header}>
         <Pressable
           onPress={handleBack}
@@ -433,6 +433,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   charTopLine: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

@@ -10,7 +10,7 @@ vi.mock('react-native', () => ({
   View: 'View',
   AppState: { addEventListener: () => ({ remove: vi.fn() }) },
 }));
-vi.mock('@calipartner/ui/v1', () => ({ Switch: 'Switch' }));
+vi.mock('@calipartner/ui/v1', () => ({ Switch: 'Switch', layout: { navRowHeight: 44 } }));
 vi.mock('@calipartner/ui', () => ({
   Button: 'Button',
   Text: 'Text',

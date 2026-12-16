@@ -109,6 +109,27 @@ describe('Companion runtime component', () => {
     expect(JSON.stringify(tile.props.style)).not.toContain('#241E18');
   });
 
+  it('waits for the browser video to be ready and removes the listener on close', () => {
+    let ready: ((event: { status: string }) => void) | undefined;
+    const remove = vi.fn();
+    mockPlayer.addListener.mockImplementation((event, callback) => {
+      if (event === 'statusChange') ready = callback;
+      return { remove };
+    });
+    mockPlayer.play.mockClear();
+    let tree!: ReactTestRenderer;
+    act(() => {
+      tree = create(<Companion character="ember" />);
+    });
+    expect(mockPlayer.play).not.toHaveBeenCalled();
+    act(() => {
+      ready?.({ status: 'readyToPlay' });
+    });
+    expect(mockPlayer.play).toHaveBeenCalledOnce();
+    act(() => tree.unmount());
+    expect(remove).toHaveBeenCalled();
+  });
+
   it('plays water clip non-looping and returns to idle on playToEnd', () => {
     let endCallback: (() => void) | undefined;
     mockPlayer.addListener.mockImplementation((event: string, cb: () => void) => {

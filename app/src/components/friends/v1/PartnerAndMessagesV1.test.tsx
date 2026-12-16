@@ -64,6 +64,7 @@ vi.mock('@/hooks/useRooms', () => ({
   useRooms: () => stableRoomsResult,
 }));
 
+vi.mock('../MemberControls', () => ({ MemberSheet: 'MemberSheet' }));
 vi.mock('@/db', () => ({
   getDb: vi.fn().mockResolvedValue({}),
 }));
@@ -143,6 +144,11 @@ describe('Partner Finder & Messages v1 (108-114)', () => {
     expect(textBlob).toContain('Weekdays, 6:30–8:00 PM');
     expect(textBlob).not.toContain('View full profile');
 
+    await act(async () =>
+      tree.root.findByProps({ testID: 'partner-profile-more' }).props.onPress(),
+    );
+    const options = tree.root.findByProps({ id: 'partner-jack', name: 'Jack' });
+    await act(async () => options.props.onClose());
     const filterBtn = tree.root.findByProps({ testID: 'partner-finder-open-filters' });
     await act(async () => {
       filterBtn.props.onPress();
@@ -288,6 +294,12 @@ describe('Partner Finder & Messages v1 (108-114)', () => {
 
     expect(JSON.stringify(tree.toJSON())).toContain('Hey! Saw we are both doing a cut');
 
+    for (const testID of ['dm-more', 'dm-profile']) {
+      await act(async () => tree.root.findByProps({ testID }).props.onPress());
+      const options = tree.root.findByProps({ id: 'partner-jack', name: 'Jack' });
+      await act(async () => options.props.onClose());
+    }
+    expect(listDirectMessagesMock).toHaveBeenCalledTimes(1);
     const input = tree.root.findByProps({ testID: 'dm-composer-input' });
     await act(async () => {
       input.props.onChangeText('Training evenings too');

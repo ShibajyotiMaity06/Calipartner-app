@@ -58,7 +58,7 @@ export default function WalletScreen() {
           variant="tertiary"
           fullWidth={false}
           label={t('common.back')}
-          onPress={() => router.back()}
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/me'))}
           testID="wallet-back-button"
         />
         <View style={styles.headerSpacer} />
@@ -135,7 +135,7 @@ export default function WalletScreen() {
       </ScrollView>
       */}
       <View style={styles.scrollContent}>
-        <Text color={colors.textMid}>{t('common.back')}</Text>
+        <Text color={colors.textMid}>{t('profileEdit.walletUnavailable')}</Text>
       </View>
     </SafeAreaView>
   );

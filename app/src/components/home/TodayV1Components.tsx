@@ -45,6 +45,7 @@ import { WorkoutHubModal } from '@/components/workouts/WorkoutHubModal';
 import { useAuth } from '@/contexts/AuthContext';
 import { useFasting } from '@/hooks/useFasting';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
+import { useRoomActions } from '@/hooks/useRoomActions';
 import { useSquadMentions, useSquadToday } from '@/hooks/useSquad';
 import { getLocale, t } from '@/i18n';
 import { workoutEvents } from '@/services/workoutEvents';
@@ -507,6 +508,7 @@ export function TodaySquadCardV1({
   const safeIndex = Math.min(selectedIndex, Math.max(0, rooms.length - 1));
   const room = rooms[safeIndex] ?? null;
 
+  const actions = useRoomActions(room?.id);
   const squadToday = useSquadToday(room?.id ?? null, visible && Boolean(room));
   const squadMentions = useSquadMentions(room?.id ?? null, visible && Boolean(room));
 
@@ -743,7 +745,24 @@ export function TodaySquadCardV1({
       <SquadMemberSheetV1
         visible={Boolean(activeMember)}
         roomId={room.id}
+        key={room.id + ':' + activeMember?.user_id}
         member={activeMember}
+        onBlocked={() => {
+          setActiveMember(null);
+          void squadToday.refresh();
+        }}
+        onRemoveMember={
+          room.role === 'host' &&
+          activeMember &&
+          !activeMember.is_self &&
+          activeMember.role !== 'host'
+            ? async () => {
+                await actions.removeMember(activeMember.user_id);
+                setActiveMember(null);
+                void squadToday.refresh();
+              }
+            : undefined
+        }
         onClose={() => setActiveMember(null)}
         onCompare={(member) => {
           setActiveMember(null);

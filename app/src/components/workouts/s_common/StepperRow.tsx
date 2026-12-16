@@ -1,7 +1,7 @@
 import React from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { View, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { workoutTokens, workoutRadius } from '@calipartner/ui';
+import { Text, workoutTokens, workoutRadius } from '@calipartner/ui';
 
 interface StepperRowProps {
   label: string;

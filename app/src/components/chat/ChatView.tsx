@@ -57,6 +57,7 @@ import { ChatReportModal } from './ChatReportModal';
 import { ChatTermsModal } from './ChatTermsModal';
 
 export interface ChatViewProps {
+  onPressMember?: (id: string) => void;
   focusedMentionId?: string;
   mentionMembers?: { user_id: string; username: string; nickname: string }[];
   roomId: string | null;
@@ -72,6 +73,7 @@ export interface ChatViewProps {
 }
 
 export function ChatView({
+  onPressMember,
   focusedMentionId,
   mentionMembers = [],
   roomId,
@@ -419,6 +421,12 @@ export function ChatView({
             <ScrollView style={{ maxHeight: homeLayout.touchSize * 4 }}>
               <ChatMessageBubble
                 message={focusedMention}
+                onPressMember={
+                  focusedMention.sender_id &&
+                  mentionMembers.some((m) => m.user_id === focusedMention.sender_id)
+                    ? onPressMember
+                    : undefined
+                }
                 isMine={false}
                 onLongPress={setActiveMenuMessage}
                 onReply={setReplyTo}
@@ -478,6 +486,11 @@ export function ChatView({
               <View>
                 <ChatMessageBubble
                   message={item}
+                  onPressMember={
+                    item.sender_id && mentionMembers.some((m) => m.user_id === item.sender_id)
+                      ? onPressMember
+                      : undefined
+                  }
                   isMine={isMine}
                   isSeenByAll={isMine && isMessageSeenByAll(item)}
                   reaction={reactions[item.id]}

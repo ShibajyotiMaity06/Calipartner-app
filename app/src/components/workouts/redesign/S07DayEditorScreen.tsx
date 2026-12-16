@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { StyleSheet, Text, View, ScrollView, Pressable, TextInput, Alert } from 'react-native';
+import { StyleSheet, View, ScrollView, Pressable, TextInput, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { workoutTokens, workoutRadius } from '@calipartner/ui';
+import { Text, type as inputTypography, workoutTokens, workoutRadius } from '@calipartner/ui';
 import { PrimaryButton, WorkoutToggle, StickyCtaBar } from '../s_common';
 import type { GeneratedPlanDay, GeneratedPlanExercise } from '@calipartner/core';
 
@@ -410,6 +410,7 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   textInput: {
+    fontFamily: inputTypography.body.fontFamily,
     backgroundColor: workoutTokens.inset,
     borderRadius: workoutRadius.control,
     borderWidth: 1,

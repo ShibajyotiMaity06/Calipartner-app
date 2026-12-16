@@ -73,7 +73,7 @@ export const squadDesign = {
   meters: '{count} m',
   minutes: '{count} min',
   sharing:
-    'Macros and steps are visible to your squad. Meals and workouts are visible to members with Plus. You can hide your height and weight.',
+    'Your squad can see macro and step progress. Meal and workout details depend on member access.',
   showWeight: 'Share your weight',
   showHeight: 'Share your height',
   goalCut: 'Cutting',

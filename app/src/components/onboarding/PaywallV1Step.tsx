@@ -579,7 +579,12 @@ export function PaywallV1Step({
               </View>
             </View>
             <View style={styles.priceRightCol}>
-              <Text variant="numM" color="textHi" tabular testID="paywall-selected-price">
+              <Text
+                variant={missingPrice ? 'meta' : 'numM'}
+                color={missingPrice ? 'textMid' : 'textHi'}
+                tabular
+                testID="paywall-selected-price"
+              >
                 {selectedQuote.formattedTotal ??
                   t(
                     Platform.OS === 'web' && profile?.id && !retryPrices
@@ -699,6 +704,7 @@ const styles = StyleSheet.create({
     gap: space.xs,
   },
   summaryOfferRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
@@ -720,10 +726,10 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
   summaryOfferMiddle: {
-    flex: 1,
-    gap: 2,
+    flexGrow: 1,
   },
   priceRightCol: {
+    maxWidth: '100%',
     alignItems: 'flex-end',
   },
   strikePrice: {
@@ -749,6 +755,7 @@ const styles = StyleSheet.create({
     gap: space.md,
   },
   planOptionCard: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
@@ -765,8 +772,7 @@ const styles = StyleSheet.create({
     borderColor: colors.apricot,
   },
   planOptionMiddle: {
-    flex: 1,
-    gap: 2,
+    flexGrow: 1,
   },
   planOptionTitleRow: {
     flexDirection: 'row',

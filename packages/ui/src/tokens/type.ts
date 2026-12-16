@@ -1,7 +1,4 @@
-/**
- * CaliPartner Typography Scale — Apple Design & Plus Jakarta Sans
- * Source of truth: docs/ui/03-type.md & docs/ui/appendix-b-tokens.md
- */
+import { fonts, type as v1 } from '../v1/theme';
 
 export interface TextStyleToken {
   readonly fontFamily: string;
@@ -10,152 +7,61 @@ export interface TextStyleToken {
   readonly fontVariant?: readonly ['tabular-nums'];
 }
 
+// Color is resolved by the current theme. Do not spread v1 surface colors into inputs.
+function role({ fontFamily, fontSize, lineHeight }: TextStyleToken) {
+  return { fontFamily, fontSize, lineHeight };
+}
+
+function numberRole(spec: TextStyleToken) {
+  return { ...role(spec), fontVariant: ['tabular-nums'] as const };
+}
+
+// Keep compact layout sizes while using the same static faces as v1 screens.
 export const type = {
-  splashTitle: { fontFamily: 'Bricolage_700', fontSize: 28, lineHeight: 36 },
-  pickerValue: {
-    fontFamily: 'Bricolage_700',
-    fontSize: 42,
-    lineHeight: 52,
-    fontVariant: ['tabular-nums'] as const,
-  },
-  numeralXL: {
-    fontFamily: 'PlusJakartaSans_700',
-    fontSize: 42,
-    lineHeight: 48,
-    fontVariant: ['tabular-nums'] as const,
-  },
-  numeralL: {
-    fontFamily: 'PlusJakartaSans_700',
-    fontSize: 30,
-    lineHeight: 36,
-    fontVariant: ['tabular-nums'] as const,
-  },
-  numeralM: {
-    fontFamily: 'PlusJakartaSans_600',
-    fontSize: 19,
-    lineHeight: 24,
-    fontVariant: ['tabular-nums'] as const,
-  },
-  title1: {
-    fontFamily: 'PlusJakartaSans_700',
-    fontSize: 24,
-    lineHeight: 30,
-  },
-  title2: {
-    fontFamily: 'PlusJakartaSans_700',
-    fontSize: 19,
-    lineHeight: 26,
-  },
-  heading: {
-    fontFamily: 'PlusJakartaSans_600',
-    fontSize: 16,
-    lineHeight: 24,
-  },
-  body: {
-    fontFamily: 'PlusJakartaSans_400',
-    fontSize: 15,
-    lineHeight: 24,
-  },
-  bodyS: {
-    fontFamily: 'PlusJakartaSans_400',
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  label: {
-    fontFamily: 'PlusJakartaSans_500',
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  micro: {
-    fontFamily: 'PlusJakartaSans_500',
-    fontSize: 11,
-    lineHeight: 14,
-  },
-  button: {
-    fontFamily: 'Figtree_600',
-    fontSize: 15,
-    lineHeight: 20,
-  },
+  splashTitle: role(v1.titleM),
+  pickerValue: { ...numberRole(v1.numL), fontSize: 42, lineHeight: 52 },
+  numeralXL: { ...numberRole(v1.numL), fontSize: 42, lineHeight: 48 },
+  numeralL: { ...numberRole(v1.numM), lineHeight: 36 },
+  numeralM: { ...numberRole(v1.numS), fontSize: 19, lineHeight: 24 },
+  title1: role(v1.titleS),
+  title2: { ...role(v1.titleS), fontSize: 20, lineHeight: 26 },
+  heading: role(v1.rowTitle),
+  body: role(v1.body),
+  bodyS: { ...role(v1.body), fontSize: 14, lineHeight: 20 },
+  label: role(v1.label),
+  micro: role(v1.micro),
+  button: role(v1.buttonM),
 } as const;
 
 export type TypeVariant = keyof typeof type;
 
-/**
- * Hindi (Devanagari) Typography Scale.
- * Numerals stay Latin digits in Plus Jakarta Sans with tabular-nums.
- * Interface text uses Anek Devanagari with line height scaled x1.15 to avoid clipping matras.
- */
+function hindi(variant: TypeVariant, fontFamily: string): TextStyleToken {
+  const spec = type[variant];
+  return {
+    fontFamily,
+    fontSize: spec.fontSize,
+    lineHeight: Math.round(spec.lineHeight * 1.15),
+  };
+}
+
 export const typeHindi: Record<TypeVariant, TextStyleToken> = {
-  splashTitle: type.splashTitle,
+  splashTitle: hindi('splashTitle', 'AnekDevanagari_600'),
   pickerValue: type.pickerValue,
-  numeralXL: {
-    fontFamily: 'PlusJakartaSans_700',
-    fontSize: 42,
-    lineHeight: Math.round(48 * 1.15),
-    fontVariant: ['tabular-nums'],
-  },
-  numeralL: {
-    fontFamily: 'PlusJakartaSans_700',
-    fontSize: 30,
-    lineHeight: Math.round(36 * 1.15),
-    fontVariant: ['tabular-nums'],
-  },
-  numeralM: {
-    fontFamily: 'PlusJakartaSans_600',
-    fontSize: 19,
-    lineHeight: Math.round(24 * 1.15),
-    fontVariant: ['tabular-nums'],
-  },
-  title1: {
-    fontFamily: 'AnekDevanagari_600',
-    fontSize: 24,
-    lineHeight: Math.round(30 * 1.15),
-  },
-  title2: {
-    fontFamily: 'AnekDevanagari_600',
-    fontSize: 19,
-    lineHeight: Math.round(26 * 1.15),
-  },
-  heading: {
-    fontFamily: 'AnekDevanagari_600',
-    fontSize: 16,
-    lineHeight: Math.round(24 * 1.15),
-  },
-  body: {
-    fontFamily: 'AnekDevanagari_400',
-    fontSize: 15,
-    lineHeight: Math.round(24 * 1.15),
-  },
-  bodyS: {
-    fontFamily: 'AnekDevanagari_400',
-    fontSize: 14,
-    lineHeight: Math.round(20 * 1.15),
-  },
-  label: {
-    fontFamily: 'AnekDevanagari_500',
-    fontSize: 13,
-    lineHeight: Math.round(18 * 1.15),
-  },
-  micro: {
-    fontFamily: 'AnekDevanagari_500',
-    fontSize: 11,
-    lineHeight: Math.round(14 * 1.15),
-  },
-  button: {
-    fontFamily: 'AnekDevanagari_600',
-    fontSize: 15,
-    lineHeight: Math.round(20 * 1.15),
-  },
+  numeralXL: type.numeralXL,
+  numeralL: type.numeralL,
+  numeralM: type.numeralM,
+  title1: hindi('title1', 'AnekDevanagari_600'),
+  title2: hindi('title2', 'AnekDevanagari_600'),
+  heading: hindi('heading', 'AnekDevanagari_600'),
+  body: hindi('body', 'AnekDevanagari_400'),
+  bodyS: hindi('bodyS', 'AnekDevanagari_400'),
+  label: hindi('label', 'AnekDevanagari_500'),
+  micro: hindi('micro', 'AnekDevanagari_500'),
+  button: hindi('button', 'AnekDevanagari_600'),
 };
 
 export function getTypeStyle(variant: TypeVariant, isHindi = false): TextStyleToken {
   return isHindi ? typeHindi[variant] : type[variant];
 }
 
-export const latinFonts = {
-  regular: 'PlusJakartaSans_400',
-  medium: 'PlusJakartaSans_500',
-  semibold: 'PlusJakartaSans_600',
-  bold: 'PlusJakartaSans_700',
-  extrabold: 'PlusJakartaSans_700',
-} as const;
+export const latinFonts = fonts;

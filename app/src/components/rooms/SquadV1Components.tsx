@@ -1,5 +1,6 @@
+import { SquadMemberControls } from './SquadMemberControls';
 import React, { useState } from 'react';
-import { Pressable, Share, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
 import { setStringAsync } from 'expo-clipboard';
 import type { RankedSquadMember, SquadActivityItem, SquadToday } from '@calipartner/core';
 import {
@@ -469,6 +470,8 @@ export function SquadMemberSheetV1({
   onClose,
   onCompare,
   onMessage,
+  onRemoveMember,
+  onBlocked,
 }: {
   visible: boolean;
   roomId: string | null;
@@ -476,6 +479,8 @@ export function SquadMemberSheetV1({
   onClose: () => void;
   onCompare: (member: RankedSquadMember) => void;
   onMessage: (member: RankedSquadMember) => void;
+  onRemoveMember?: () => Promise<void>;
+  onBlocked: () => void;
 }): React.JSX.Element | null {
   const { isOnline } = useNetworkStatus();
   const details = useSquadDetails(roomId, member?.user_id ?? null, visible && Boolean(member));
@@ -508,9 +513,9 @@ export function SquadMemberSheetV1({
       : null;
 
   const chips: string[] = [];
-  if (member.goal === 'cut') chips.push('Cut goal');
-  else if (member.goal === 'bulk') chips.push('Bulk goal');
-  else if (member.goal === 'maintain') chips.push('Maintain goal');
+  if (member.goal === 'cut') chips.push(t('squadDesign.goalCut'));
+  else if (member.goal === 'bulk') chips.push(t('squadDesign.goalBulk'));
+  else if (member.goal === 'maintain') chips.push(t('squadDesign.goalMaintain'));
   if (member.training_style) chips.push(member.training_style);
 
   return (
@@ -518,46 +523,74 @@ export function SquadMemberSheetV1({
       visible={visible}
       onClose={onClose}
       accessibilityLabel={name}
+      style={{ maxHeight: '92%' }}
       testID="squad-member-sheet"
     >
-      <View style={styles.memberSheetWrap}>
-        <View style={styles.memberSheetCloseRow}>
-          <IconButton
-            icon={<CloseIcon size={18} color={colors.textHi} />}
-            accessibilityLabel={t('squadDesign.close')}
-            onPress={onClose}
-            testID="btn-close-member-sheet"
-          />
-        </View>
-
-        <View style={styles.memberIdentity}>
-          <AvatarRing
-            initial={name.slice(0, 1).toUpperCase()}
-            size={84}
-            progress={pct / 100}
-            isSelf={!member.is_self}
-          />
-          <Text variant="title" color="textHi" style={styles.memberTitle}>
+      <View style={styles.memberIdentity}>
+        <AvatarRing
+          initial={name.slice(0, 1).toUpperCase()}
+          size={layout.minTouchTarget}
+          progress={pct / 100}
+          isSelf={member.is_self}
+        />
+        <View style={styles.flexOne}>
+          <Text variant="titleS" color="textHi" accessibilityRole="header">
             {name}
           </Text>
           <Text variant="meta" color="textLo">
             @{member.username}
             {member.city ? ` · ${member.city}` : ''}
           </Text>
-
-          {chips.length > 0 ? (
-            <View style={styles.memberChipsRow}>
-              {chips.map((chip) => (
-                <View key={chip} style={styles.memberMetaChip}>
-                  <Text variant="meta" color="textMid">
-                    {chip}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          ) : null}
         </View>
+        <IconButton
+          icon={<CloseIcon color={colors.textHi} />}
+          accessibilityLabel={t('squadDesign.close')}
+          onPress={onClose}
+          testID="btn-close-member-sheet"
+        />
+      </View>
+      <ScrollView
+        contentContainerStyle={styles.memberSheetWrap}
+        keyboardShouldPersistTaps="handled"
+      >
+        {chips.length > 0 ? (
+          <View style={styles.memberChipsRow}>
+            {chips.map((chip) => (
+              <View key={chip} style={styles.memberMetaChip}>
+                <Text variant="meta" color="textMid">
+                  {chip}
+                </Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+        {!member.is_self && (
+          <View style={styles.memberActionsRow}>
+            <View style={styles.flexOne}>
+              <SecondaryButton
+                title={t('squadV1.memberCompareCta')}
+                onPress={() => onCompare(member)}
+                testID="btn-member-sheet-compare"
+              />
+            </View>
+            <View style={styles.flexOne}>
+              <SecondaryButton
+                title={t('squadV1.memberMessageCta')}
+                onPress={() => onMessage(member)}
+                testID="btn-member-sheet-message"
+              />
+            </View>
+          </View>
+        )}
 
+        {roomId && (
+          <SquadMemberControls
+            roomId={roomId}
+            person={member}
+            onBlocked={onBlocked}
+            onRemoveMember={onRemoveMember}
+          />
+        )}
         <View style={styles.sectionBlock}>
           <Text variant="eyebrow" color="textLo">
             {t('squadV1.memberSharedHeading')}
@@ -640,26 +673,7 @@ export function SquadMemberSheetV1({
             </Text>
           </View>
         ) : null}
-
-        <View style={styles.memberActionsRow}>
-          {!member.is_self ? (
-            <View style={styles.flexOne}>
-              <PrimaryButton
-                title={t('squadV1.memberCompareCta')}
-                onPress={() => onCompare(member)}
-                testID="btn-member-sheet-compare"
-              />
-            </View>
-          ) : null}
-          <View style={styles.flexOne}>
-            <SecondaryButton
-              title={t('squadV1.memberMessageCta')}
-              onPress={() => onMessage(member)}
-              testID="btn-member-sheet-message"
-            />
-          </View>
-        </View>
-      </View>
+      </ScrollView>
     </Sheet>
   );
 }
@@ -999,16 +1013,11 @@ const styles = StyleSheet.create({
   memberSheetWrap: {
     gap: space.lg,
   },
-  memberSheetCloseRow: {
-    alignItems: 'flex-end',
-  },
   memberIdentity: {
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: space.xs + 2,
-    marginTop: -space.lg,
-  },
-  memberTitle: {
-    marginTop: space.xs,
+    gap: space.md,
+    paddingVertical: space.md,
   },
   memberChipsRow: {
     flexDirection: 'row',

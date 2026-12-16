@@ -1,4 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { planLabels } from './planLabels';
+import { PaywallModal } from '@/components/rooms/PaywallModal';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Linking,
@@ -50,30 +52,6 @@ interface PurchaseRecord {
   subtitle: string;
 }
 
-function formatRenewalDate(iso?: string | null): string | null {
-  if (!iso) return null;
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleDateString(getLocale() === 'hi' ? 'en-IN' : 'en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
-}
-
-function detectBillingPeriodLabel(
-  entitlement: ReturnType<typeof useSubscription>['entitlement'],
-): string {
-  const pid = (entitlement?.store_product_id ?? '').toLowerCase();
-  if (pid.includes('annual') || pid.includes('year')) {
-    return t('youV1.proYearlyTitle');
-  }
-  if (pid.includes('month') || pid.includes('quarter') || pid.includes('semi')) {
-    return t('youV1.proMonthlyTitle');
-  }
-  return t('youV1.proYearlyTitle');
-}
-
 export function PlanBillingModal({
   visible,
   onClose,
@@ -92,10 +70,7 @@ export function PlanBillingModal({
   const isPro = Boolean(entitlement?.tier === 'pro' && hasSubscriptionAccess(entitlement));
   const isPaidPlus = Boolean(entitlement?.tier === 'plus' && hasSubscriptionAccess(entitlement));
   const isActivePaid = isPro || isPaidPlus;
-  const renewalFormatted = useMemo(
-    () => formatRenewalDate(entitlement?.period_end),
-    [entitlement?.period_end],
-  );
+  const [manageRazorpay, setManageRazorpay] = useState(false);
   const webPlan = entitlement?.source === 'dodo' || entitlement?.source === 'razorpay';
   const isIndia = getLocale() === 'hi' || getLocale().toLowerCase().includes('in');
   const lowestMonthlyPrice = isIndia
@@ -234,7 +209,12 @@ export function PlanBillingModal({
   const handleManageSubscription = async () => {
     setStatusMessage(null);
     setStatusIsError(false);
-    if (webPlan) {
+    if (entitlement?.source === 'razorpay') {
+      if (Platform.OS === 'web') setManageRazorpay(true);
+      else setStatusMessage(t('webBilling.webManagement'));
+      return;
+    }
+    if (entitlement?.source === 'dodo') {
       try {
         await openDodoPortal();
       } catch {
@@ -244,29 +224,20 @@ export function PlanBillingModal({
       return;
     }
     const url =
-      Platform.OS === 'ios'
-        ? 'https://apps.apple.com/account/subscriptions'
-        : Platform.OS === 'android'
-          ? 'https://play.google.com/store/account/subscriptions'
-          : 'https://apps.apple.com/account/subscriptions';
-    const supported = await Linking.canOpenURL(url).catch(() => false);
-    if (supported) {
-      await Linking.openURL(url).catch(() => undefined);
+      entitlement?.source === 'google'
+        ? 'https://play.google.com/store/account/subscriptions'
+        : 'https://apps.apple.com/account/subscriptions';
+    try {
+      await Linking.openURL(url);
+    } catch {
+      setStatusIsError(true);
+      setStatusMessage(t('common.errorBody'));
     }
   };
 
-  const planHeading = isPro
-    ? detectBillingPeriodLabel(entitlement)
-    : isPaidPlus
-      ? t('youV1.plusTitle')
-      : t('youV1.freePlanName');
-
-  const planSubtitle = isActivePaid
-    ? renewalFormatted
-      ? t('youV1.renewsOn', { date: renewalFormatted })
-      : t('youV1.activeSubscription')
-    : t('youV1.freePlanSummary');
-
+  const { title: planHeading, subtitle: planSubtitle } = planLabels(
+    isActivePaid ? entitlement : null,
+  );
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView
@@ -415,27 +386,29 @@ export function PlanBillingModal({
                   <ChevronRightIcon size={16} color={colors.textLo} />
                 </Pressable>
 
-                <Pressable
-                  onPress={() => void handleManageSubscription()}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('billingV1.manageSubscriptionTitle')}
-                  style={({ pressed }) => [
-                    styles.manageRow,
-                    styles.rowDivider,
-                    pressed ? styles.pressedBg : null,
-                  ]}
-                  testID="billing-manage-button"
-                >
-                  <View style={styles.purchaseTextCol}>
-                    <Text variant="label" color="textHi" style={styles.semiText}>
-                      {t('billingV1.manageSubscriptionTitle')}
-                    </Text>
-                    <Text variant="micro" color="textLo">
-                      {webPlan ? t('billingV1.manageWebSub') : t('billingV1.manageStoreSub')}
-                    </Text>
-                  </View>
-                  <ChevronRightIcon size={16} color={colors.textLo} />
-                </Pressable>
+                {isActivePaid && entitlement?.source !== 'none' && (
+                  <Pressable
+                    onPress={() => void handleManageSubscription()}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('billingV1.manageSubscriptionTitle')}
+                    style={({ pressed }) => [
+                      styles.manageRow,
+                      styles.rowDivider,
+                      pressed ? styles.pressedBg : null,
+                    ]}
+                    testID="billing-manage-button"
+                  >
+                    <View style={styles.purchaseTextCol}>
+                      <Text variant="label" color="textHi" style={styles.semiText}>
+                        {t('billingV1.manageSubscriptionTitle')}
+                      </Text>
+                      <Text variant="micro" color="textLo">
+                        {webPlan ? t('billingV1.manageWebSub') : t('billingV1.manageStoreSub')}
+                      </Text>
+                    </View>
+                    <ChevronRightIcon size={16} color={colors.textLo} />
+                  </Pressable>
+                )}
 
                 <Pressable
                   onPress={() => setShowBillingNote((prev) => !prev)}
@@ -488,6 +461,14 @@ export function PlanBillingModal({
 
         <HelpCentreModal visible={showHelp} onClose={() => setShowHelp(false)} />
       </SafeAreaView>
+      {manageRazorpay && entitlement?.source === 'razorpay' && (
+        <PaywallModal
+          visible={visible}
+          context="general"
+          onClose={() => setManageRazorpay(false)}
+          onSuccess={() => setManageRazorpay(false)}
+        />
+      )}
     </Modal>
   );
 }

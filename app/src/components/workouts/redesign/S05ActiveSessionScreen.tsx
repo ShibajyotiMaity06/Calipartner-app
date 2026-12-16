@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { StyleSheet, Text, View, ScrollView, Pressable, TextInput } from 'react-native';
+import { StyleSheet, View, ScrollView, Pressable, TextInput } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { workoutTokens, workoutRadius } from '@calipartner/ui';
+import { Text, type as inputTypography, workoutTokens, workoutRadius } from '@calipartner/ui';
 import { PrimaryButton, TextButton } from '../s_common';
 import type {
   ActiveWorkoutSession,
@@ -395,6 +395,7 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   inputField: {
+    fontFamily: inputTypography.body.fontFamily,
     color: workoutTokens.text,
     fontSize: 14,
     fontWeight: '700',

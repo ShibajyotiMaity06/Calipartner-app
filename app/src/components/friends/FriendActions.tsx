@@ -11,13 +11,17 @@ export function FriendActions({
   busy,
   onConfirm,
   onResolved,
+  onReport,
+  onRemoveMember,
 }: {
-  person: SocialProfile;
+  person: Pick<SocialProfile, 'id' | 'nickname' | 'relationship' | 'request_id'>;
+  onReport?: () => void;
+  onRemoveMember?: () => Promise<void>;
   busy: boolean;
   onConfirm: (action: FriendManagementAction) => Promise<boolean>;
   onResolved: (action: FriendManagementAction) => void;
 }) {
-  const [action, setAction] = useState<FriendManagementAction | null>(null);
+  const [action, setAction] = useState<FriendManagementAction | 'squad' | null>(null);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const savingRef = useRef(false);
@@ -31,7 +35,10 @@ export function FriendActions({
     setSaving(true);
     setFailed(false);
     try {
-      if (await onConfirm(action)) {
+      if (action === 'squad' && onRemoveMember) {
+        await onRemoveMember();
+        setAction(null);
+      } else if (action !== 'squad' && (await onConfirm(action))) {
         setAction(null);
         onResolved(action);
       } else setFailed(true);
@@ -42,19 +49,43 @@ export function FriendActions({
       setSaving(false);
     }
   };
+  const labels = {
+    remove: t('friends.remove'),
+    block: t(person.relationship === 'friends' ? 'friends.blockFriend' : 'friends.block'),
+    squad: t('friendSharing.removeSquad'),
+  };
+  const actions: (FriendManagementAction | 'squad')[] = ['block'];
+  if (person.relationship === 'friends') actions.unshift('remove');
+  if (onRemoveMember) actions.push('squad');
   return (
     <>
       <View style={{ width: '100%', flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-        {(['remove', 'block'] as const).map((kind) => (
+        {onReport && (
+          <Button
+            variant="secondary"
+            size="sm"
+            fullWidth={false}
+            label={t('friendSharing.report')}
+            accessibilityLabel={t('friendSharing.reportNamed', { name: person.nickname })}
+            onPress={onReport}
+            disabled={busy || saving}
+            testID="report-social-profile"
+          />
+        )}
+        {actions.map((kind) => (
           <Button
             key={kind}
             variant="secondary"
             size="sm"
             fullWidth={false}
-            style={{ flex: 1 }}
-            label={t(kind === 'remove' ? 'friends.remove' : 'friends.blockFriend')}
+            style={{ flexGrow: 1, maxWidth: '100%' }}
+            label={labels[kind]}
             accessibilityLabel={t(
-              kind === 'remove' ? 'friends.removeNamed' : 'friends.blockNamed',
+              kind === 'squad'
+                ? 'friendSharing.removeSquadNamed'
+                : kind === 'remove'
+                  ? 'friends.removeNamed'
+                  : 'friends.blockNamed',
               { name: person.nickname },
             )}
             disabled={busy || saving || (kind === 'remove' && !person.request_id)}
@@ -70,7 +101,7 @@ export function FriendActions({
         <Sheet
           visible
           onClose={close}
-          accessibilityLabel={t(action === 'remove' ? 'friends.remove' : 'friends.blockFriend')}
+          accessibilityLabel={labels[action]}
           testID="friend-action-confirmation"
         >
           <ScrollView
@@ -78,11 +109,26 @@ export function FriendActions({
             contentContainerStyle={{ padding: space[4], gap: space[4] }}
           >
             <Text variant="title2" accessibilityRole="header">
-              {t(action === 'remove' ? 'friends.removeConfirm' : 'friends.blockConfirm', {
-                name: person.nickname,
-              })}
+              {t(
+                action === 'squad'
+                  ? 'friendSharing.removeSquadConfirm'
+                  : action === 'remove'
+                    ? 'friends.removeConfirm'
+                    : 'friends.blockConfirm',
+                {
+                  name: person.nickname,
+                },
+              )}
             </Text>
-            <Text>{t(action === 'remove' ? 'friends.removeNote' : 'friends.blockNote')}</Text>
+            <Text>
+              {t(
+                action === 'squad'
+                  ? 'friendSharing.removeSquadNote'
+                  : action === 'remove'
+                    ? 'friends.removeNote'
+                    : 'friends.blockNote',
+              )}
+            </Text>
             {failed && (
               <Text color="danger" accessibilityRole="alert" testID="friend-action-error">
                 {t('friends.actionUnconfirmed')}
@@ -90,13 +136,7 @@ export function FriendActions({
             )}
             <Button
               variant="destructive"
-              label={t(
-                saving
-                  ? 'friends.savingAction'
-                  : action === 'remove'
-                    ? 'friends.remove'
-                    : 'friends.blockFriend',
-              )}
+              label={saving ? t('friends.savingAction') : labels[action]}
               disabled={saving || busy}
               onPress={confirm}
               testID="confirm-friend-action"

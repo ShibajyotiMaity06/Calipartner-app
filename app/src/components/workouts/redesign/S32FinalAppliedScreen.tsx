@@ -1,7 +1,7 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { workoutTokens, workoutRadius } from '@calipartner/ui';
+import { Text, workoutTokens, workoutRadius } from '@calipartner/ui';
 import { PrimaryButton, StickyCtaBar } from '../s_common';
 import type { GeneratedWorkoutPlan } from '@calipartner/core';
 
@@ -20,7 +20,9 @@ export function S32FinalAppliedScreen({ plan, onDone }: S32FinalAppliedScreenPro
           <Ionicons name="checkmark" size={32} color={workoutTokens.onAccent} />
         </View>
 
-        <Text style={styles.title}>Plan applied</Text>
+        <Text variant="title1" style={styles.title}>
+          Plan applied
+        </Text>
         <Text style={styles.subtitle}>Your plan is saved and active for this week.</Text>
 
         <View style={styles.planCard}>

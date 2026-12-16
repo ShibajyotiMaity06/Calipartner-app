@@ -98,8 +98,9 @@ export default function CompareScreen() {
     }
   };
 
+  const data = compare.data?.left && compare.data?.right ? compare.data : null;
   const handleShare = async () => {
-    const payload = compare.data;
+    const payload = data;
     if (!payload) return;
     try {
       await Share.share({
@@ -126,8 +127,6 @@ export default function CompareScreen() {
     });
   }, []);
 
-  const data = compare.data;
-
   return (
     <View style={styles.root} testID="screen-compare">
       <View style={[styles.topBar, { paddingTop: Math.max(space.sm, insets.top + 6) }]}>
@@ -147,6 +146,7 @@ export default function CompareScreen() {
         </Text>
 
         <Pressable
+          disabled={!data}
           onPress={() => void handleShare()}
           hitSlop={6}
           accessibilityRole="button"
@@ -191,7 +191,7 @@ export default function CompareScreen() {
                 {t('common.errorBody')}
               </Text>
             </View>
-          ) : compare.error && !data ? (
+          ) : !data && (compare.error || !compare.loading) ? (
             <View style={styles.stateBox} testID="compare-error-state">
               <Text variant="body" color="textMid" accessibilityRole="alert">
                 {t('common.errorBody')}

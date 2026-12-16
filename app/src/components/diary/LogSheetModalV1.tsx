@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import {
   getMealSectionForTime,
   weightChange,
@@ -57,6 +57,7 @@ import { useTrackingPreferences } from '@/hooks/useTrackingPreferences';
 import { useWater } from '@/hooks/useWater';
 import { useWeight } from '@/hooks/useWeight';
 import { t } from '@/i18n';
+import { isDeviceOffline } from '@/services/networkService';
 import { diaryEvents } from '@/services/diaryEvents';
 
 export type LogFlowState =
@@ -99,6 +100,7 @@ export function LogSheetModalV1({
   const [currentSection, setCurrentSection] = useState<MealSection>(() =>
     getMealSectionForTime(new Date(), profile?.timezone),
   );
+  const [narrow, setNarrow] = useState(false);
   const [mealMenuOpen, setMealMenuOpen] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [flows, setFlows] = useState<LogFlowState[]>([initialFlow]);
@@ -206,16 +208,23 @@ export function LogSheetModalV1({
         visible={visible && activeFlow === 'picker'}
         onClose={handleCloseAll}
         accessibilityLabel={t('homeV1.logTitle')}
+        style={{ maxHeight: '94%' }}
         testID="log-sheet-modal"
       >
-        <View style={styles.sheetInner} testID="log-hub-view">
+        <ScrollView
+          contentContainerStyle={styles.sheetInner}
+          testID="log-hub-view"
+          onLayout={({ nativeEvent }) =>
+            setNarrow(nativeEvent.layout.width < layout.designWidth - space.max * 2)
+          }
+        >
           <View style={styles.headerRow}>
             <Text variant="titleM" color="textHi">
               {t('homeV1.logTitle')}
             </Text>
             <IconButton
               icon={<CloseIcon size={16} color={colors.textHi} />}
-              size={36}
+              size={layout.minTouchTarget}
               inSheet
               onPress={handleCloseAll}
               accessibilityLabel={t('homeRefresh.close')}
@@ -287,7 +296,7 @@ export function LogSheetModalV1({
             ) : null}
           </View>
 
-          <View style={styles.bentoGrid}>
+          <View style={[styles.bentoGrid, narrow && styles.stackedGrid]}>
             {/* Left tall Scan meal tile */}
             <Pressable
               onPress={() => openFlow('photo')}
@@ -295,6 +304,7 @@ export function LogSheetModalV1({
               accessibilityLabel={t('homeV1.scanMeal')}
               style={({ pressed }) => [
                 styles.heroScanTile,
+                narrow && styles.wideScan,
                 pressed ? styles.heroScanTilePressed : null,
               ]}
               testID="log-tile-photo"
@@ -314,7 +324,7 @@ export function LogSheetModalV1({
             </Pressable>
 
             {/* Right 2x2 Food grid */}
-            <View style={styles.rightBentoCol}>
+            <View style={[styles.rightBentoCol, narrow && styles.stackedFood]}>
               <View style={styles.rightBentoRow}>
                 <Pressable
                   onPress={() => openFlow('describe')}
@@ -330,14 +340,7 @@ export function LogSheetModalV1({
                     <EditIcon size={16} color={colors.textHi} />
                     <Badge variant="pro" label={t('onboardingV1.paywallColPro')} mini />
                   </View>
-                  <Text
-                    variant="label"
-                    color="textHi"
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.8}
-                    style={styles.compactTileLabel}
-                  >
+                  <Text variant="label" color="textHi" style={styles.compactTileLabel}>
                     {t('homeV1.describe')}
                   </Text>
                 </Pressable>
@@ -353,14 +356,7 @@ export function LogSheetModalV1({
                   testID="log-tile-scan"
                 >
                   <BarcodeIcon size={17} color={colors.textMid} />
-                  <Text
-                    variant="label"
-                    color="textHi"
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.8}
-                    style={styles.compactTileLabel}
-                  >
+                  <Text variant="label" color="textHi" style={styles.compactTileLabel}>
                     {t('homeV1.barcode')}
                   </Text>
                 </Pressable>
@@ -378,14 +374,7 @@ export function LogSheetModalV1({
                   testID="log-tile-saved"
                 >
                   <BookmarkIcon size={16} color={colors.textMid} />
-                  <Text
-                    variant="label"
-                    color="textHi"
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.8}
-                    style={styles.compactTileLabel}
-                  >
+                  <Text variant="label" color="textHi" style={styles.compactTileLabel}>
                     {t('homeV1.saved')}
                   </Text>
                 </Pressable>
@@ -401,14 +390,7 @@ export function LogSheetModalV1({
                   testID="log-tile-recent"
                 >
                   <HistoryClockIcon size={16} color={colors.textMid} />
-                  <Text
-                    variant="label"
-                    color="textHi"
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.8}
-                    style={styles.compactTileLabel}
-                  >
+                  <Text variant="label" color="textHi" style={styles.compactTileLabel}>
                     {t('homeV1.recent')}
                   </Text>
                 </Pressable>
@@ -464,23 +446,21 @@ export function LogSheetModalV1({
                 onPress={() => openFlow(item.id)}
                 accessibilityRole="button"
                 accessibilityLabel={item.label}
-                style={({ pressed }) => [styles.trackTile, pressed ? styles.pressedSurface : null]}
+                style={({ pressed }) => [
+                  styles.trackTile,
+                  narrow && styles.wideTrack,
+                  pressed ? styles.pressedSurface : null,
+                ]}
                 testID={`log-tile-${item.id}`}
               >
                 {item.icon}
-                <Text
-                  variant="micro"
-                  color="textMid"
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.8}
-                >
+                <Text variant="micro" color="textMid">
                   {item.label}
                 </Text>
               </Pressable>
             ))}
           </View>
-        </View>
+        </ScrollView>
       </Sheet>
 
       {customizeOpen ? (
@@ -695,7 +675,8 @@ export function LogSheetModalV1({
           defaultSection={currentSection}
           onClose={closeFlow}
           onSave={async (food, qty, unit, sec) => {
-            await addEntry({
+            if (await isDeviceOffline()) throw new Error('NETWORK_UNAVAILABLE');
+            const saved = await addEntry({
               food,
               quantity: qty,
               unit,
@@ -703,7 +684,7 @@ export function LogSheetModalV1({
               localDate: todayDate,
               source: 'history',
             });
-            diaryEvents.emitChange();
+            if (!saved) throw new Error('SAVE_UNCONFIRMED');
             handleCloseAll();
           }}
         />
@@ -752,7 +733,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     paddingHorizontal: space.md,
     paddingVertical: space.xs + 2,
-    minHeight: 34,
+    minHeight: layout.minTouchTarget,
     justifyContent: 'center',
   },
   mealDropdownMenu: {
@@ -781,6 +762,10 @@ const styles = StyleSheet.create({
     borderBottomWidth: borders.width,
     borderBottomColor: colors.hairline,
   },
+  stackedGrid: { flexDirection: 'column' },
+  stackedFood: { flex: 0 },
+  wideScan: { flex: 0, minHeight: layout.minTouchTarget * 2, gap: space.sm },
+  wideTrack: { flexBasis: '28%', flexGrow: 1 },
   bentoGrid: {
     flexDirection: 'row',
     gap: space.sm,
@@ -797,6 +782,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.apricotPressed,
   },
   tileTopRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -820,7 +806,7 @@ const styles = StyleSheet.create({
     gap: space.sm,
   },
   rightBentoRow: {
-    flex: 1,
+    flexGrow: 1,
     flexDirection: 'row',
     gap: space.sm,
   },
@@ -841,6 +827,7 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   trackStrip: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     gap: space.sm,
   },

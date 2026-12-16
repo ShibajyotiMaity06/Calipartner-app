@@ -22,6 +22,35 @@ export function SquadVisibilityModal({
   const styles = useSquadStyles();
 
   useBrowserModalBack(visible, onClose);
+  return (
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+      snapPoint="tall"
+      accessibilityLabel={t('rooms.privacyModal.title')}
+      testID="squad-visibility-modal"
+    >
+      <ScrollView contentContainerStyle={styles.content}>
+        <Button
+          variant="tertiary"
+          label={t('squadDesign.close')}
+          onPress={onClose}
+          style={{ alignSelf: 'flex-end' }}
+        />
+        <Text variant="title1">{t('rooms.privacyModal.title')}</Text>
+        <SquadVisibilityControls key={roomId} visible={visible} roomId={roomId} />
+      </ScrollView>
+    </Sheet>
+  );
+}
+
+export function SquadVisibilityControls({
+  roomId,
+  visible = true,
+}: {
+  roomId: string;
+  visible?: boolean;
+}) {
   const scope = roomId + String(visible);
   const active = useRef(scope);
   active.current = scope;
@@ -71,53 +100,38 @@ export function SquadVisibilityModal({
     }
   };
   return (
-    <Sheet
-      visible={visible}
-      onClose={onClose}
-      snapPoint="tall"
-      accessibilityLabel={t('rooms.privacyModal.title')}
-      testID="squad-visibility-modal"
-    >
-      <ScrollView contentContainerStyle={styles.content}>
-        <Button
-          variant="tertiary"
-          label={t('squadDesign.close')}
-          onPress={onClose}
-          style={{ alignSelf: 'flex-end' }}
-        />
-        <Text variant="title1">{t('rooms.privacyModal.title')}</Text>
-        <Text>{t('squadDesign.sharing')}</Text>
-        {loading ? <Text>{t('common.loading')}</Text> : null}
-        {error ? (
-          <>
-            <Text accessibilityRole="alert">{t('common.errorBody')}</Text>
-            <Button
-              variant="secondary"
-              label={t('common.retry')}
-              onPress={() => setRetry((n) => n + 1)}
-              testID="retry-squad-visibility"
-            />
-          </>
-        ) : null}
-        {settings && (
-          <>
-            <SwitchRow
-              title={t('squadDesign.showWeight')}
-              value={settings.share_weight}
-              disabled={saving}
-              onValueChange={(value) => void change({ ...settings, share_weight: value })}
-              testID="squad-share-weight"
-            />
-            <SwitchRow
-              title={t('squadDesign.showHeight')}
-              value={settings.share_height}
-              disabled={saving}
-              onValueChange={(value) => void change({ ...settings, share_height: value })}
-              testID="squad-share-height"
-            />
-          </>
-        )}
-      </ScrollView>
-    </Sheet>
+    <>
+      <Text>{t('squadDesign.sharing')}</Text>
+      {loading ? <Text>{t('common.loading')}</Text> : null}
+      {error ? (
+        <>
+          <Text accessibilityRole="alert">{t('common.errorBody')}</Text>
+          <Button
+            variant="secondary"
+            label={t('common.retry')}
+            onPress={() => setRetry((n) => n + 1)}
+            testID="retry-squad-visibility"
+          />
+        </>
+      ) : null}
+      {settings && (
+        <>
+          <SwitchRow
+            title={t('squadDesign.showWeight')}
+            value={settings.share_weight}
+            disabled={saving}
+            onValueChange={(value) => void change({ ...settings, share_weight: value })}
+            testID="squad-share-weight"
+          />
+          <SwitchRow
+            title={t('squadDesign.showHeight')}
+            value={settings.share_height}
+            disabled={saving}
+            onValueChange={(value) => void change({ ...settings, share_height: value })}
+            testID="squad-share-height"
+          />
+        </>
+      )}
+    </>
   );
 }

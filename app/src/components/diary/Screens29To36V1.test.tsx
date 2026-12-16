@@ -675,6 +675,9 @@ describe('Screens 29–36 Design System v1 + AI alignment', () => {
     expect(txt).toContain('1,500');
     expect(txt).toContain('of 3,000 ml');
     expect(txt).toContain('halfway there');
+    const plus = tree!.root.findByProps({ testID: 'water-stepper-plus' });
+    expect(plus.props.style.width).toBeGreaterThanOrEqual(44);
+    expect(tree!.root.findByProps({ testID: 'btn-cancel-water' }).props.size).toBe(44);
     await act(async () => {
       tree!.root.findByProps({ testID: 'water-quick-add-500' }).props.onPress();
     });

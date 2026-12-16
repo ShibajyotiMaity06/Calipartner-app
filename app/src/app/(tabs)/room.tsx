@@ -469,6 +469,10 @@ export default function RoomScreen() {
               isVisible={visible}
               options={chatViewOptions}
               focusedMentionId={params.mention}
+              onPressMember={(id) => {
+                const member = members.find((item) => item.user_id === id && !item.is_self);
+                if (member) setActiveMemberSheet(member);
+              }}
               mentionMembers={chatMentionMembers}
             />
           )}
@@ -687,7 +691,24 @@ export default function RoomScreen() {
       <SquadMemberSheetV1
         visible={Boolean(activeMemberSheet)}
         roomId={roomId}
+        key={roomId + ':' + activeMemberSheet?.user_id}
         member={activeMemberSheet}
+        onBlocked={() => {
+          setActiveMemberSheet(null);
+          void refresh();
+        }}
+        onRemoveMember={
+          room?.role === 'host' &&
+          activeMemberSheet &&
+          !activeMemberSheet.is_self &&
+          activeMemberSheet.role !== 'host'
+            ? async () => {
+                await actions.removeMember(activeMemberSheet.user_id);
+                setActiveMemberSheet(null);
+                void refresh();
+              }
+            : undefined
+        }
         onClose={() => setActiveMemberSheet(null)}
         onCompare={(member) => {
           setActiveMemberSheet(null);

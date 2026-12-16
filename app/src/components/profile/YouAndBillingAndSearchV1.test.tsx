@@ -2,6 +2,7 @@ import React from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('@/components/rooms/PaywallModal', () => ({ PaywallModal: 'PaywallModal' }));
 const mocks = vi.hoisted(() => ({
   routerPush: vi.fn(),
   routerBack: vi.fn(),
@@ -16,6 +17,10 @@ const mocks = vi.hoisted(() => ({
   openCoach: vi.fn(),
   backHandlerCb: undefined as (() => boolean) | undefined,
   useBrowserModalBack: vi.fn(),
+  provider: 'apple',
+  profileLoaded: true,
+  refreshProfile: vi.fn(),
+  platform: 'ios',
   tier: 'free' as 'free' | 'plus' | 'pro',
   periodEnd: '2027-11-12T00:00:00Z' as string | null,
   purchasesRows: [] as Array<Record<string, unknown>>,
@@ -31,7 +36,12 @@ vi.mock('react-native', () => ({
   },
   Linking: { openURL: vi.fn().mockResolvedValue(true) },
   Modal: 'Modal',
-  Platform: { OS: 'ios' },
+  KeyboardAvoidingView: 'KeyboardAvoidingView',
+  Platform: {
+    get OS() {
+      return mocks.platform;
+    },
+  },
   Pressable: 'Pressable',
   ScrollView: 'ScrollView',
   StyleSheet: {
@@ -93,6 +103,9 @@ vi.mock('@/hooks/useBrowserModalBack', () => ({
 
 vi.mock('@calipartner/ui', () => ({
   getTabBarHeight: () => 84,
+  Text: 'Text',
+  Button: 'Button',
+  type: { body: { fontFamily: 'body' } },
 }));
 
 vi.mock('@calipartner/ui/v1', async () => {
@@ -100,6 +113,7 @@ vi.mock('@calipartner/ui/v1', async () => {
   return {
     ...theme,
     AvatarRing: 'AvatarRing',
+    Switch: 'Switch',
     Badge: 'Badge',
     CameraIcon: 'CameraIcon',
     Card: ({ children, ...rest }: Record<string, unknown>) =>
@@ -129,10 +143,17 @@ vi.mock('@calipartner/ui/v1', async () => {
   };
 });
 
+vi.mock('@/theme/useTheme', () => ({ useTheme: () => ({ colors: {} }) }));
+vi.mock('@/theme/tokens', () => ({ fontSize: {}, radius: {}, spacing: {} }));
+vi.mock('@/hooks/useUsername', () => ({
+  useUsername: () => ({ status: 'idle', checkAvailability: vi.fn() }),
+}));
+
 vi.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({
     user: authUser,
-    profile: authProfile,
+    profile: mocks.profileLoaded ? authProfile : null,
+    refreshProfile: mocks.refreshProfile,
     updateProfile: mocks.updateProfile,
     signOut: vi.fn().mockResolvedValue(undefined),
     deleteAccount: vi.fn().mockResolvedValue({ error: null }),
@@ -179,9 +200,11 @@ vi.mock('@/hooks/useSubscription', () => ({
             status: 'paid',
             period_end: mocks.periodEnd,
             store_product_id: 'calipartner_pro_annual',
-            source: 'apple',
+            source: mocks.provider,
           }
-        : { tier: 'free', status: 'free', period_end: null, source: 'none' },
+        : mocks.tier === 'plus'
+          ? { tier: 'plus', status: 'trial', period_end: mocks.periodEnd, source: 'none' }
+          : { tier: 'free', status: 'free', period_end: null, source: 'none' },
     restore: mocks.restore,
   }),
 }));
@@ -244,7 +267,9 @@ vi.mock('@/lib/supabase', () => ({
   }),
 }));
 
+import ProfileEditScreen from '@/app/profile/edit';
 import { YouScreenV1 } from '@/components/profile/YouScreenV1';
+import { planLabels } from './planLabels';
 import { PlanBillingModal } from '@/components/profile/PlanBillingModal';
 import { DiscoverabilityModal } from '@/components/profile/DiscoverabilityModal';
 import { SearchEverythingModal } from '@/components/home/SearchEverythingModal';
@@ -255,6 +280,9 @@ let tree: ReactTestRenderer | undefined;
 describe('You, Billing, Visibility, Search Everything & Quick Add v1', () => {
   beforeEach(() => {
     mocks.tier = 'free';
+    mocks.provider = 'apple';
+    mocks.profileLoaded = true;
+    mocks.platform = 'ios';
     mocks.purchasesRows = [];
     vi.clearAllMocks();
   });
@@ -266,6 +294,50 @@ describe('You, Billing, Visibility, Search Everything & Quick Add v1', () => {
       });
       tree = undefined;
     }
+  });
+
+  it('avoids saving placeholder data and only confirms an acknowledged edit', async () => {
+    mocks.profileLoaded = false;
+    await act(async () => {
+      tree = create(<ProfileEditScreen />);
+    });
+    const byId = (testID: string) => tree!.root.findByProps({ testID }).props;
+    expect(tree!.root.findAllByProps({ testID: 'btn-save-profile' })).toHaveLength(0);
+    await act(async () => {
+      byId('profile-edit-retry').onPress();
+    });
+    expect(mocks.refreshProfile).toHaveBeenCalledOnce();
+    mocks.profileLoaded = true;
+    await act(async () => {
+      tree!.update(<ProfileEditScreen />);
+    });
+    await act(async () => {
+      byId('input-edit-height').onChangeText('170x');
+    });
+    await act(async () => {
+      await byId('btn-save-profile').onPress();
+    });
+    expect(mocks.updateProfile).not.toHaveBeenCalled();
+    await act(async () => {
+      byId('input-edit-height').onChangeText('170,5');
+      byId('switch-discoverable').onValueChange(false);
+    });
+    mocks.updateProfile.mockResolvedValueOnce({ error: new Error('Offline') });
+    await act(async () => {
+      await byId('btn-save-profile').onPress();
+    });
+    expect(mocks.updateProfile).toHaveBeenCalledWith({
+      nickname: 'Priya',
+      height_cm: 170.5,
+      units: 'metric',
+      discoverable: false,
+    });
+    expect(JSON.stringify(tree!.toJSON())).toContain('could not be confirmed');
+    expect(JSON.stringify(tree!.toJSON())).not.toContain('Profile updated');
+    await act(async () => {
+      await byId('btn-save-profile').onPress();
+    });
+    expect(JSON.stringify(tree!.toJSON())).toContain('Profile updated');
   });
 
   it('renders You (Free & Pro), separates gear -> /settings and opens Billing on Pro', async () => {
@@ -293,6 +365,51 @@ describe('You, Billing, Visibility, Search Everything & Quick Add v1', () => {
       tree!.root.findByProps({ testID: 'you-manage-plan-button' }).props.onPress();
     });
     expect(tree!.root.findByProps({ testID: 'modal-plan-billing' })).toBeDefined();
+  });
+
+  it('shows an end date for a cardless trial without claiming a renewal or offering store management', async () => {
+    mocks.tier = 'plus';
+    await act(async () => {
+      tree = create(<PlanBillingModal visible onClose={vi.fn()} onUpgrade={vi.fn()} />);
+    });
+    const output = JSON.stringify(tree!.toJSON());
+    expect(output).toContain('Trial ends');
+    expect(output).not.toContain('Renews');
+    expect(tree!.root.findAllByProps({ testID: 'billing-manage-button' })).toHaveLength(0);
+  });
+
+  it.each([
+    ['quarterly', 'Pro · 3 months'],
+    ['semiannual', 'Pro · 6 months'],
+  ] as const)(
+    'uses the %s billing term and avoids renewal copy after cancellation',
+    (period, title) => {
+      const plan = planLabels({
+        user_id: 'test-user',
+        tier: 'pro',
+        source: 'razorpay',
+        status: 'paid',
+        period,
+        period_end: mocks.periodEnd,
+        cancel_at_period_end: true,
+      });
+      expect(plan.title).toBe(title);
+      expect(plan.subtitle).toMatch(/^Access until /);
+    },
+  );
+
+  it('opens the existing Razorpay management flow for a web plan', async () => {
+    mocks.tier = 'pro';
+    mocks.provider = 'razorpay';
+    mocks.platform = 'web';
+    await act(async () => {
+      tree = create(<PlanBillingModal visible onClose={vi.fn()} />);
+    });
+    await act(async () => {
+      await tree!.root.findByProps({ testID: 'billing-manage-button' }).props.onPress();
+    });
+    expect(mocks.openDodoPortal).not.toHaveBeenCalled();
+    expect(tree!.root.findByType('PaywallModal' as React.ElementType).props.visible).toBe(true);
   });
 
   it('renders Plan and billing and executes purchase restore', async () => {

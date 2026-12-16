@@ -1,7 +1,8 @@
 import { useTheme as useAppearance } from '../theme/useTheme';
 import React from 'react';
-import { Pressable, Switch, View, StyleSheet, type ViewStyle } from 'react-native';
+import { Pressable, View, StyleSheet, type ViewStyle } from 'react-native';
 
+import { SwitchTrack } from '../v1/Selection';
 import { space } from '../tokens/space';
 import { Text } from './Text';
 
@@ -33,6 +34,8 @@ export function SwitchRow({
       onPress={disabled ? undefined : () => onValueChange(!value)}
       disabled={disabled}
       accessibilityRole="switch"
+      aria-checked={value}
+      aria-disabled={disabled}
       accessibilityState={{ checked: value, disabled }}
       accessibilityLabel={accessibilityLabel ?? title}
       testID={testID}
@@ -54,18 +57,7 @@ export function SwitchRow({
         ) : null}
       </View>
 
-      <Switch
-        value={value}
-        onValueChange={onValueChange}
-        disabled={disabled}
-        trackColor={{
-          false: dark.s3,
-          true: dark.apricot,
-        }}
-        thumbColor={value ? dark.onBrand : dark.textLo}
-        ios_backgroundColor={dark.s3}
-        style={styles.switch}
-      />
+      <SwitchTrack value={value} />
     </Pressable>
   );
 }
@@ -85,9 +77,6 @@ const styles = StyleSheet.create({
   },
   consequence: {
     marginTop: 2,
-  },
-  switch: {
-    transform: [{ scaleX: 0.9 }, { scaleY: 0.9 }],
   },
   disabled: {
     opacity: 0.5,

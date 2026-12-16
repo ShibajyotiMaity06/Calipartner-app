@@ -1,7 +1,7 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { workoutTokens, workoutRadius } from '@calipartner/ui';
+import { Text, workoutTokens, workoutRadius } from '@calipartner/ui';
 
 interface SelectableCardProps {
   selected: boolean;
@@ -41,7 +41,9 @@ export function SelectableCard({
     >
       <View style={styles.textContainer}>
         <View style={styles.titleRow}>
-          <Text style={styles.title}>{title}</Text>
+          <Text variant="title1" style={styles.title}>
+            {title}
+          </Text>
           {badge ? (
             <View style={styles.badgeContainer}>
               <Text style={styles.badgeText}>{badge}</Text>

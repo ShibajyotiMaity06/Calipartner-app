@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, View, ActivityIndicator } from 'react-native';
+import { StyleSheet, View, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { workoutTokens, workoutRadius } from '@calipartner/ui';
+import { Text, workoutTokens, workoutRadius } from '@calipartner/ui';
 
 interface S18GeneratingScreenProps {
   onGenerationComplete: () => void;
@@ -37,7 +37,9 @@ export function S18GeneratingScreen({ onGenerationComplete }: S18GeneratingScree
         <ActivityIndicator size="large" color={workoutTokens.accent} />
       </View>
 
-      <Text style={styles.title}>Building your plan...</Text>
+      <Text variant="title1" style={styles.title}>
+        Building your plan...
+      </Text>
       <Text style={styles.subtitle}>
         Tailoring your routine to your training days, experience and equipment.
       </Text>

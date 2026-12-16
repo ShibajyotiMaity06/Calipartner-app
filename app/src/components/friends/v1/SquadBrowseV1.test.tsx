@@ -31,6 +31,7 @@ vi.mock('@calipartner/ui/v1', () => {
     return Comp;
   };
   return {
+    type: { body: { fontFamily: 'body' } },
     Badge: passThrough('Badge'),
     Card: ({
       children,

@@ -17,7 +17,7 @@ import { CheckIcon } from './Icons';
 import { triggerHaptic } from './haptics';
 import { motion, usePressScale } from './motion';
 import { Text } from './Text';
-import { borders, colors, radius, space } from './theme';
+import { borders, colors, layout, radius, space } from './theme';
 
 export interface SwitchProps {
   value: boolean;
@@ -37,6 +37,29 @@ export function Switch({
   testID,
   style,
 }: SwitchProps): React.JSX.Element {
+  return (
+    <Pressable
+      onPress={() => {
+        if (disabled) return;
+        triggerHaptic('light');
+        onValueChange(!value);
+      }}
+      disabled={disabled}
+      aria-checked={value}
+      aria-disabled={disabled}
+      accessibilityRole="switch"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ checked: value, disabled }}
+      testID={testID}
+      style={[styles.switchButton, style]}
+    >
+      <SwitchTrack value={value} disabled={disabled} />
+    </Pressable>
+  );
+}
+
+// A switch row owns the press handler and accessible state, so only draw the track inside it.
+export function SwitchTrack({ value, disabled = false }: Pick<SwitchProps, 'value' | 'disabled'>) {
   const { reduceMotion } = useTheme();
   const knobOffset = useRef(new Animated.Value(value ? 20 : 0)).current;
 
@@ -55,25 +78,14 @@ export function Switch({
   }, [value, reduceMotion, knobOffset]);
 
   return (
-    <Pressable
-      onPress={() => {
-        if (disabled) return;
-        triggerHaptic('light');
-        onValueChange(!value);
-      }}
-      disabled={disabled}
-      hitSlop={{ top: 7, bottom: 7, left: 4, right: 4 }}
-      accessibilityRole="switch"
-      accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ checked: value, disabled }}
-      testID={testID}
+    <View
+      pointerEvents="none"
       style={[
         styles.switchTrack,
         {
           backgroundColor: value ? colors.apricot : colors.s3,
           opacity: disabled ? 0.5 : 1,
         },
-        style,
       ]}
     >
       <Animated.View
@@ -85,7 +97,7 @@ export function Switch({
           },
         ]}
       />
-    </Pressable>
+    </View>
   );
 }
 
@@ -375,6 +387,7 @@ export function OptionTile({
 }
 
 const styles = StyleSheet.create({
+  switchButton: { minHeight: layout.minTouchTarget, justifyContent: 'center' },
   switchTrack: {
     width: 50,
     height: 30,

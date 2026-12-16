@@ -1,6 +1,6 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { workoutTokens } from '@calipartner/ui';
+import { StyleSheet, View } from 'react-native';
+import { Text, workoutTokens } from '@calipartner/ui';
 import { WorkoutSheet, PrimaryButton, SecondaryButton } from '../s_common';
 
 interface S31FinalWarningSheetProps {

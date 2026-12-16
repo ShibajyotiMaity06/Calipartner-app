@@ -436,6 +436,8 @@ describe('CaliPartner Design System v1 — Foundation & Primitives', () => {
       );
     });
 
+    const control = tree!.root.findByProps({ 'aria-checked': true, testID: 'sw' });
+    expect(control.props.accessibilityRole).toBe('switch');
     const primaryBtn = tree!.root
       .findAllByProps({ testID: 'btn-primary' })
       .find((n) => String(n.type) === 'Pressable')!;
@@ -557,6 +559,12 @@ describe('CaliPartner Design System v1 — Foundation & Primitives', () => {
       );
     });
 
+    await act(async () =>
+      tree!.root
+        .findAllByProps({ testID: 'narrow-tabs' })
+        .find((n) => !!n.props.onLayout)!
+        .props.onLayout({ nativeEvent: { layout: { width: 212 } } }),
+    );
     const inactiveTab = tree!.root.findByProps({ testID: 'tab-today' });
     const inactiveStyle = Object.assign(
       {},
@@ -566,6 +574,11 @@ describe('CaliPartner Design System v1 — Foundation & Primitives', () => {
     expect(inactiveStyle.paddingHorizontal).toBe(0);
 
     const activeTab = tree!.root.findByProps({ testID: 'tab-room' });
+    expect(Object.assign({}, ...activeTab.props.style)).toMatchObject({
+      minWidth: 44,
+      flexDirection: 'column',
+    });
+    expect(activeTab.props['aria-selected']).toBe(true);
     const activeLabel = activeTab.findByType('RNText' as React.ElementType);
     expect(activeLabel.props.children).toBe('Squad');
     expect(activeLabel.props.adjustsFontSizeToFit).toBe(true);

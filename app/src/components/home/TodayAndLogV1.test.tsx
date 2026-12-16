@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({
   routerBack: vi.fn(),
   routerReplace: vi.fn(),
   emitDiaryChange: vi.fn(),
+  offline: vi.fn().mockResolvedValue(false),
+  addEntry: vi.fn(),
   addWater: vi.fn().mockResolvedValue(undefined),
   squadMembers: [
     {
@@ -57,6 +59,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('react-native', () => ({
   View: 'View',
+  TextInput: 'TextInput',
   Modal: 'Modal',
   Platform: {
     OS: 'web',
@@ -144,6 +147,10 @@ vi.mock('@/contexts/AuthContext', () => ({
   }),
 }));
 
+vi.mock('@/hooks/useRoomActions', () => ({ useRoomActions: () => ({ removeMember: vi.fn() }) }));
+vi.mock('@/components/rooms/SquadMemberControls', () => ({
+  SquadMemberControls: 'SquadMemberControls',
+}));
 vi.mock('@/hooks/useSquad', () => ({
   useSquadToday: () => ({
     data: { members: mocks.squadMembers },
@@ -232,8 +239,9 @@ vi.mock('@/hooks/useWeight', () => ({
   }),
 }));
 
+vi.mock('@/services/networkService', () => ({ isDeviceOffline: mocks.offline }));
 vi.mock('@/hooks/useFoodEntries', () => ({
-  useAddEntry: () => ({ addEntry: vi.fn() }),
+  useAddEntry: () => ({ addEntry: mocks.addEntry }),
 }));
 
 vi.mock('@/hooks/useBrowserModalBack', () => ({
@@ -250,9 +258,16 @@ vi.mock('@/components/cardio/CardioTrackerModal', () => ({
 }));
 vi.mock('@/components/diary/DescribeMealModal', () => ({ DescribeMealModal: 'DescribeMealModal' }));
 vi.mock('@/components/diary/FoodLogModal', () => ({ FoodLogModal: 'FoodLogModal' }));
-vi.mock('@/components/diary/QuickAddCaloriesModal', () => ({
-  QuickAddCaloriesModal: 'QuickAddCaloriesModal',
+vi.mock('@calipartner/ui', () => ({
+  Text: 'Text',
+  Button: 'Button',
+  Chip: 'Chip',
+  Sheet: 'Sheet',
+  space: [],
+  radius: {},
+  type: { body: {}, numeralM: {} },
 }));
+vi.mock('@calipartner/ui/theme', () => ({ useTheme: () => ({ colors: {} }) }));
 vi.mock('@/components/fasting', () => ({ FastingTimerModal: 'FastingTimerModal' }));
 vi.mock('@/components/recipes', () => ({ RecipeBrowseView: 'RecipeBrowseView' }));
 vi.mock('@/components/rooms/TrackingPreferencesSheet', () => ({
@@ -373,6 +388,9 @@ describe('Screens 26–28 Design System v1 Today & Log sheet', () => {
     expect(tree.root.findAllByType('LockIcon' as React.ElementType)).toHaveLength(1);
     await act(async () => byId('today-squad-member-u2').props.onPress());
     expect(byId('squad-member-sheet')).toBeTruthy();
+    expect(
+      tree.root.findByType('SquadMemberControls' as React.ElementType).props.person.user_id,
+    ).toBe('u2');
     expect(mocks.routerPush).not.toHaveBeenCalledWith(expect.stringContaining('/squad/person'));
     await act(async () => byId('today-squad-invite').props.onPress());
     expect(mocks.routerPush).toHaveBeenCalledWith('/friends');
@@ -461,6 +479,42 @@ describe('Screens 26–28 Design System v1 Today & Log sheet', () => {
     expect(onAdd).toHaveBeenCalledOnce();
   });
 
+  it('keeps quick calories open after an unconfirmed save and retries the same entry', async () => {
+    const onClose = vi.fn();
+    mocks.addEntry.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'saved' });
+    await act(async () => {
+      tree = create(<LogSheetModalV1 visible initialFlow="quick_calories" onClose={onClose} />);
+    });
+    const submit = () => byId('btn-submit-quick-add').props.onPress();
+    await act(async () => {
+      byId('input-quick-calories').props.onChangeText('350x');
+    });
+    expect(byId('btn-submit-quick-add').props.disabled).toBe(true);
+    await act(async () => {
+      byId('input-quick-calories').props.onChangeText('350');
+    });
+    mocks.offline.mockResolvedValueOnce(true);
+    await act(async () => {
+      await submit();
+    });
+    expect(mocks.addEntry).not.toHaveBeenCalled();
+    expect(byId('quick-save-error')).toBeTruthy();
+    await act(async () => {
+      await submit();
+    });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(byId('quick-save-error')).toBeTruthy();
+    expect(mocks.addEntry.mock.calls[0]?.[0].food).toMatchObject({
+      id: '',
+      calories_per_100g: 350,
+    });
+    await act(async () => {
+      await submit();
+    });
+    expect(mocks.addEntry.mock.calls[1]).toEqual(mocks.addEntry.mock.calls[0]);
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it('renders Screen 28 Log sheet bento grid, meal picker, track tiles, and opens flows', async () => {
     const onClose = vi.fn();
     await act(async () => {
@@ -468,6 +522,13 @@ describe('Screens 26–28 Design System v1 Today & Log sheet', () => {
     });
 
     expect(byId('log-hub-view')).toBeTruthy();
+    await act(async () =>
+      byId('log-hub-view').props.onLayout({ nativeEvent: { layout: { width: 280 } } }),
+    );
+    const tile = byId('log-tile-workout');
+    expect(tile.props.style({ pressed: false })).toContainEqual(
+      expect.objectContaining({ flexBasis: '28%' }),
+    );
     expect(byId('log-search-foods')).toBeTruthy();
     expect(byId('log-tile-photo')).toBeTruthy();
     expect(byId('log-tile-describe')).toBeTruthy();

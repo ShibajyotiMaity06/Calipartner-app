@@ -41,9 +41,6 @@ function ActiveCompanionVideo({
   const player = useVideoPlayer(source, (instance) => {
     instance.loop = loop;
     instance.muted = true;
-    if (!paused) {
-      playerPlay(instance);
-    }
   });
 
   useEffect(() => {
@@ -61,9 +58,19 @@ function ActiveCompanionVideo({
     player.muted = true;
     if (paused) {
       player.pause();
-    } else {
-      player.play();
+      return;
     }
+    // On the web, starting playback while a sheet is mounting can leave an
+    // interrupted play promise when the initial video element is replaced.
+    if (RN.Platform.OS === 'web' && player.status !== 'readyToPlay') {
+      const ready = player.addListener('statusChange', ({ status }) => {
+        if (status !== 'readyToPlay') return;
+        ready.remove();
+        player.play();
+      });
+      return () => ready.remove();
+    }
+    player.play();
   }, [player, loop, paused]);
 
   useEffect(() => {
@@ -99,10 +106,6 @@ function ActiveCompanionVideo({
       {videoEl}
     </View>
   );
-}
-
-function playerPlay(player: { play: () => void }) {
-  player.play();
 }
 
 /**

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, View, ScrollView, Pressable, TextInput } from 'react-native';
+import { StyleSheet, View, ScrollView, Pressable, TextInput } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { workoutTokens, workoutRadius } from '@calipartner/ui';
+import { Text, type as inputTypography, workoutTokens, workoutRadius } from '@calipartner/ui';
 import { WorkoutChip } from '../s_common';
 import { EXERCISE_CATALOG, type CatalogExercise } from '@calipartner/core';
 
@@ -188,6 +188,7 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   searchInput: {
+    fontFamily: inputTypography.body.fontFamily,
     flex: 1,
     color: workoutTokens.text,
     fontSize: 15,

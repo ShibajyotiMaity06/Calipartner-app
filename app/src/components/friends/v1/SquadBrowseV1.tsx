@@ -1,3 +1,4 @@
+import { type as inputTypography } from '@calipartner/ui/v1';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -657,6 +658,7 @@ const styles = StyleSheet.create({
     gap: space.md,
   },
   bioInput: {
+    fontFamily: inputTypography.body.fontFamily,
     marginTop: space.md,
     minHeight: 44,
     borderRadius: radius.control,

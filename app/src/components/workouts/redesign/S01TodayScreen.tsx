@@ -1,7 +1,7 @@
 import React from 'react';
-import { StyleSheet, Text, View, ScrollView, Pressable, Alert } from 'react-native';
+import { StyleSheet, View, ScrollView, Pressable, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { workoutTokens, workoutRadius } from '@calipartner/ui';
+import { Text, workoutTokens, workoutRadius } from '@calipartner/ui';
 import {
   SegmentedTabs,
   PrimaryButton,
@@ -226,7 +226,7 @@ export function S01TodayScreen({
             </Text>
             <View style={styles.statsSummaryRow}>
               <View style={styles.statBox}>
-                <Text style={styles.statValue}>
+                <Text variant="numeralL" style={styles.statValue}>
                   {completedTodaySession?.ended_at && completedTodaySession?.started_at
                     ? `${Math.max(
                         1,
@@ -241,7 +241,7 @@ export function S01TodayScreen({
                 <Text style={styles.statLabel}>Time</Text>
               </View>
               <View style={styles.statBox}>
-                <Text style={styles.statValue}>
+                <Text variant="numeralL" style={styles.statValue}>
                   {completedTodaySession?.exercises.reduce(
                     (acc, ex) => acc + ex.sets.filter((s) => s.completed).length,
                     0,

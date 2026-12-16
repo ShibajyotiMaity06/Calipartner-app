@@ -267,7 +267,7 @@ export function CustomWaterModal({
             />
             <IconButton
               icon={<CloseIcon size={16} color={colors.textHi} />}
-              size={36}
+              size={44}
               inSheet
               onPress={onClose}
               accessibilityLabel={t('common.cancel')}
@@ -357,7 +357,7 @@ export function CustomWaterModal({
               onPress={() => stepAmount(-1)}
               disabled={saving}
               accessibilityRole="button"
-              accessibilityLabel="Decrease custom water amount"
+              accessibilityLabel={t('waterV1.decreaseAmount')}
               testID="water-stepper-minus"
               style={styles.circleStepBtn}
             >
@@ -387,7 +387,7 @@ export function CustomWaterModal({
               onPress={() => stepAmount(1)}
               disabled={saving}
               accessibilityRole="button"
-              accessibilityLabel="Increase custom water amount"
+              accessibilityLabel={t('waterV1.increaseAmount')}
               testID="water-stepper-plus"
               style={styles.circleStepBtn}
             >
@@ -471,6 +471,7 @@ const styles = StyleSheet.create({
     paddingBottom: space.sm,
   },
   headerRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -557,8 +558,8 @@ const styles = StyleSheet.create({
     gap: space.md,
   },
   circleStepBtn: {
-    width: 36,
-    height: 36,
+    width: layout.minTouchTarget,
+    height: layout.minTouchTarget,
     borderRadius: radius.full,
     backgroundColor: colors.s3,
     borderWidth: borders.width,
@@ -567,11 +568,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   amountInputWrap: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'baseline',
     gap: 2,
   },
   customInput: {
+    flex: 1,
+    minHeight: layout.minTouchTarget,
     color: colors.textHi,
     fontFamily: fonts.bold,
     fontSize: 18,

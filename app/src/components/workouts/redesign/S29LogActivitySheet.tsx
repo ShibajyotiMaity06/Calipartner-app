@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, View, TextInput, ScrollView } from 'react-native';
-import { workoutTokens, workoutRadius } from '@calipartner/ui';
+import { StyleSheet, View, TextInput, ScrollView } from 'react-native';
+import { Text, type as inputTypography, workoutTokens, workoutRadius } from '@calipartner/ui';
 import { WorkoutSheet, PrimaryButton, DangerButton, StepperRow, WorkoutChip } from '../s_common';
 import type { ActivityLogItem } from '@/services/workoutRedesignService';
 
@@ -154,6 +154,7 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   textInput: {
+    fontFamily: inputTypography.body.fontFamily,
     backgroundColor: workoutTokens.inset,
     borderRadius: workoutRadius.control,
     borderWidth: 1,

@@ -4,6 +4,8 @@ import { RefreshControl, SafeAreaView, ScrollView, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Button, Text } from '@calipartner/ui';
 import { HeaderActions } from '@/components/HeaderActions';
+import { SquadMemberControls } from '@/components/rooms/SquadMemberControls';
+import { useRoomActions } from '@/hooks/useRoomActions';
 import { useSquadToday } from '@/hooks/useSquad';
 import { SquadPersonPanel } from '@/components/rooms/SquadPersonPanel';
 import { t } from '@/i18n';
@@ -22,6 +24,8 @@ export default function SquadPersonScreen() {
     }, []),
   );
   const squad = useSquadToday(params.room ?? null, visible);
+  const actions = useRoomActions(params.room ?? null);
+  const host = squad.data?.members.some((m) => m.is_self && m.role === 'host');
   const person = squad.data?.members.find((member) => member.user_id === params.member);
   const back = () =>
     router.canGoBack()
@@ -52,7 +56,11 @@ export default function SquadPersonScreen() {
             />
             <View>
               <Text variant="bodyS">{t('tabs.room')}</Text>
-              <Text variant="title1">{person ? memberName(person) : t('common.loading')}</Text>
+              <Text variant="title1">
+                {person
+                  ? memberName(person)
+                  : t(squad.loading ? 'common.loading' : 'common.unavailable')}
+              </Text>
             </View>
           </View>
           <HeaderActions />
@@ -73,6 +81,21 @@ export default function SquadPersonScreen() {
           <Text>{t('common.unavailable')}</Text>
         ) : (
           <>
+            {visible && (
+              <SquadMemberControls
+                roomId={params.room}
+                person={person}
+                onBlocked={back}
+                onRemoveMember={
+                  host && !person.is_self && person.role !== 'host'
+                    ? async () => {
+                        await actions.removeMember(person.user_id);
+                        back();
+                      }
+                    : undefined
+                }
+              />
+            )}
             <SquadPersonPanel
               roomId={params.room}
               person={person}

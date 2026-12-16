@@ -1,6 +1,6 @@
 import React from 'react';
-import { View, StyleSheet, Pressable, Text } from 'react-native';
-import { workoutTokens, workoutRadius } from '@calipartner/ui';
+import { View, StyleSheet, Pressable } from 'react-native';
+import { Text, workoutTokens, workoutRadius } from '@calipartner/ui';
 
 export type WorkoutTabId = 'today' | 'plan' | 'history';
 

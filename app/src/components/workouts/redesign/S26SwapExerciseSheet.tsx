@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, View, ScrollView, Pressable } from 'react-native';
+import { StyleSheet, View, ScrollView, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { workoutTokens, workoutRadius } from '@calipartner/ui';
+import { Text, workoutTokens, workoutRadius } from '@calipartner/ui';
 import { WorkoutSheet, PrimaryButton } from '../s_common';
 import type { SessionExercise } from '@/services/workoutRedesignService';
 import { EXERCISE_CATALOG, type CatalogExercise } from '@calipartner/core';

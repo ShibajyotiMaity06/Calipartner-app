@@ -1,3 +1,4 @@
+import { MemberSheet } from '../MemberControls';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -20,6 +21,8 @@ import {
   CloseIcon,
   HeartIcon,
   LockIcon,
+  IconButton,
+  MoreDotsIcon,
   PrimaryButton,
   ScreenWrapper,
   Segmented,
@@ -68,6 +71,7 @@ export function PartnerFinderV1Screen({
   const [draftFilters, setDraftFilters] = useState<PartnerFinderFilters>(DEFAULT_PARTNER_FILTERS);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [profile, setProfile] = useState<PartnerCandidate | null>(null);
   const [matchState, setMatchState] = useState<{
     partnerName: string;
     threadId: string | null;
@@ -365,7 +369,21 @@ export function PartnerFinderV1Screen({
         {current ? (
           <ScrollView contentContainerStyle={styles.browseScroll}>
             <Card variant="hero" style={styles.profileCard} testID="partner-finder-profile-card">
-              <View style={styles.identityCenter}>
+              <View style={{ alignSelf: 'flex-end' }}>
+                <IconButton
+                  icon={<MoreDotsIcon color={colors.textHi} />}
+                  accessibilityLabel={t('friendSharing.options', { name: current.nickname })}
+                  onPress={() => setProfile(current)}
+                  testID="partner-profile-more"
+                />
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('friendSharing.options', { name: current.nickname })}
+                onPress={() => setProfile(current)}
+                testID="partner-profile-open"
+                style={styles.identityCenter}
+              >
                 <AvatarRing
                   initial={current.nickname.slice(0, 1).toUpperCase() || 'P'}
                   size={84}
@@ -379,11 +397,11 @@ export function PartnerFinderV1Screen({
                     {locationParts.join(' · ')}
                   </Text>
                 ) : null}
-                <View style={styles.badgeChipsRow}>
-                  <Chip label={goalBadgeLabel(current.goal)} small />
-                  {current.training_style ? <Chip label={current.training_style} small /> : null}
-                  {timeLabel ? <Chip label={timeLabel} small /> : null}
-                </View>
+              </Pressable>
+              <View style={styles.badgeChipsRow}>
+                <Chip label={goalBadgeLabel(current.goal)} small />
+                {current.training_style ? <Chip label={current.training_style} small /> : null}
+                {timeLabel ? <Chip label={timeLabel} small /> : null}
               </View>
 
               {current.bio ? (
@@ -479,6 +497,17 @@ export function PartnerFinderV1Screen({
         ) : null}
       </View>
 
+      {profile && (
+        <MemberSheet
+          id={profile.id}
+          name={profile.nickname}
+          onClose={() => setProfile(null)}
+          onBlocked={() => {
+            setCandidates((items) => items.filter((item) => item.id !== profile.id));
+            setProfile(null);
+          }}
+        />
+      )}
       <PartnerFiltersSheetV1
         visible={filtersOpen}
         filters={draftFilters}

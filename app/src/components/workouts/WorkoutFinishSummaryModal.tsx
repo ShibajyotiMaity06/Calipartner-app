@@ -1,9 +1,10 @@
+import { Switch } from '@calipartner/ui/v1';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { visualPrimitives } from '@calipartner/ui/tokens';
 import { Button } from '@calipartner/ui';
 import { useTheme as useAppearance } from '@calipartner/ui/theme';
 import React, { useState } from 'react';
-import { Modal, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@calipartner/ui';
 import { Ionicons } from '@expo/vector-icons';
 import type { WorkoutSummary, WorkoutWithDetails } from '@calipartner/core';
@@ -154,16 +155,16 @@ export function WorkoutFinishSummaryModal({
           {/* Room Share Toggle */}
           <View style={styles.shareRow} testID="workout-share-room-row">
             <View style={styles.shareTextWrap}>
-              <Text style={styles.shareTitle}>Share to room</Text>
+              <Text style={styles.shareTitle}>{t('workoutsV1.shareWorkout')}</Text>
               <Text style={styles.shareSubtitle}>
                 Partners see workout type and duration only (volume stays private)
               </Text>
             </View>
             <Switch
+              accessibilityLabel={t('workoutsV1.shareWorkout')}
+              testID="workout-share-to-squad"
               value={shareToRoom}
               onValueChange={setShareToRoom}
-              trackColor={{ false: dark.s3, true: dark.apricot }}
-              thumbColor={dark.bg0}
             />
           </View>
 

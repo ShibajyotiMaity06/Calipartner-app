@@ -1,7 +1,7 @@
 import React from 'react';
-import { View, StyleSheet, Modal, Pressable, Text } from 'react-native';
+import { View, StyleSheet, Modal, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { workoutTokens, workoutRadius } from '@calipartner/ui';
+import { Text, workoutTokens, workoutRadius } from '@calipartner/ui';
 
 interface WorkoutSheetProps {
   visible: boolean;
@@ -39,7 +39,9 @@ export function WorkoutSheet({
           <View style={styles.dragHandle} />
           <View style={styles.headerRow}>
             {title ? (
-              <Text style={styles.sheetTitle}>{title}</Text>
+              <Text variant="title1" style={styles.sheetTitle}>
+                {title}
+              </Text>
             ) : (
               <View style={styles.spacer} />
             )}

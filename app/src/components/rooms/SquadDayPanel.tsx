@@ -1,7 +1,8 @@
+import { Switch } from '@calipartner/ui/v1';
 import { useTheme as useAppearance } from '@calipartner/ui/theme';
 import { type as inputTypography } from '@calipartner/ui';
 import React, { useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { getLocalDateString } from '@calipartner/core';
 import { Button, homeLayout, radius, space, Text, type as typography } from '@calipartner/ui';

@@ -19,6 +19,7 @@ vi.mock('@expo/vector-icons', () => ({ Ionicons: 'Icon' }));
 
 vi.mock('@calipartner/ui', async () => ({
   ...(await import('../../../../../packages/ui/src/tokens')),
+  Text: 'Text',
 }));
 
 const createMockQuery = () => {

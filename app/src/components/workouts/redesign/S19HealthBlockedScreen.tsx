@@ -1,7 +1,7 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { workoutTokens, workoutRadius } from '@calipartner/ui';
+import { Text, workoutTokens, workoutRadius } from '@calipartner/ui';
 import { PrimaryButton, StickyCtaBar } from '../s_common';
 
 interface S19HealthBlockedScreenProps {
@@ -16,7 +16,9 @@ export function S19HealthBlockedScreen({ onAcknowledge }: S19HealthBlockedScreen
           <Ionicons name="medical-outline" size={32} color={workoutTokens.danger} />
         </View>
 
-        <Text style={styles.title}>Safety notice</Text>
+        <Text variant="title1" style={styles.title}>
+          Safety notice
+        </Text>
         <Text style={styles.subtitle}>
           Based on your profile screening (pregnancy, nursing, or medical conditions), automated
           strength plan generation is restricted.

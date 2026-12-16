@@ -93,7 +93,10 @@ export function Text({
           ? latinFonts.medium
           : undefined;
   const fontStyle: TextStyle = {
-    fontFamily: !isHindi && weightedFont ? weightedFont : tokenSpec.fontFamily,
+    fontFamily:
+      !isHindi && weightedFont && tokenSpec.fontFamily !== latinFonts.display
+        ? weightedFont
+        : tokenSpec.fontFamily,
     fontSize: tokenSpec.fontSize,
     lineHeight:
       customStyle?.fontSize && customStyle.lineHeight == null

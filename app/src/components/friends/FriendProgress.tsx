@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { AppState, View } from 'react-native';
 import { Button, Text, HiddenMetric, space, Card } from '@calipartner/ui';
-import { Switch } from '@calipartner/ui/v1';
+import { Switch, layout } from '@calipartner/ui/v1';
 import { useAuth } from '@/contexts/AuthContext';
 import { t, getLocale } from '@/i18n';
 import { getSupabase } from '@/lib/supabase';
@@ -68,14 +68,14 @@ function detail(p: Partial<Shared>, field: Field) {
         .join('\n');
     }
     case 'meals':
-      return p
-        .meals!.map((m) =>
-          [t(`friendSharing.${m.section}`), m.name, m.amount + ' ' + m.unit].join(' · '),
-        )
+      if (!p.meals?.length) return t('friendSharing.none');
+      return p.meals
+        .map((m) => [t(`friendSharing.${m.section}`), m.name, m.amount + ' ' + m.unit].join(' · '))
         .join('\n');
     case 'workouts':
-      return p
-        .workouts!.map((w) =>
+      if (!p.workouts?.length) return t('friendSharing.none');
+      return p.workouts
+        .map((w) =>
           [
             t('friendSharing.session', { name: w.name, minutes: w.minutes }),
             ...(w.sets ?? []).map((s) =>
@@ -93,11 +93,12 @@ function detail(p: Partial<Shared>, field: Field) {
   }
 }
 
-export function FriendProgress({ friend, name }: { friend: string; name: string }) {
+type ProgressProps = { friend: string; name: string; children?: React.ReactNode };
+export function FriendProgress(props: ProgressProps) {
   const { user } = useAuth();
-  return user ? <ProgressView key={user.id + friend} friend={friend} name={name} /> : null;
+  return user ? <ProgressView key={user.id + props.friend} {...props} /> : null;
 }
-function ProgressView({ friend, name }: { friend: string; name: string }) {
+function ProgressView({ friend, name, children }: ProgressProps) {
   const [offset, day] = useState(0);
   const [reload, refresh] = useState(0);
   const [data, set] = useState<Snapshot | null>(null);
@@ -112,7 +113,10 @@ function ProgressView({ friend, name }: { friend: string; name: string }) {
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
       foreground(state === 'active');
-      if (state !== 'active') set(null);
+      if (state !== 'active') {
+        set(null);
+        mark('loading');
+      }
     });
     return () => sub.remove();
   }, []);
@@ -145,17 +149,23 @@ function ProgressView({ friend, name }: { friend: string; name: string }) {
   }, [friend, offset, reload, active]);
 
   if (!data)
-    return status === 'error' ? (
-      <View>
-        <Text accessibilityRole="alert">{t('friendSharing.error')}</Text>
-        <Button
-          label={t('common.retry')}
-          onPress={() => refresh((n) => n + 1)}
-          testID="friend-retry"
-        />
-      </View>
-    ) : (
-      <Text>{t('launch.loading')}</Text>
+    return (
+      <>
+        {status === 'error' ? (
+          <View>
+            <Text accessibilityRole="alert">{t('friendSharing.error')}</Text>
+            <Button
+              variant="secondary"
+              label={t('common.retry')}
+              onPress={() => refresh((n) => n + 1)}
+              testID="friend-retry"
+            />
+          </View>
+        ) : (
+          <Text>{t('launch.loading')}</Text>
+        )}
+        {children}
+      </>
     );
   const saving = status === 'saving';
   const dirty = fields.some((f) => draft.includes(f) !== data.fields.includes(f));
@@ -186,6 +196,59 @@ function ProgressView({ friend, name }: { friend: string; name: string }) {
   };
   return (
     <>
+      <Card style={{ gap: space[3] }} testID="friend-sharing">
+        <Text variant="heading" accessibilityRole="header">
+          {t('friendSharing.settings', { name })}
+        </Text>
+        <Text variant="bodyS">{t('friendSharing.info')}</Text>
+        {fields.map((f) => (
+          <View
+            key={f}
+            style={{
+              minHeight: layout.navRowHeight,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: space[2],
+            }}
+          >
+            <Text style={{ flex: 1 }}>{t(`friendSharing.${f}`)}</Text>
+            <Switch
+              accessibilityLabel={t(`friendSharing.${f}`)}
+              testID={'share-' + f}
+              value={draft.includes(f)}
+              disabled={saving || status === 'failed'}
+              onValueChange={(v) => {
+                mark('ready');
+                edit(v ? [...draft, f] : draft.filter((x) => x !== f));
+              }}
+            />
+          </View>
+        ))}
+        {status === 'saved' && (
+          <Text accessibilityLiveRegion="polite">{t('friendSharing.saved')}</Text>
+        )}
+        {status === 'failed' && (
+          <>
+            <Text accessibilityRole="alert">{t('friendSharing.failed')}</Text>
+            <Button
+              variant="tertiary"
+              label={t('friendSharing.reload')}
+              testID="friend-reload"
+              onPress={() => refresh((n) => n + 1)}
+            />
+          </>
+        )}
+        <Button
+          label={t(
+            saving ? 'common.saving' : status === 'failed' ? 'common.retry' : 'friendSharing.save',
+          )}
+          variant={dirty ? 'primary' : 'secondary'}
+          disabled={!dirty || saving}
+          testID="save-friend-sharing"
+          onPress={() => void save()}
+        />
+      </Card>
+      {children}
       <Card style={{ gap: space[3] }} testID="friend-shared-progress">
         <Text variant="heading" accessibilityRole="header">
           {t('friendSharing.title')}
@@ -228,49 +291,6 @@ function ProgressView({ friend, name }: { friend: string; name: string }) {
         ) : (
           <HiddenMetric label={t('friendSharing.empty')} />
         )}
-      </Card>
-      <Card style={{ gap: space[3] }} testID="friend-sharing">
-        <Text variant="heading" accessibilityRole="header">
-          {t('friendSharing.settings', { name })}
-        </Text>
-        <Text variant="bodyS">{t('friendSharing.info')}</Text>
-        {fields.map((f) => (
-          <View key={f} style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-            <Text style={{ flex: 1 }}>{t(`friendSharing.${f}`)}</Text>
-            <Switch
-              accessibilityLabel={t(`friendSharing.${f}`)}
-              testID={'share-' + f}
-              value={draft.includes(f)}
-              disabled={saving || status === 'failed'}
-              onValueChange={(v) => {
-                mark('ready');
-                edit(v ? [...draft, f] : draft.filter((x) => x !== f));
-              }}
-            />
-          </View>
-        ))}
-        {status === 'saved' && (
-          <Text accessibilityLiveRegion="polite">{t('friendSharing.saved')}</Text>
-        )}
-        {status === 'failed' && (
-          <>
-            <Text accessibilityRole="alert">{t('friendSharing.failed')}</Text>
-            <Button
-              variant="tertiary"
-              label={t('friendSharing.reload')}
-              testID="friend-reload"
-              onPress={() => refresh((n) => n + 1)}
-            />
-          </>
-        )}
-        <Button
-          label={t(
-            saving ? 'common.saving' : status === 'failed' ? 'common.retry' : 'friendSharing.save',
-          )}
-          disabled={!dirty || saving}
-          testID="save-friend-sharing"
-          onPress={() => void save()}
-        />
       </Card>
     </>
   );

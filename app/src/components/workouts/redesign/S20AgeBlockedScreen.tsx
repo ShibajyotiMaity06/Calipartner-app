@@ -1,7 +1,7 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { workoutTokens, workoutRadius } from '@calipartner/ui';
+import { Text, workoutTokens, workoutRadius } from '@calipartner/ui';
 import { PrimaryButton, StickyCtaBar } from '../s_common';
 
 interface S20AgeBlockedScreenProps {
@@ -16,7 +16,9 @@ export function S20AgeBlockedScreen({ onAcknowledge }: S20AgeBlockedScreenProps)
           <Ionicons name="shield-outline" size={32} color={workoutTokens.accent} />
         </View>
 
-        <Text style={styles.title}>Age requirement</Text>
+        <Text variant="title1" style={styles.title}>
+          Age requirement
+        </Text>
         <Text style={styles.subtitle}>
           The AI Workout Plan builder is only available for athletes 18 years of age and older.
         </Text>

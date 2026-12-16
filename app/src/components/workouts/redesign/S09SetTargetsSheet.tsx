@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { StyleSheet, Text, View, ScrollView } from 'react-native';
-import { workoutTokens } from '@calipartner/ui';
+import { StyleSheet, View, ScrollView } from 'react-native';
+import { Text, workoutTokens } from '@calipartner/ui';
 import { WorkoutSheet, PrimaryButton, SecondaryButton, StepperRow, WorkoutChip } from '../s_common';
 import type { GeneratedPlanExercise } from '@calipartner/core';
 

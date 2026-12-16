@@ -8,13 +8,6 @@ import { Manrope_600SemiBold } from '@expo-google-fonts/manrope/600SemiBold';
 import { Manrope_700Bold } from '@expo-google-fonts/manrope/700Bold';
 import { Manrope_800ExtraBold } from '@expo-google-fonts/manrope/800ExtraBold';
 import IoniconsTtf from '@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/Ionicons.ttf';
-import PlusJakartaSans400 from '../../assets/fonts/PlusJakartaSans_400Regular.ttf';
-import PlusJakartaSans500 from '../../assets/fonts/PlusJakartaSans_500Medium.ttf';
-import PlusJakartaSans600 from '../../assets/fonts/PlusJakartaSans_600SemiBold.ttf';
-import PlusJakartaSans700 from '../../assets/fonts/PlusJakartaSans_700Bold.ttf';
-import PlusJakartaSans800 from '../../assets/fonts/PlusJakartaSans_800ExtraBold.ttf';
-import Bricolage700 from '../../assets/fonts/BricolageGrotesque_700Bold.ttf';
-import Figtree600 from '../../assets/fonts/Figtree_600SemiBold.ttf';
 import AnekDevanagari400 from '../../assets/fonts/AnekDevanagari_400Regular.ttf';
 import AnekDevanagari500 from '../../assets/fonts/AnekDevanagari_500Medium.ttf';
 import AnekDevanagari600 from '../../assets/fonts/AnekDevanagari_600SemiBold.ttf';
@@ -49,17 +42,6 @@ export async function loadAppFonts(): Promise<boolean> {
         ...Ionicons.font,
         Ionicons: IoniconsTtf,
         ...DESIGN_SYSTEM_V1_FONTS,
-        // Legacy fonts retained for un-migrated screens until each screen moves to Design System v1.
-        PlusJakartaSans_400: PlusJakartaSans400,
-        PlusJakartaSans_500: PlusJakartaSans500,
-        PlusJakartaSans_600: PlusJakartaSans600,
-        PlusJakartaSans_700: PlusJakartaSans700,
-        PlusJakartaSans_800: PlusJakartaSans800,
-        Bricolage_600: PlusJakartaSans600,
-        Bricolage_700: Bricolage700,
-        Figtree_400: PlusJakartaSans400,
-        Figtree_500: PlusJakartaSans500,
-        Figtree_600: Figtree600,
       });
       baseFontsLoaded = true;
     }

@@ -1,8 +1,9 @@
+import { Switch } from '@calipartner/ui/v1';
 import { visualPrimitives } from '@calipartner/ui/tokens';
 import { Button } from '@calipartner/ui';
 import { useTheme as useAppearance } from '@calipartner/ui/theme';
 import React, { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { FastingGatingResult } from '@calipartner/core';
 import { Text, radius, space, type as typeTokens } from '@calipartner/ui';
@@ -127,8 +128,6 @@ export function FastingIntroModal({
                   value={enabled}
                   onValueChange={handleToggle}
                   disabled={busy}
-                  trackColor={{ false: dark.s2, true: dark.apricot }}
-                  thumbColor={dark.textHi}
                   accessibilityLabel={t('fasting.turnOnFasting')}
                 />
               </View>

@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { planLabels } from './planLabels';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -45,17 +46,6 @@ import {
   workoutRedesignService,
   type WorkoutEligibilityResponse,
 } from '@/services/workoutRedesignService';
-
-function formatRenewalDate(iso?: string | null): string | null {
-  if (!iso) return null;
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleDateString(getLocale() === 'hi' ? 'en-IN' : 'en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
-}
 
 export function YouScreenV1(): React.JSX.Element {
   const router = useRouter();
@@ -126,15 +116,7 @@ export function YouScreenV1(): React.JSX.Element {
     ? `₹${PRICING_PLANS.pro.inr.terms.annual.monthlyEquivalent}`
     : `$${PRICING_PLANS.pro.usd.terms.annual.monthlyEquivalent}`;
 
-  const periodTitle = useMemo(() => {
-    if (!isPro) {
-      return isPaidPlus ? t('youV1.plusTitle') : t('youV1.freePlanName');
-    }
-    const pid = (entitlement?.store_product_id ?? '').toLowerCase();
-    return pid.includes('month') ? t('youV1.proMonthlyTitle') : t('youV1.proYearlyTitle');
-  }, [entitlement?.store_product_id, isPaidPlus, isPro]);
-
-  const renewalDate = formatRenewalDate(entitlement?.period_end);
+  const { title: periodTitle, subtitle: planSubtitle } = planLabels(isPaid ? entitlement : null);
 
   const retriesLeft =
     eligibility?.retries_remaining ?? Math.max(0, 2 - (eligibility?.previews_used ?? 0));
@@ -394,9 +376,7 @@ export function YouScreenV1(): React.JSX.Element {
             ) : (
               <>
                 <Text variant="meta" color="textLo">
-                  {renewalDate
-                    ? t('youV1.renewsOn', { date: renewalDate })
-                    : t('youV1.activeSubscription')}
+                  {planSubtitle}
                 </Text>
 
                 {isPro ? (

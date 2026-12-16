@@ -1,16 +1,10 @@
+import { t } from '@/i18n';
+import { Switch } from '@calipartner/ui/v1';
 import { visualPrimitives } from '@calipartner/ui/tokens';
 import { useTheme as useAppearance } from '@calipartner/ui/theme';
 import { type as inputTypography } from '@calipartner/ui';
 import React, { useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  Modal,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Modal, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, radius, space, Text } from '@calipartner/ui';
 import { useWater } from '@/hooks/useWater';
@@ -253,17 +247,17 @@ export function WaterAlarmModal({
                   <View style={styles.toggleRow}>
                     <View style={{ flex: 1 }}>
                       <Text variant="bodyS" color={dark.textHi} style={{ fontWeight: '600' }}>
-                        Drink Water Notifications
+                        {t('trackers.water.remindersTitle')}
                       </Text>
                       <Text variant="micro" color={dark.textLo}>
                         Phone alarm sound and notification banner
                       </Text>
                     </View>
                     <Switch
+                      accessibilityLabel={t('trackers.water.remindersTitle')}
+                      testID="water-alarm-reminders"
                       value={remindersEnabled}
                       onValueChange={setRemindersEnabled}
-                      trackColor={{ false: dark.s2, true: dark.waterInk }}
-                      thumbColor={dark.textHi}
                     />
                   </View>
 

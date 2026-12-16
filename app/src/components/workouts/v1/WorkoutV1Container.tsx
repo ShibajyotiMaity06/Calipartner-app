@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, type Href } from 'expo-router';
 import {
@@ -15,6 +15,7 @@ import {
   type WorkoutWithDetails,
 } from '@calipartner/core';
 import {
+  Switch,
   Card,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -801,43 +802,43 @@ export function WorkoutV1Container({
               <Card style={styles.settingsCard}>
                 <View style={styles.settingRow}>
                   <Text variant="rowTitle" color="textHi" style={styles.flexOne}>
-                    Auto-start rest timer
+                    {t('workoutsV1.autoStartRest')}
                   </Text>
                   <Switch
+                    accessibilityLabel={t('workoutsV1.autoStartRest')}
+                    testID="workout-auto_start_rest_timer"
                     value={settings.auto_start_rest_timer}
                     onValueChange={(v) => {
                       void handleUpdateSettings({ auto_start_rest_timer: v });
                     }}
-                    trackColor={{ false: colors.s3, true: colors.apricot }}
-                    thumbColor={colors.textHi}
                   />
                 </View>
 
                 <View style={styles.settingRow}>
                   <Text variant="rowTitle" color="textHi" style={styles.flexOne}>
-                    Rest timer sound
+                    {t('workoutsV1.restSound')}
                   </Text>
                   <Switch
+                    accessibilityLabel={t('workoutsV1.restSound')}
+                    testID="workout-rest_timer_sound"
                     value={settings.rest_timer_sound}
                     onValueChange={(v) => {
                       void handleUpdateSettings({ rest_timer_sound: v });
                     }}
-                    trackColor={{ false: colors.s3, true: colors.apricot }}
-                    thumbColor={colors.textHi}
                   />
                 </View>
 
                 <View style={styles.settingRow}>
                   <Text variant="rowTitle" color="textHi" style={styles.flexOne}>
-                    Rest timer haptics
+                    {t('workoutsV1.restHaptics')}
                   </Text>
                   <Switch
+                    accessibilityLabel={t('workoutsV1.restHaptics')}
+                    testID="workout-rest_timer_vibrate"
                     value={settings.rest_timer_vibrate}
                     onValueChange={(v) => {
                       void handleUpdateSettings({ rest_timer_vibrate: v });
                     }}
-                    trackColor={{ false: colors.s3, true: colors.apricot }}
-                    thumbColor={colors.textHi}
                   />
                 </View>
               </Card>

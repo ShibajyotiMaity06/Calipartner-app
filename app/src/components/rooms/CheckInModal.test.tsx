@@ -6,11 +6,11 @@ vi.mock('react-native', () => ({
   Modal: 'Modal',
   Pressable: 'Pressable',
   ScrollView: 'ScrollView',
-  Switch: 'Switch',
   TextInput: 'TextInput',
   View: 'View',
   StyleSheet: { create: (value: unknown) => value },
 }));
+vi.mock('@calipartner/ui/v1', () => ({ Switch: 'Switch' }));
 vi.mock('react-native-svg', () => ({ default: 'Svg', Circle: 'Circle' }));
 vi.mock('@calipartner/ui', async () => ({
   ...(await import('../../../../packages/ui/src/tokens')),

@@ -1,7 +1,7 @@
 import React from 'react';
-import { StyleSheet, Text, View, ScrollView, Pressable, TextInput } from 'react-native';
+import { StyleSheet, View, ScrollView, Pressable, TextInput } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { workoutTokens, workoutRadius } from '@calipartner/ui';
+import { Text, type as inputTypography, workoutTokens, workoutRadius } from '@calipartner/ui';
 import { PrimaryButton, StickyCtaBar } from '../s_common';
 
 interface S16InjuriesNotesScreenProps {
@@ -183,6 +183,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   textInput: {
+    fontFamily: inputTypography.body.fontFamily,
     backgroundColor: workoutTokens.card,
     borderRadius: workoutRadius.control,
     borderWidth: 1,

@@ -1,6 +1,6 @@
 import React from 'react';
-import { StyleSheet, Text, Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
-import { workoutTokens, workoutRadius } from '@calipartner/ui';
+import { StyleSheet, Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Text, workoutTokens, workoutRadius } from '@calipartner/ui';
 
 interface ButtonProps {
   label: string;

@@ -247,7 +247,12 @@ Deno.test(
     const state = setup();
     const result = await handleRazorpayCheckout(request({ action: 'catalog' }), () => state.config);
     assert.equal(result.status, 200);
-    assert.equal((await result.json()).products.length, 3);
+    assert.deepEqual((await result.json()).products, [
+      { key: 'pro_annual', currency: 'INR', amount: 999, trialDays: 0 },
+      { key: 'pro_semiannual', currency: 'INR', amount: 699, trialDays: 0 },
+      { key: 'pro_quarterly', currency: 'INR', amount: 449, trialDays: 0 },
+      { key: 'pro_monthly', currency: 'INR', amount: 199, trialDays: 0 },
+    ]);
     const bad = setup({ wrongPrice: true });
     assert.equal(
       (
@@ -273,7 +278,7 @@ Deno.test(
 Deno.test(
   'Account-bound reservations reuse one subscription, without a new provider trial or client-granted entitlements',
   async () => {
-    for (const duration of ['annual', 'semiannual', 'quarterly']) {
+    for (const duration of ['annual', 'semiannual', 'quarterly', 'monthly']) {
       const state = setup();
       const body = {
         tier: 'pro',

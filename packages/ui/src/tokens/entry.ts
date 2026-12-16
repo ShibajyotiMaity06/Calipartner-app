@@ -1,3 +1,4 @@
+import { fonts } from '../v1/theme';
 /** Owner supplied launch artwork and picker geometry. */
 export const entryLayout = {
   logoMax: 380,
@@ -21,6 +22,6 @@ export const entryLayout = {
 } as const;
 
 export const entryFonts = {
-  display: 'Bricolage_700',
-  button: 'Figtree_600',
+  display: fonts.display,
+  button: fonts.bold,
 } as const;

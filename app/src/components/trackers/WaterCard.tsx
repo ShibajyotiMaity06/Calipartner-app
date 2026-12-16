@@ -1,16 +1,9 @@
+import { Switch } from '@calipartner/ui/v1';
 import { visualPrimitives } from '@calipartner/ui/tokens';
 import { Button } from '@calipartner/ui';
 import { useTheme as useAppearance } from '@calipartner/ui/theme';
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Animated,
-  Easing,
-  Pressable,
-  StyleSheet,
-  Switch,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Text, radius, space, type as typeTokens } from '@calipartner/ui';
 import { useWater } from '@/hooks/useWater';
@@ -386,8 +379,6 @@ export function WaterCard({ selectedDate, testID = 'water-card' }: WaterCardProp
               testID="switch-water-reminders"
               value={remindersEnabled}
               onValueChange={setRemindersEnabled}
-              trackColor={{ false: dark.s3, true: dark.waterInk }}
-              thumbColor={dark.bg0}
               accessibilityLabel={t('trackers.water.remindersTitle')}
             />
           </View>

@@ -96,6 +96,7 @@ vi.mock('@calipartner/ui/v1', () => ({
     onBrand: '#1C1109',
     danger: '#F65C58',
   },
+  type: { body: { fontFamily: 'body' } },
   fonts: {
     display: 'Fraunces',
     regular: 'Manrope',
@@ -133,6 +134,7 @@ vi.mock('@calipartner/ui', async () => ({
   Text: 'Text',
   SegmentedControl: 'SegmentedControl',
   Button: 'Button',
+  Card: 'Card',
   Avatar: 'Avatar',
   Sheet: 'Sheet',
   getTabBarHeight: () => 64,
@@ -253,7 +255,9 @@ vi.mock('@/services/softPromptService', () => ({
   dismissTrialEndingUntilTomorrow: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock('@/components/rooms/SquadMemberPicker', () => ({ SquadMemberPicker: 'SquadMemberPicker' }));
+vi.mock('@/components/friends/MemberControls', () => ({ MemberControls: 'MemberControls' }));
 vi.mock('@/components/rooms/SquadVisibilityModal', () => ({
+  SquadVisibilityControls: 'SquadVisibilityControls',
   SquadVisibilityModal: 'SquadVisibilityModal',
 }));
 vi.mock('@/components/rooms', () =>
@@ -343,6 +347,13 @@ it('opens the Squad Member sheet when tapping a member on Today without leaving 
   });
   await act(async () => tree.root.findByProps({ testID: 'squad-member-peer2' }).props.onPress());
   expect(tree.root.findByProps({ testID: 'squad-member-sheet' })).toBeDefined();
+  expect(tree.root.findByType('MemberControls' as React.ElementType).props.id).toBe('peer2');
+  expect(
+    tree.root.findByType('MemberControls' as React.ElementType).props.onRemoveMember,
+  ).toBeTypeOf('function');
+  expect(tree.root.findByType('SquadVisibilityControls' as React.ElementType).props.roomId).toBe(
+    'room',
+  );
   expect(state.push).not.toHaveBeenCalled();
   expect(state.navigate).not.toHaveBeenCalled();
 });

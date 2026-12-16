@@ -36,6 +36,7 @@ export interface ChatMessageBubbleProps {
   reaction?: ChatReactionState;
   onToggleReaction?: (messageId: string) => void;
   onRetry?: (message: ChatMessage) => void;
+  onPressMember?: (id: string) => void;
   onPressImage?: (attachment: ChatAttachment) => void;
   onLongPress?: (message: ChatMessage) => void;
   onReply?: (message: ChatMessage) => void;
@@ -76,6 +77,7 @@ export function ChatMessageBubble({
   reaction,
   onToggleReaction,
   onRetry,
+  onPressMember,
   onPressImage,
   onLongPress,
   onReply,
@@ -194,19 +196,30 @@ export function ChatMessageBubble({
       testID={testID ?? `chat-message-${message.id}`}
     >
       {!isMine ? (
-        <View style={styles.avatarCircle}>
-          {message.sender_avatar_url ? (
-            <Image
-              source={{ uri: message.sender_avatar_url }}
-              style={styles.avatarImage}
-              accessibilityLabel={`${senderName} avatar`}
-            />
-          ) : (
-            <V1Text variant="meta" color="textHi" style={styles.boldText}>
-              {senderInitial}
-            </V1Text>
-          )}
-        </View>
+        <Pressable
+          style={styles.avatarTarget}
+          disabled={!onPressMember || !message.sender_id}
+          onPress={() => message.sender_id && onPressMember?.(message.sender_id)}
+          accessibilityRole={onPressMember ? 'button' : undefined}
+          accessibilityLabel={
+            onPressMember ? t('friendSharing.options', { name: senderName }) : senderName
+          }
+          testID={`chat-member-${message.id}`}
+        >
+          <View style={styles.avatarCircle}>
+            {message.sender_avatar_url ? (
+              <Image
+                source={{ uri: message.sender_avatar_url }}
+                style={styles.avatarImage}
+                accessibilityLabel={`${senderName} avatar`}
+              />
+            ) : (
+              <V1Text variant="meta" color="textHi" style={styles.boldText}>
+                {senderInitial}
+              </V1Text>
+            )}
+          </View>
+        </Pressable>
       ) : null}
 
       <Animated.View
@@ -467,6 +480,12 @@ const styles = StyleSheet.create({
   },
   rowOther: {
     justifyContent: 'flex-start',
+  },
+  avatarTarget: {
+    minHeight: layout.touch,
+    minWidth: layout.touch,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   avatarCircle: {
     width: 28,

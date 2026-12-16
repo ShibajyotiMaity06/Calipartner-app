@@ -1,17 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as SecureStore from 'expo-secure-store';
 import type { PartnerFinderVisibility } from '@calipartner/core';
 import {
+  Switch,
   Card,
   ChevronLeftIcon,
   Text,
@@ -362,8 +355,6 @@ export function DiscoverabilityModal({
                 value={isDiscoverable}
                 onValueChange={(v) => void handleToggleMaster(v)}
                 disabled={updatingMaster}
-                trackColor={{ false: colors.s3, true: colors.apricot }}
-                thumbColor={isDiscoverable ? colors.onBrand : colors.textHi}
                 accessibilityLabel={t('visibilityV1.appearTitle')}
               />
             </Card>
@@ -396,8 +387,6 @@ export function DiscoverabilityModal({
                       value={vis[row.key]}
                       onValueChange={(v) => void handleToggleField(row.key, v)}
                       disabled={Boolean(updatingKey)}
-                      trackColor={{ false: colors.s3, true: colors.apricot }}
-                      thumbColor={vis[row.key] ? colors.onBrand : colors.textHi}
                       accessibilityLabel={row.title}
                     />
                   </View>
