@@ -92,3 +92,6 @@ web-build/
 /tmp/
 /temp/
 *.local.md
+
+# Local CaliPartner short-form studio, including raw footage and exports
+/marketing/
