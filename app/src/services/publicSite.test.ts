@@ -195,6 +195,39 @@ it('builds actual static HTML, a separate private app shell, sitemap and share i
   });
   expect(await appHostRes.text()).toBe('asset:/app-shell.html');
   expect(appHostRes.headers.get('Cache-Control')).toBe('no-store');
+  expect(appHostRes.headers.get('Content-Security-Policy')).toContain("frame-ancestors 'none'");
+  expect(appHostRes.headers.get('Strict-Transport-Security')).toBe('max-age=31536000');
+  expect(appHostRes.headers.get('X-Frame-Options')).toBe('DENY');
+  const chat = await handleCloudflareRequest(
+    new Request('https://app.calipartner.site/messages/example'),
+    { ASSETS: fakeAssets },
+  );
+  expect(await chat.text()).toBe('asset:/app-shell.html');
+  expect(chat.headers.get('Cache-Control')).toBe('no-store');
+  const appPaths = [
+    '/friends?tab=connections',
+    '/messages/demo',
+    '/room',
+    '/paywall',
+    '/me',
+    '/companions',
+    '/settings',
+    '/coach',
+    '/today',
+    '/progress',
+  ];
+  await Promise.all(
+    Array.from({ length: 100 }, async (_, i) => {
+      const path = appPaths[i % appPaths.length];
+      const response = await handleCloudflareRequest(
+        new Request('https://app.calipartner.site' + path),
+        { ASSETS: fakeAssets },
+      );
+      expect(response.status).toBe(200);
+      expect(response.headers.get('Cache-Control')).toBe('no-store');
+      expect(await response.text()).toBe('asset:/app-shell.html');
+    }),
+  );
   expect(appHostRes.headers.get('X-Robots-Tag')).toBe('noindex, nofollow');
 
   const redirectRes = await handleCloudflareRequest(

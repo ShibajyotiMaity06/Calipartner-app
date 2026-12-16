@@ -449,6 +449,12 @@ export const en = {
       'Automatic steps need the native Android or iPhone app. Installing from Chrome does not enable phone step access.',
   },
   webBilling: {
+    sameAccount:
+      'Sign in on the website with the same account. Choose a plan there, then return here to check your payment.',
+    viewOnWeb: 'View plans on the website',
+    openFailed: 'Could not open the website. Try again in your browser at app.calipartner.site.',
+    refreshPlan: 'Check plan status',
+    refreshPlanHint: 'Check for payments made on the website.',
     trialBadge: 'Billed upfront',
     mandateNotice:
       'Razorpay may request a refundable payment to verify your recurring payment mandate.',

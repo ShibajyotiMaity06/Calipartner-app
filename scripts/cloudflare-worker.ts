@@ -53,6 +53,8 @@ const APP_SINGLE_ROUTES = new Set([
   'chat',
   'feed',
   'friends',
+  'settings',
+  'companions',
   'fasting',
   'onboarding',
   'recipes',
@@ -62,7 +64,7 @@ const APP_SINGLE_ROUTES = new Set([
 ]);
 
 const APP_PREFIX_ROUTE =
-  /^\/(auth|squad|invite|referral|feed|profile|shop|avatar|notifications|onboarding|dev|\(tabs\))\/.*/;
+  /^\/(auth|squad|invite|referral|feed|profile|shop|avatar|notifications|onboarding|messages|dev|\(tabs\))\/.*/;
 
 function headersToPairs(
   source: WorkerHeaders,
@@ -89,14 +91,20 @@ function headersToPairs(
   return pairs;
 }
 
+const securityHeaders = {
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Content-Security-Policy': "frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
+  'Strict-Transport-Security': 'max-age=31536000',
+};
 function withSecurityHeaders(
   response: WorkerResponse,
   extraHeaders?: Record<string, string>,
   statusOverride?: number,
 ): WorkerResponse {
   const headers = headersToPairs(response.headers, {
-    'Referrer-Policy': 'strict-origin-when-cross-origin',
-    'X-Content-Type-Options': 'nosniff',
+    ...securityHeaders,
     ...extraHeaders,
   });
   return new Response(response.body as ConstructorParameters<typeof Response>[0], {
@@ -111,8 +119,7 @@ function redirect301(location: string): WorkerResponse {
     status: 301,
     headers: {
       Location: location,
-      'Referrer-Policy': 'strict-origin-when-cross-origin',
-      'X-Content-Type-Options': 'nosniff',
+      ...securityHeaders,
     },
   });
 }

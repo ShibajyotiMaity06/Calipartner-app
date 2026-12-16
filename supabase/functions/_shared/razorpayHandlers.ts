@@ -28,7 +28,7 @@ const knownErrors = [
 export async function handleRazorpayCheckout(req: Request, getConfig = razorpayConfig) {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: billingHeaders });
   if (req.method !== 'POST') return billingResponse({ error: 'METHOD_NOT_ALLOWED' }, 405);
-  const token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
+  const token = req.headers.get('authorization')?.match(/^Bearer\s+(\S+)$/i)?.[1];
   if (!token) return billingResponse({ error: 'UNAUTHENTICATED' }, 401);
   try {
     const { admin, api, keyId, keySecret, plans, origin } = getConfig();

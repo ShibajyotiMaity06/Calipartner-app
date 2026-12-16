@@ -22,7 +22,10 @@ export function buildTrialDay5Email(target: Day5EmailTarget): {
   text: string;
 } {
   const squad = target.room_name || 'your squad';
-  const endsDate = new Date(target.ends_at).toLocaleDateString('en-US', {
+  const endsDate = new Date(target.ends_at).toLocaleString('en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZoneName: 'short',
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -34,13 +37,13 @@ export function buildTrialDay5Email(target: Day5EmailTarget): {
       : 'All your logs and squad setup stay saved either way.';
 
   const subject = target.room_name
-    ? `${target.room_name}'s 7-day trial ends in 2 days`
-    : 'Your 7-day squad trial ends in 2 days';
+    ? `${target.room_name.replace(/[\r\n]+/g, ' ')}'s 7-day trial ends on ${endsDate}`
+    : `Your 7-day squad trial ends on ${endsDate}`;
 
   const text = [
     `Hi ${target.nickname},`,
     '',
-    `A quick heads-up: ${squad}'s 7-day free trial ends in 2 days (on ${endsDate}).`,
+    `The 7-day free trial for ${squad} ends on ${endsDate}.`,
     '',
     `Upgrade to CaliPartner Pro by ${endsDate} to keep enjoying full CaliPartner and stop your rooms from getting frozen. Once frozen, leaderboard, chat, and Compare stay locked for every member until someone upgrades or you transfer ownership. ${membersLine}`,
     '',
@@ -136,7 +139,7 @@ export async function handleCronRoomMaintenance(
       });
     }
 
-    // 2. Send Day-5 trial-ending reminder emails (2 days before 7-day trial ends)
+    // Eligible from the start of Day 5. Include the actual deadline even on a late retry.
     const resendApiKey = getEnv('RESEND_API_KEY')?.trim() || '';
     const rawFrom = getEnv('RESEND_FROM_EMAIL')?.trim() || '';
     const rawReplyTo = getEnv('RESEND_REPLY_TO')?.trim() || '';
@@ -152,13 +155,14 @@ export async function handleCronRoomMaintenance(
     );
     if (targetsError) {
       console.warn('get_trial_day5_email_targets warning:', targetsError.message);
-      day5EmailErrors.push(targetsError.message);
+      day5EmailErrors.push('TARGET_LOOKUP_FAILED');
     } else if (Array.isArray(targetsRaw) && targetsRaw.length > 0) {
       if (!resendApiKey) {
-        console.warn('RESEND_API_KEY not configured; skipping Day-5 trial reminder emails');
+        day5EmailErrors.push('EMAIL_PROVIDER_UNAVAILABLE');
       } else {
         for (const target of targetsRaw as Day5EmailTarget[]) {
-          if (!target?.claim_id || !target?.email) continue;
+          if (!target?.claim_id || !target?.email || !(Date.parse(target.ends_at) > Date.now()))
+            continue;
           try {
             const emailContent = buildTrialDay5Email(target);
             const emailRes = await fetcher('https://api.resend.com/emails', {
@@ -178,24 +182,25 @@ export async function handleCronRoomMaintenance(
               }),
             });
 
-            if (!emailRes.ok) {
-              const errBody = await emailRes.text();
-              day5EmailErrors.push(`${target.claim_id}: HTTP ${emailRes.status} ${errBody}`);
+            const receipt = await emailRes.json().catch(() => null);
+            if (!emailRes.ok || typeof receipt?.id !== 'string' || !receipt.id.trim()) {
+              day5EmailErrors.push('EMAIL_NOT_CONFIRMED');
               continue;
             }
 
-            const { error: markError } = await supabase.rpc('mark_trial_day5_email_sent', {
-              p_claim_id: target.claim_id,
-            });
-            if (markError) {
-              day5EmailErrors.push(`${target.claim_id}: mark error ${markError.message}`);
-            } else {
+            const { data: marked, error: markError } = await supabase.rpc(
+              'mark_trial_day5_email_sent',
+              {
+                p_claim_id: target.claim_id,
+              },
+            );
+            if (markError || typeof marked !== 'boolean') {
+              day5EmailErrors.push('REMINDER_RECORD_FAILED');
+            } else if (marked) {
               day5EmailsSent += 1;
             }
-          } catch (sendErr) {
-            day5EmailErrors.push(
-              `${target.claim_id}: ${sendErr instanceof Error ? sendErr.message : String(sendErr)}`,
-            );
+          } catch {
+            day5EmailErrors.push('REMINDER_REQUEST_FAILED');
           }
         }
       }
@@ -203,14 +208,17 @@ export async function handleCronRoomMaintenance(
 
     return new Response(
       JSON.stringify({
-        success: true,
-        message: 'process_room_lifecycle_cron executed successfully',
+        success: day5EmailErrors.length === 0,
+        maintenanceCompleted: true,
         result: data,
         day5EmailsSent,
         day5EmailErrors,
         timestamp: new Date().toISOString(),
       }),
-      { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+      {
+        status: day5EmailErrors.length ? 502 : 200,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      },
     );
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);

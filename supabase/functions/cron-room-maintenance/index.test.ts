@@ -1,7 +1,7 @@
 import { assertEquals, assertStringIncludes } from 'jsr:@std/assert';
 import { buildTrialDay5Email, handleCronRoomMaintenance } from './index.ts';
 
-Deno.test('buildTrialDay5Email formats 2-day warning without shaming', () => {
+Deno.test('Trial reminder includes the actual deadline even on a late retry', () => {
   const email = buildTrialDay5Email({
     claim_id: 'claim-1',
     user_id: 'user-1',
@@ -12,9 +12,10 @@ Deno.test('buildTrialDay5Email formats 2-day warning without shaming', () => {
     room_name: 'Morning Crew',
     member_count: 5,
   });
-  assertEquals(email.subject, "Morning Crew's 7-day trial ends in 2 days");
+  assertStringIncludes(email.subject, "Morning Crew's 7-day trial ends on");
+  assertStringIncludes(email.subject, 'UTC');
   assertStringIncludes(email.text, 'Hi Priya');
-  assertStringIncludes(email.text, 'ends in 2 days');
+  assertStringIncludes(email.text, 'Nov 28, 2026');
   assertStringIncludes(email.text, 'enjoying full CaliPartner');
   assertStringIncludes(email.text, 'rooms from getting frozen');
   assertStringIncludes(email.text, 'transfer ownership');
@@ -40,7 +41,7 @@ Deno.test(
                   user_id: 'user-1',
                   email: 'host@example.com',
                   nickname: 'Priya',
-                  ends_at: '2026-11-28T00:00:00.000Z',
+                  ends_at: new Date(Date.now() + 36 * 3600000).toISOString(),
                   room_id: 'room-1',
                   room_name: 'Morning Crew',
                   member_count: 5,
@@ -97,6 +98,10 @@ Deno.test(
     assertEquals(body.day5EmailErrors, []);
     assertEquals(fetchCalls.length, 1);
     assertEquals(fetchCalls[0]?.url, 'https://api.resend.com/emails');
+    assertEquals(
+      new Headers(fetchCalls[0]?.init?.headers).get('Idempotency-Key'),
+      'trial-day5-claim-123',
+    );
     const sentPayload = JSON.parse(String(fetchCalls[0]?.init?.body));
     assertEquals(sentPayload.from, 'CaliPartner <hello@calipartner.site>');
     assertEquals(sentPayload.reply_to, 'shibajyoti.maity06@gmail.com');
@@ -106,5 +111,70 @@ Deno.test(
       ),
       true,
     );
+  },
+);
+
+Deno.test(
+  'No false delivery on missing credentials, provider failure, duplicate or expired targets',
+  async () => {
+    for (const mode of [
+      'missing',
+      'failed',
+      'unconfirmed',
+      'duplicate',
+      'expired',
+      'record',
+    ] as const) {
+      let sent = 0;
+      let marks = 0;
+      const res = await handleCronRoomMaintenance(
+        new Request('https://test.example/maintenance', {
+          method: 'POST',
+          headers: { 'x-cron-secret': 'test' },
+        }),
+        {
+          getEnv: (name) => (name === 'RESEND_API_KEY' && mode === 'missing' ? '' : 'test'),
+          createSupabase: () =>
+            ({
+              rpc: async (fn: string) => {
+                if (fn === 'get_trial_day5_email_targets')
+                  return {
+                    data: [
+                      {
+                        claim_id: 'synthetic',
+                        email: 'host@example.invalid',
+                        nickname: 'Member',
+                        ends_at: new Date(
+                          Date.now() + (mode === 'expired' ? -1 : 3600000),
+                        ).toISOString(),
+                      },
+                    ],
+                    error: null,
+                  };
+                if (fn === 'mark_trial_day5_email_sent') {
+                  marks++;
+                  return {
+                    data: mode !== 'duplicate',
+                    error: mode === 'record' ? { message: 'unavailable' } : null,
+                  };
+                }
+                return { data: {}, error: null };
+              },
+            }) as never,
+          fetcher: async () => {
+            sent++;
+            return Response.json(mode === 'unconfirmed' ? {} : { id: 'receipt' }, {
+              status: mode === 'failed' ? 503 : 200,
+            });
+          },
+        },
+      );
+      const result = await res.json();
+      assertEquals(result.maintenanceCompleted, true);
+      assertEquals(result.day5EmailsSent, 0);
+      assertEquals(res.status, mode === 'duplicate' || mode === 'expired' ? 200 : 502);
+      assertEquals(sent, mode === 'missing' || mode === 'expired' ? 0 : 1);
+      assertEquals(marks, mode === 'duplicate' || mode === 'record' ? 1 : 0);
+    }
   },
 );

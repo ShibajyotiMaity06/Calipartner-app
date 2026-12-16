@@ -16,6 +16,13 @@
       "android": { "buildType": "apk" },
       "env": { "EXPO_PUBLIC_APP_ENV": "preview" }
     },
+    "direct-apk": {
+      "extends": "production",
+      "distribution": "internal",
+      "environment": "production",
+      "android": { "buildType": "apk" },
+      "env": { "EXPO_PUBLIC_APP_ENV": "production", "EXPO_PUBLIC_ANDROID_DISTRIBUTION": "direct" }
+    },
     "production": {
       "autoIncrement": true,
       "env": { "EXPO_PUBLIC_APP_ENV": "production" }

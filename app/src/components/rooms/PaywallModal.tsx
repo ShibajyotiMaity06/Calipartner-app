@@ -1,3 +1,5 @@
+import { isDirectApk } from '@/lib/directApk';
+import { DirectApkCheckout } from '@/components/subscription/DirectApkCheckout';
 import { openPolicy } from '@/components/legal/openPolicy';
 import { useTheme as useAppearance } from '@calipartner/ui/theme';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -759,103 +761,115 @@ export function PaywallModal({
           {/* Floating Bottom Dock */}
           <View style={styles.floatingDockOuter} pointerEvents="box-none">
             <View style={styles.floatingDockCard}>
-              {viewMode === 'compare' && !managing ? (
-                <View style={styles.summaryOfferRow} testID="paywall-selected-offer">
-                  <V1Radio selected />
-                  <View style={styles.summaryOfferMiddle}>
-                    <View style={styles.planOptionTitleRow}>
-                      <V1Text variant="rowTitle" color="textHi">
-                        {t(selectedV1Quote.titleKey)}
-                      </V1Text>
+              {isDirectApk() ? (
+                visible ? (
+                  <DirectApkCheckout refresh={refresh} />
+                ) : null
+              ) : (
+                <>
+                  {viewMode === 'compare' && !managing ? (
+                    <View style={styles.summaryOfferRow} testID="paywall-selected-offer">
+                      <V1Radio selected />
+                      <View style={styles.summaryOfferMiddle}>
+                        <View style={styles.planOptionTitleRow}>
+                          <V1Text variant="rowTitle" color="textHi">
+                            {t(selectedV1Quote.titleKey)}
+                          </V1Text>
+                        </View>
+                      </View>
+                      <View style={styles.priceRightCol}>
+                        {catalogLoading ? (
+                          <Text
+                            testID="paywall-pro-price-placeholder"
+                            variant="micro"
+                            accessibilityLiveRegion="polite"
+                          >
+                            {t('fixes.loadingPrices')}
+                          </Text>
+                        ) : (
+                          <V1Text
+                            variant="numM"
+                            color="textHi"
+                            tabular
+                            testID="paywall-selected-price"
+                          >
+                            {selectedV1Quote.formattedTotal ?? t('fixes.priceUnavailable')}
+                          </V1Text>
+                        )}
+                      </View>
                     </View>
-                  </View>
-                  <View style={styles.priceRightCol}>
-                    {catalogLoading ? (
-                      <Text
-                        testID="paywall-pro-price-placeholder"
-                        variant="micro"
-                        accessibilityLiveRegion="polite"
+                  ) : catalogLoading && !managing ? (
+                    <Text
+                      testID="paywall-pro-price-placeholder"
+                      variant="micro"
+                      accessibilityLiveRegion="polite"
+                      style={styles.renewalSentence}
+                    >
+                      {t('fixes.loadingPrices')}
+                    </Text>
+                  ) : null}
+
+                  <Button
+                    variant="primary"
+                    label={primaryCtaLabel}
+                    onPress={() => void handlePurchase()}
+                    disabled={isCtaDisabled}
+                    testID="btn-paywall-cta"
+                    style={styles.ctaButton}
+                  />
+
+                  {awaitingEntitlement ? (
+                    <Button
+                      variant="secondary"
+                      size="md"
+                      label={t('fixes.choosePlanAgain')}
+                      onPress={() => {
+                        setAwaitingEntitlement(false);
+                        setStatusMessage(null);
+                      }}
+                      testID="btn-resume-plan-selection"
+                    />
+                  ) : null}
+
+                  <View style={styles.bottomActionsRow}>
+                    {viewMode === 'compare' ? (
+                      <TouchableOpacity
+                        onPress={() => {
+                          setStatusMessage(null);
+                          setViewMode('all_plans');
+                        }}
+                        disabled={actionLoading}
+                        accessibilityRole="button"
+                        style={styles.smallTextAction}
+                        testID="btn-see-other-plans"
                       >
-                        {t('fixes.loadingPrices')}
-                      </Text>
+                        <V1Text variant="meta" color="apricot">
+                          {t('onboardingV1.paywallSeeOtherPlans')}
+                        </V1Text>
+                      </TouchableOpacity>
                     ) : (
-                      <V1Text variant="numM" color="textHi" tabular testID="paywall-selected-price">
-                        {selectedV1Quote.formattedTotal ?? t('fixes.priceUnavailable')}
-                      </V1Text>
+                      <View />
+                    )}
+
+                    {Platform.OS !== 'web' && (
+                      <TouchableOpacity
+                        onPress={handleRestore}
+                        accessibilityRole="button"
+                        disabled={completionPending}
+                        style={styles.smallTextAction}
+                        testID="btn-restore-purchases"
+                      >
+                        <V1Text variant="meta" color="textMid">
+                          {t('onboardingV1.paywallRestore')}
+                        </V1Text>
+                      </TouchableOpacity>
                     )}
                   </View>
-                </View>
-              ) : catalogLoading && !managing ? (
-                <Text
-                  testID="paywall-pro-price-placeholder"
-                  variant="micro"
-                  accessibilityLiveRegion="polite"
-                  style={styles.renewalSentence}
-                >
-                  {t('fixes.loadingPrices')}
-                </Text>
-              ) : null}
-
-              <Button
-                variant="primary"
-                label={primaryCtaLabel}
-                onPress={() => void handlePurchase()}
-                disabled={isCtaDisabled}
-                testID="btn-paywall-cta"
-                style={styles.ctaButton}
-              />
-
-              {awaitingEntitlement ? (
-                <Button
-                  variant="secondary"
-                  size="md"
-                  label={t('fixes.choosePlanAgain')}
-                  onPress={() => {
-                    setAwaitingEntitlement(false);
-                    setStatusMessage(null);
-                  }}
-                  testID="btn-resume-plan-selection"
-                />
-              ) : null}
-
-              <View style={styles.bottomActionsRow}>
-                {viewMode === 'compare' ? (
-                  <TouchableOpacity
-                    onPress={() => {
-                      setStatusMessage(null);
-                      setViewMode('all_plans');
-                    }}
-                    disabled={actionLoading}
-                    accessibilityRole="button"
-                    style={styles.smallTextAction}
-                    testID="btn-see-other-plans"
-                  >
-                    <V1Text variant="meta" color="apricot">
-                      {t('onboardingV1.paywallSeeOtherPlans')}
-                    </V1Text>
-                  </TouchableOpacity>
-                ) : (
-                  <View />
-                )}
-
-                {Platform.OS !== 'web' && (
-                  <TouchableOpacity
-                    onPress={handleRestore}
-                    accessibilityRole="button"
-                    disabled={completionPending}
-                    style={styles.smallTextAction}
-                    testID="btn-restore-purchases"
-                  >
-                    <V1Text variant="meta" color="textMid">
-                      {t('onboardingV1.paywallRestore')}
-                    </V1Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-
+                </>
+              )}
               <View style={styles.footerLinksRow}>
                 <V1Text variant="micro" color="textLo" style={styles.renewalSentence}>
-                  {Platform.OS === 'web'
+                  {isDirectApk() || Platform.OS === 'web'
                     ? t('onboardingV1.paywallWebTerms')
                     : t(selectedV1Quote.renewalKey)}
                 </V1Text>

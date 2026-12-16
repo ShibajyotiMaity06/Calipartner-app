@@ -1,3 +1,4 @@
+import { isDirectApk } from '@/lib/directApk';
 import { Platform } from 'react-native';
 import Purchases, {
   type CustomerInfo,
@@ -34,7 +35,7 @@ export async function initPurchases(userId?: string): Promise<boolean> {
         ? env.revenueCatGoogleKey
         : '';
 
-  if (!userId || !apiKey || apiKey.startsWith('test_') || Platform.OS === 'web') {
+  if (isDirectApk() || !userId || !apiKey || apiKey.startsWith('test_') || Platform.OS === 'web') {
     isPurchasesConfigured = false;
     logger.warn('RevenueCat API key not configured for current platform');
     return false;

@@ -1,3 +1,4 @@
+import { isDirectApk, webAccountUrl } from '@/lib/directApk';
 import { planLabels } from './planLabels';
 import { PaywallModal } from '@/components/rooms/PaywallModal';
 import React, { useCallback, useEffect, useState } from 'react';
@@ -58,7 +59,7 @@ export function PlanBillingModal({
   onUpgrade,
 }: PlanBillingModalProps): React.JSX.Element {
   const { user } = useAuth();
-  const { entitlement, loading: subLoading, restore } = useSubscription();
+  const { entitlement, loading: subLoading, restore, refresh } = useSubscription();
   const [purchases, setPurchases] = useState<PurchaseRecord[]>([]);
   const [purchasesLoading, setPurchasesLoading] = useState(false);
   const [restoring, setRestoring] = useState(false);
@@ -192,7 +193,7 @@ export function PlanBillingModal({
     setStatusMessage(null);
     setStatusIsError(false);
     try {
-      const restored = await restore();
+      const restored = isDirectApk() ? hasSubscriptionAccess(await refresh()) : await restore();
       if (restored) {
         setStatusMessage(t('billingV1.restoredSuccess'));
       } else {
@@ -209,6 +210,15 @@ export function PlanBillingModal({
   const handleManageSubscription = async () => {
     setStatusMessage(null);
     setStatusIsError(false);
+    if (isDirectApk() && webPlan) {
+      try {
+        await Linking.openURL(webAccountUrl);
+      } catch {
+        setStatusIsError(true);
+        setStatusMessage(t('webBilling.openFailed'));
+      }
+      return;
+    }
     if (entitlement?.source === 'razorpay') {
       if (Platform.OS === 'web') setManageRazorpay(true);
       else setStatusMessage(t('webBilling.webManagement'));
@@ -366,7 +376,9 @@ export function PlanBillingModal({
                 <Pressable
                   onPress={() => void handleRestore()}
                   accessibilityRole="button"
-                  accessibilityLabel={t('billingV1.restoreTitle')}
+                  accessibilityLabel={t(
+                    isDirectApk() ? 'webBilling.refreshPlan' : 'billingV1.restoreTitle',
+                  )}
                   disabled={restoring}
                   style={({ pressed }) => [
                     styles.manageRow,
@@ -377,10 +389,12 @@ export function PlanBillingModal({
                 >
                   <View style={styles.purchaseTextCol}>
                     <Text variant="label" color="textHi" style={styles.semiText}>
-                      {restoring ? t('billingV1.restoring') : t('billingV1.restoreTitle')}
+                      {restoring
+                        ? t('billingV1.restoring')
+                        : t(isDirectApk() ? 'webBilling.refreshPlan' : 'billingV1.restoreTitle')}
                     </Text>
                     <Text variant="micro" color="textLo">
-                      {t('billingV1.restoreSub')}
+                      {t(isDirectApk() ? 'webBilling.refreshPlanHint' : 'billingV1.restoreSub')}
                     </Text>
                   </View>
                   <ChevronRightIcon size={16} color={colors.textLo} />

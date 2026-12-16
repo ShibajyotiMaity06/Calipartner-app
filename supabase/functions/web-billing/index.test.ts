@@ -263,3 +263,39 @@ Deno.test(
     }
   },
 );
+
+Deno.test(
+  'Web billing requires bearer credentials and the configured browser origin before reading profiles',
+  async () => {
+    const previous = Deno.env.get('DODO_APP_URL');
+    Deno.env.set('DODO_APP_URL', 'https://shop.example');
+    try {
+      for (const origin of [
+        'null',
+        'http://shop.example',
+        'https://shop.example:444',
+        'https://other.example',
+      ]) {
+        const res = await handleWebBilling(
+          new Request('https://example/web-billing', {
+            method: 'POST',
+            headers: { Origin: origin, Authorization: 'Bearer fixture' },
+          }),
+        );
+        assert.equal(res.status, 403);
+      }
+      for (const headers of [
+        { Cookie: 'account=fixture' },
+        { Authorization: 'Basic fixture' },
+      ] as HeadersInit[]) {
+        const res = await handleWebBilling(
+          new Request('https://example/web-billing', { method: 'POST', headers }),
+        );
+        assert.equal(res.status, 401);
+      }
+    } finally {
+      if (previous === undefined) Deno.env.delete('DODO_APP_URL');
+      else Deno.env.set('DODO_APP_URL', previous);
+    }
+  },
+);

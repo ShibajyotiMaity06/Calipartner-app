@@ -16,7 +16,10 @@ export async function handleDodoCheckout(req: Request, getConfig = dodoConfig) {
   if (req.method !== 'POST') return dodoResponse({ error: 'METHOD_NOT_ALLOWED' }, 405);
   try {
     const { admin, dodo, origin, products: defaultProducts, globalProducts } = getConfig();
-    const token = req.headers.get('Authorization')?.replace(/^Bearer /i, '');
+    const requestOrigin = req.headers.get('origin');
+    if (requestOrigin !== null && requestOrigin !== new URL(origin).origin)
+      return dodoResponse({ error: 'WEB_CHECKOUT_ONLY' }, 403);
+    const token = req.headers.get('Authorization')?.match(/^Bearer\s+(\S+)$/i)?.[1];
     if (!token) return dodoResponse({ error: 'UNAUTHENTICATED' }, 401);
     const {
       data: { user },

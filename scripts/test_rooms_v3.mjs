@@ -1,3 +1,4 @@
+import { testRoles, testAuthSchema } from './test_db_bootstrap.mjs';
 import { PGlite } from '@electric-sql/pglite';
 import { citext } from '@electric-sql/pglite/contrib/citext';
 import { readFile, readdir } from 'node:fs/promises';
@@ -7,14 +8,7 @@ import {
   runActivityRetirementTests,
 } from './activity_retirement_cases.mjs';
 const db = new PGlite({ extensions: { citext } });
-await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
-create schema auth; create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz, raw_user_meta_data jsonb default '{}'::jsonb,created_at timestamptz default now());
-create function auth.uid() returns uuid language sql stable as $$ select (nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'sub')::uuid $$;
-create function auth.jwt() returns jsonb language sql stable as $$ select nullif(current_setting('request.jwt.claims',true),'')::jsonb $$;
-create publication supabase_realtime;
-grant usage on schema auth,public to anon,authenticated,service_role;
-alter default privileges in schema public grant all on tables to authenticated,service_role;
-alter default privileges in schema public grant all on sequences to authenticated,service_role;`);
+await db.exec(testRoles + '\n' + testAuthSchema);
 let migrations = 0;
 for (const f of (await readdir('supabase/migrations')).filter((f) => f.endsWith('.sql')).sort()) {
   try {
@@ -43,6 +37,14 @@ for (const f of (await readdir('supabase/migrations')).filter((f) => f.endsWith(
   }
 }
 console.log(`Database migrations: ${migrations} passed`);
+const { rows: unprotected } =
+  await db.query(`select c.relname from pg_class c where c.relnamespace='public'::regnamespace
+and c.relkind in ('r','p') and (not c.relrowsecurity or not exists(select from pg_policy p where p.polrelid=c.oid))`);
+if (unprotected.length)
+  throw new Error(
+    'Missing RLS or explicit policy on ' + unprotected.map((x) => x.relname).join(', '),
+  );
+console.log('PASS All public tables enable RLS and have an explicit policy');
 const { runRoomTests } = await import('./rooms_v3_cases.mjs');
 try {
   const { runFriendSharingTests } = await import('./friend_sharing_cases.mjs');
@@ -129,6 +131,8 @@ try {
   await runPartnerFinderAndDmTests(db);
   const { runSquadTrialLifecycleTests } = await import('./squad_trial_lifecycle_cases.mjs');
   await runSquadTrialLifecycleTests(db);
+  const { runPaidTrialReleaseTests } = await import('./paid_trial_release_cases.mjs');
+  await runPaidTrialReleaseTests(db);
   const { runCompanionsAndSquadXpTests } = await import('./companions_and_squad_xp_cases.mjs');
   await runCompanionsAndSquadXpTests(db);
 } finally {

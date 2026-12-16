@@ -16,9 +16,21 @@ export async function handleWebBilling(
 ) {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: billingHeaders });
   if (req.method !== 'POST') return billingResponse({ error: 'METHOD_NOT_ALLOWED' }, 405);
-  const token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
+  const token = req.headers.get('authorization')?.match(/^Bearer\s+(\S+)$/i)?.[1];
   if (!token) return billingResponse({ error: 'UNAUTHENTICATED' }, 401);
   try {
+    // Browser billing uses explicit bearer credentials. Check the complete origin
+    // before reading a profile, even when its billing country is already known.
+    const origin = req.headers.get('origin');
+    if (origin !== null) {
+      const configured = [
+        Deno.env.get('DODO_LIVE_APP_URL'),
+        Deno.env.get('DODO_APP_URL'),
+        Deno.env.get('RAZORPAY_APP_URL'),
+      ];
+      const allowed = configured.some((value) => value && new URL(value).origin === origin);
+      if (!allowed) return billingResponse({ error: 'WEB_CHECKOUT_ONLY' }, 403);
+    }
     const admin =
       dependencies.admin ??
       createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
@@ -39,25 +51,10 @@ export async function handleWebBilling(
     // Detect on the routing screen, or before first checkout if no country has been saved.
     // Never accept a caller-selected country from the removed dropdown.
     if (body.action === 'country' || body.action === 'routing' || !country) {
-      const origin = Deno.env.get('RAZORPAY_APP_URL') ?? Deno.env.get('DODO_APP_URL');
-      const reqOrigin = req.headers.get('origin');
-      const isAllowedOrigin =
-        !reqOrigin ||
-        (origin && reqOrigin === new URL(origin).origin) ||
-        reqOrigin.includes('localhost') ||
-        reqOrigin.includes('127.0.0.1') ||
-        reqOrigin.includes('calipartner.site') ||
-        reqOrigin.includes('calipartner.com');
-      if (!isAllowedOrigin) return billingResponse({ error: 'WEB_CHECKOUT_ONLY' }, 403);
       try {
         country = await (dependencies.detectCountry ?? detectBillingCountry)(req);
       } catch {
-        const reqOrigin = req.headers.get('origin');
-        if (reqOrigin && (reqOrigin.includes('localhost') || reqOrigin.includes('127.0.0.1'))) {
-          country = 'IN';
-        } else {
-          return billingResponse({ error: 'BILLING_COUNTRY_REQUIRED' }, 503);
-        }
+        return billingResponse({ error: 'BILLING_COUNTRY_REQUIRED' }, 503);
       }
       if (profile.data?.country !== country) {
         const saved = await admin

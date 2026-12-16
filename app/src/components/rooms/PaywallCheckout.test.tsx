@@ -31,6 +31,7 @@ vi.mock('react-native', () => ({
     timing: () => ({ start: (cb?: () => void) => cb?.() }),
     spring: () => ({ start: (cb?: () => void) => cb?.() }),
   },
+  AppState: { addEventListener: vi.fn(() => ({ remove: vi.fn() })) },
   Platform: { OS: 'web' },
   NativeModules: {},
   Linking: { openURL: vi.fn() },
@@ -517,3 +518,27 @@ it.each(['paywall', 'account'] as const)(
     );
   },
 );
+
+it('direct APK opens a clean website link and waits for server confirmation on return', async () => {
+  vi.stubEnv('EXPO_PUBLIC_ANDROID_DISTRIBUTION', 'direct');
+  try {
+    Platform.OS = 'android';
+    vi.mocked(Linking.openURL).mockResolvedValue(true);
+    await render();
+    expect(renderer!.root.findAllByProps({ testID: 'btn-restore-purchases' })).toHaveLength(0);
+    await act(async () => renderer!.root.findByProps({ testID: 'apk-open-plans' }).props.onPress());
+    expect(Linking.openURL).toHaveBeenCalledWith('https://app.calipartner.site/paywall');
+    expect(billing.create).not.toHaveBeenCalled();
+    const { AppState } = await import('react-native');
+    const listener = vi.mocked(AppState.addEventListener).mock.calls.at(-1)![1] as (
+      s: string,
+    ) => void;
+    await act(async () => listener('active'));
+    expect(billing.refresh).toHaveBeenCalled();
+    expect(
+      renderer!.root.findByProps({ testID: 'apk-payment-status' }).props.accessibilityRole,
+    ).toBe('alert');
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});

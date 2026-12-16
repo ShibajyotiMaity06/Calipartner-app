@@ -1,3 +1,5 @@
+import { isDirectApk } from '@/lib/directApk';
+import { DirectApkCheckout } from '@/components/subscription/DirectApkCheckout';
 import { openPolicy } from '@/components/legal/openPolicy';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -391,7 +393,7 @@ export function PaywallV1Step({
     }
   };
 
-  if (Platform.OS === 'web' && !profile?.id && !awaitingWebhook) {
+  if ((Platform.OS === 'web' || isDirectApk()) && !profile?.id && !awaitingWebhook) {
     return (
       <SafeAreaView style={styles.safe} testID="onboarding-screen-paywall">
         <ScrollView contentContainerStyle={styles.compareScroll}>
@@ -405,6 +407,27 @@ export function PaywallV1Step({
             onPress={onClose ?? onContinueFree}
             testID="continue-free-onboarding"
           />
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+  if (isDirectApk()) {
+    return (
+      <SafeAreaView style={styles.safe} testID="onboarding-screen-paywall">
+        <ScrollView contentContainerStyle={styles.compareScroll}>
+          <PaywallContentV1 />
+          <DirectApkCheckout refresh={refresh} />
+          <PolicyLinks />
+          <Pressable
+            onPress={onClose ?? onContinueFree}
+            accessibilityRole="button"
+            style={styles.smallTextAction}
+            testID="continue-free-onboarding"
+          >
+            <Text variant="label" color="textHi">
+              {t('onboardingV1.paywallContinueFreePill')}
+            </Text>
+          </Pressable>
         </ScrollView>
       </SafeAreaView>
     );
