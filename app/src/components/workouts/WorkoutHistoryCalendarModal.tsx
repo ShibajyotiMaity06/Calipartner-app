@@ -26,6 +26,7 @@ import type { Workout, WorkoutWithDetails } from '@calipartner/core';
 import { useAuth } from '@/contexts/AuthContext';
 import { getDb } from '@/db';
 import { getLocale, t } from '@/i18n';
+import { useBrowserModalBack } from '@/hooks/useBrowserModalBack';
 import { useWorkoutCalendar } from '@/hooks/useWorkoutCalendar';
 import { useCurrentLocalDate } from '@/hooks/useCurrentLocalDate';
 import { getWorkoutById, getWorkoutsForDate, getWorkoutsHistory } from '@/services/workoutService';
@@ -100,6 +101,7 @@ export function WorkoutHistoryCalendarModal({
   const [selectedWorkoutDetail, setSelectedWorkoutDetail] = useState<WorkoutWithDetails | null>(
     null,
   );
+  useBrowserModalBack(visible, onClose);
 
   // Load history list
   const loadHistory = useCallback(async () => {

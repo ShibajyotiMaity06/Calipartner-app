@@ -111,6 +111,7 @@ export function renderPage(page: PublicPage, env: Record<string, string | undefi
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${escapeHtml(page.title)}"><meta name="twitter:description" content="${escapeHtml(page.description)}"><meta name="twitter:image" content="${copy.origin}/social-card.png">
 ${store.appleId ? `<meta name="apple-itunes-app" content="app-id=${store.appleId}">` : ''}
 <link rel="icon" href="/favicon.png"><link rel="stylesheet" href="/public-site.css">
+<script defer src="https://cloud.umami.is/script.js" data-website-id="8e8f88b2-636c-458d-8a81-3b0819e5c26d"></script>
 <script type="application/ld+json">${json(schemas)}</script>${page.path === '/' ? '<script src="/auth-return.js"></script>' : ''}
 </head><body><a class="skip" href="#main" data-testid="skip-content">Skip to content</a>
 <header><a class="brand" href="/" data-testid="site-home" aria-label="CaliPartner home"><img src="/logo.svg" width="48" height="48" alt=""><span>CaliPartner</span></a><nav aria-label="Main navigation">${link('/features', 'Features', 'nav-features')}${link('/pricing', 'Pricing', 'nav-pricing')}${link('/download', 'Get the app', 'nav-download')}</nav></header>
@@ -146,9 +147,14 @@ export async function buildPublicSite(
   const shell = path.join(dist, 'app-shell.html');
   let expo = await fs.readFile(path.join(dist, 'index.html'), 'utf8');
   if (!expo.includes('data-testid="site-home"')) {
+    const umamiTag =
+      '<script defer src="https://cloud.umami.is/script.js" data-website-id="8e8f88b2-636c-458d-8a81-3b0819e5c26d"></script>';
+    const headExtras = expo.includes('8e8f88b2-636c-458d-8a81-3b0819e5c26d')
+      ? '<meta name="robots" content="noindex,nofollow"></head>'
+      : `<meta name="robots" content="noindex,nofollow">${umamiTag}</head>`;
     expo = expo
       .replace(/<title>.*?<\/title>/s, '<title>CaliPartner app</title>')
-      .replace('</head>', '<meta name="robots" content="noindex,nofollow"></head>');
+      .replace('</head>', headExtras);
     await fs.writeFile(shell, expo);
   } else await fs.access(shell);
   for (const page of pages) {

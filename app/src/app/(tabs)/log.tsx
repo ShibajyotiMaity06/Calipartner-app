@@ -15,7 +15,6 @@ const SUPPORTED_FLOWS: readonly LogFlowState[] = [
   'cycling',
   'running',
   'weight',
-  'fast',
   'scan',
   'photo',
   'recipe',

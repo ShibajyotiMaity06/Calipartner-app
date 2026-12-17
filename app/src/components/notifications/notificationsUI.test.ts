@@ -151,7 +151,6 @@ describe('Phase 9 — Notification Settings & Primer UI Logic Tests', () => {
         'switch-meal-reminders',
         'switch-water-reminders',
         'switch-weigh-in-reminders',
-        'switch-fasting-reminders',
         'switch-quiet-hours',
         'input-quiet-hours-start',
         'input-quiet-hours-end',
@@ -163,7 +162,7 @@ describe('Phase 9 — Notification Settings & Primer UI Logic Tests', () => {
         'btn-me-notification-settings',
       ];
 
-      expect(testIDs.length).toBeGreaterThanOrEqual(25);
+      expect(testIDs.length).toBeGreaterThanOrEqual(24);
       expect(new Set(testIDs).size).toBe(testIDs.length); // All unique
     });
   });

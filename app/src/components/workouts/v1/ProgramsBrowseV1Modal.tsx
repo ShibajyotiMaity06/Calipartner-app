@@ -17,6 +17,7 @@ import {
   radius,
   space,
 } from '@calipartner/ui/v1';
+import { useBrowserModalBack } from '@/hooks/useBrowserModalBack';
 import { t } from '@/i18n';
 import type { WorkoutProgramWithUnlock } from '@/services/workoutCommerceService';
 import { ProgramGridGraphic } from './ProgramGridGraphic';
@@ -64,8 +65,18 @@ export function ProgramsBrowseV1Modal({
   const featured = filtered[0] ?? null;
   const rest = featured ? filtered.slice(1) : [];
 
+  const handleBack = () => {
+    if (searchOpen) setSearchOpen(false);
+    else onClose();
+  };
+
+  useBrowserModalBack(visible, handleBack, {
+    depth: searchOpen ? 1 : 0,
+    onDepthChange: () => setSearchOpen(false),
+  });
+
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} animationType="slide" onRequestClose={handleBack}>
       <SafeAreaView style={styles.safeArea} testID="screen-programs-browse-v1">
         <View style={styles.headerRow}>
           <Pressable

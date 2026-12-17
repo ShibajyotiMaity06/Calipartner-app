@@ -989,7 +989,10 @@ export function FoodLogModal({
               onSaveOnly={() => {
                 void library.refresh();
               }}
-              onCreated={handleSelectFood}
+              onCreated={(food, section) => {
+                if (section) setBatchMeal(section);
+                handleSelectFood(food);
+              }}
             />
           ) : null}
 

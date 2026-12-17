@@ -23,7 +23,6 @@ import {
   SlidersIcon,
   SparkIcon,
   Text,
-  TimerIcon,
   UsersIcon,
   UtensilsIcon,
   borders,
@@ -154,18 +153,6 @@ export function SearchEverythingModal({
           recordRecent(t('searchV1.programs'));
           onClose();
           onOpenWorkouts();
-        },
-      },
-      {
-        id: 'fasting',
-        label: t('searchV1.fasting'),
-        icon: <TimerIcon size={20} color={colors.textHi} />,
-        pro: false,
-        testID: 'search-jump-fasting',
-        onPress: () => {
-          recordRecent(t('searchV1.fasting'));
-          onClose();
-          closeBrowserModalsThen(() => router.push('/fasting' as Href));
         },
       },
       {

@@ -28,6 +28,7 @@ import {
 } from '@calipartner/ui/v1';
 import { useAuth } from '@/contexts/AuthContext';
 import { getDb } from '@/db';
+import { useBrowserModalBack } from '@/hooks/useBrowserModalBack';
 import { useCurrentLocalDate } from '@/hooks/useCurrentLocalDate';
 import { useTargets } from '@/hooks/useTargets';
 import { getLocale, t } from '@/i18n';
@@ -74,6 +75,7 @@ export function WorkoutDetailModal({
   onRepeatedToday,
   testID = 'workout-detail-modal',
 }: WorkoutDetailModalProps) {
+  useBrowserModalBack(visible, onClose);
   const { user } = useAuth();
   const { currentGoalProfile } = useTargets();
   const { localDate: todayDate } = useCurrentLocalDate();

@@ -257,11 +257,13 @@ describe('Profile & Settings Design System v1 subscreens', () => {
       water_reminders_enabled: true,
     });
 
+    expect(tree!.root.findAllByProps({ testID: 'switch-fasting-reminders' })).toHaveLength(0);
+
     await act(async () => {
-      byId('switch-fasting-reminders').props.onValueChange(false);
+      byId('switch-partner-activity').props.onValueChange(false);
     });
     expect(state.updateNotifSettings).toHaveBeenCalledWith({
-      fasting_reminders_enabled: false,
+      partner_activity_enabled: false,
     });
 
     await act(async () => {

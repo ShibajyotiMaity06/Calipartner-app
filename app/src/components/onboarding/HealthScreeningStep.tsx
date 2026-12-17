@@ -58,7 +58,7 @@ export function HealthScreeningStep({
           A few private questions
         </Text>
         <Text variant="label" color={dark.textMid} style={styles.privacyBody}>
-          Used only to hide fasting and show cautions. Never shared with your room.
+          Used only to tailor nutrition targets and cautions. Never shared with your room.
         </Text>
       </View>
 

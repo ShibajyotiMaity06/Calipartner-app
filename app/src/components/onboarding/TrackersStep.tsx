@@ -8,7 +8,6 @@ import {
   PulseIcon,
   ScaleIcon,
   Text,
-  TimerIcon,
   colors,
   space,
 } from '@calipartner/ui/v1';
@@ -20,14 +19,10 @@ interface TrackersStepProps {
   onToggleTracker: (key: OnboardingTrackerKey) => void;
 }
 
-const TRACKER_ROWS: readonly [
-  readonly [OnboardingTrackerKey, OnboardingTrackerKey],
-  readonly [OnboardingTrackerKey, OnboardingTrackerKey],
-  readonly [OnboardingTrackerKey, OnboardingTrackerKey],
-] = [
+const TRACKER_ROWS: ReadonlyArray<ReadonlyArray<OnboardingTrackerKey>> = [
   ['calories', 'steps'],
   ['water', 'workouts'],
-  ['weight', 'fasting'],
+  ['weight'],
 ];
 
 function renderTrackerTileIcon(key: OnboardingTrackerKey, selected: boolean) {
@@ -42,9 +37,8 @@ function renderTrackerTileIcon(key: OnboardingTrackerKey, selected: boolean) {
     case 'workouts':
       return <DumbbellIcon size={20} color={color} />;
     case 'weight':
-      return <ScaleIcon size={20} color={color} />;
     case 'fasting':
-      return <TimerIcon size={20} color={color} />;
+      return <ScaleIcon size={20} color={color} />;
   }
 }
 
@@ -56,15 +50,13 @@ const TRACKER_COPY: Record<
       | 'onboardingV1.trackSteps'
       | 'onboardingV1.trackWater'
       | 'onboardingV1.trackWorkouts'
-      | 'onboardingV1.trackWeight'
-      | 'onboardingV1.trackFasting';
+      | 'onboardingV1.trackWeight';
     meta:
       | 'onboardingV1.trackCaloriesMeta'
       | 'onboardingV1.trackStepsMeta'
       | 'onboardingV1.trackWaterMeta'
       | 'onboardingV1.trackWorkoutsMeta'
-      | 'onboardingV1.trackWeightMeta'
-      | 'onboardingV1.trackFastingMeta';
+      | 'onboardingV1.trackWeightMeta';
   }
 > = {
   calories: { title: 'onboardingV1.trackCalories', meta: 'onboardingV1.trackCaloriesMeta' },
@@ -72,7 +64,7 @@ const TRACKER_COPY: Record<
   water: { title: 'onboardingV1.trackWater', meta: 'onboardingV1.trackWaterMeta' },
   workouts: { title: 'onboardingV1.trackWorkouts', meta: 'onboardingV1.trackWorkoutsMeta' },
   weight: { title: 'onboardingV1.trackWeight', meta: 'onboardingV1.trackWeightMeta' },
-  fasting: { title: 'onboardingV1.trackFasting', meta: 'onboardingV1.trackFastingMeta' },
+  fasting: { title: 'onboardingV1.trackWeight', meta: 'onboardingV1.trackWeightMeta' },
 };
 
 export function TrackersStep({ enabledTrackers, onToggleTracker }: TrackersStepProps) {

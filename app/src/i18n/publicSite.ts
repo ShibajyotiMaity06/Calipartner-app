@@ -69,7 +69,7 @@ export const publicSite = {
       },
       {
         title: 'Health and safety',
-        body: 'CaliPartner provides general nutrition, workout and habit information, not medical advice, diagnosis or treatment. Targets include calorie floors and rate limits, but are not a guarantee of individual suitability or results. Consult a qualified clinician or dietitian before changing your diet, training or fasting, especially if you have a health condition. AI estimates and food data require your review.',
+        body: 'CaliPartner provides general nutrition, workout and habit information, not medical advice, diagnosis or treatment. Targets include calorie floors and rate limits, but are not a guarantee of individual suitability or results. Consult a qualified clinician or dietitian before changing your diet or training, especially if you have a health condition. AI estimates and food data require your review.',
       },
       {
         title: 'Free tracking',

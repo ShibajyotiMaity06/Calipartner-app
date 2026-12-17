@@ -55,7 +55,6 @@ import {
 import {
   TodayCoachCardV1,
   TodayDayCardV1,
-  TodayFastingCardV1,
   TodayHeaderV1,
   TodayMealRowV1,
   TodaySquadCardV1,
@@ -520,8 +519,6 @@ export default function TodayScreen() {
             </View>
           )}
         </View>
-
-        <TodayFastingCardV1 />
 
         {isToday && !workouts.loading && !workouts.error ? (
           <TodayWorkoutCardV1

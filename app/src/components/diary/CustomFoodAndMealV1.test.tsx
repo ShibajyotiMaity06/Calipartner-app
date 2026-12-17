@@ -35,6 +35,7 @@ vi.mock('@calipartner/ui/v1', async () => {
     ...theme,
     BarcodeIcon: 'BarcodeIcon',
     CheckIcon: 'CheckIcon',
+    ChevronDownIcon: 'ChevronDownIcon',
     ChevronRightIcon: 'ChevronRightIcon',
     Chip: 'Chip',
     CloseIcon: 'CloseIcon',
@@ -170,7 +171,12 @@ describe('CreateFood & CreateMeal Design System v1 modals', () => {
     await act(async () => {
       byId('btn-toggle-more-nutrients').props.onPress();
       byId('btn-toggle-barcode-input').props.onPress();
+      byId('btn-custom-food-meal-dropdown').props.onPress();
     });
+    await act(async () => {
+      byId('option-custom-food-meal-lunch').props.onPress();
+    });
+    expect(byId('btn-submit-custom-food').props.title).toContain('Lunch');
     expect(byId('input-custom-food-fiber')).toBeDefined();
     expect(byId('input-custom-food-barcode')).toBeDefined();
 
@@ -184,7 +190,10 @@ describe('CreateFood & CreateMeal Design System v1 modals', () => {
         source: 'user',
       }),
     );
-    expect(onCreated).toHaveBeenCalledOnce();
+    expect(onCreated).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'custom-food-1' }),
+      'lunch',
+    );
     expect(onClose).toHaveBeenCalledOnce();
   });
 

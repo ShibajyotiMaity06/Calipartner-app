@@ -1571,30 +1571,13 @@ export const workoutRedesignService = {
     const { data: authData } = await supabase.auth.getUser();
     const cleanName = input.name.trim();
     if (!cleanName) throw new Error('Exercise name is required.');
-    const allowedMuscles = [
-      'chest',
-      'back',
-      'legs',
-      'shoulders',
-      'arms',
-      'core',
-      'full_body',
-      'cardio',
-      'other',
-    ];
-    const allowedEquip = [
-      'barbell',
-      'dumbbell',
-      'cable',
-      'machine',
-      'bodyweight',
-      'kettlebell',
-      'band',
-      'other',
-      'none',
-    ];
-    const muscleGroup = allowedMuscles.includes(input.muscle_group) ? input.muscle_group : 'other';
-    const equipment = allowedEquip.includes(input.equipment) ? input.equipment : 'other';
+    const normalizeLabel = (raw: string, field: string) => {
+      const cleaned = raw.trim().replace(/\s+/g, ' ').slice(0, 40).toLowerCase();
+      if (!cleaned) throw new Error(`${field} is required.`);
+      return cleaned;
+    };
+    const muscleGroup = normalizeLabel(input.muscle_group, 'Muscle group');
+    const equipment = normalizeLabel(input.equipment, 'Equipment');
     const id = crypto.randomUUID();
     if (authData?.user) {
       const { error } = await supabase.from('exercises').insert({

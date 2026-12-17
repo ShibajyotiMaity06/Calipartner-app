@@ -532,7 +532,29 @@ export async function runWorkoutRoutineTests(db) {
     console.log(
       'PASS Workout planner: private manual weeks, stale/idempotent save handling, cooldown preserved and requested catalog entries available',
     );
-    console.log('Workout routine SQL/RLS: 8 groups passed, 0 failed');
+    await user(6);
+    const customRow = (
+      await db.query(
+        "insert into public.exercises(name,muscle_group,equipment,type,owner_id) values('Trap bar RDL','glutes','trap bar','strength',$1) returning muscle_group,equipment",
+        [uid(6)],
+      )
+    ).rows[0];
+    assert.equal(customRow.muscle_group, 'glutes');
+    assert.equal(customRow.equipment, 'trap bar');
+    await reject(
+      "insert into public.exercises(name,muscle_group,equipment,type,owner_id) values('Bad muscle','   ','trap bar','strength',$1)",
+      [uid(6)],
+      /exercises_muscle_group_check/,
+    );
+    await reject(
+      "insert into public.exercises(name,muscle_group,equipment,type,owner_id) values('Bad equip','glutes','   ','strength',$1)",
+      [uid(6)],
+      /exercises_equipment_check/,
+    );
+    console.log(
+      'PASS Custom exercises accept user-defined muscle groups and equipment (1..40 chars)',
+    );
+    console.log('Workout routine SQL/RLS: 9 groups passed, 0 failed');
   } finally {
     await db.exec('rollback');
     await admin();

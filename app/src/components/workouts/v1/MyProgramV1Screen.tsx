@@ -26,6 +26,7 @@ import {
   radius,
   space,
 } from '@calipartner/ui/v1';
+import { useBrowserModalBack } from '@/hooks/useBrowserModalBack';
 import { t } from '@/i18n';
 
 export interface MyProgramV1ScreenProps {
@@ -105,6 +106,7 @@ export function MyProgramV1Screen({
   );
   const [selectedSessionKey, setSelectedSessionKey] = useState<string | null>(null);
   const [scheduleSheetOpen, setScheduleSheetOpen] = useState(initialScheduleOpen);
+  useBrowserModalBack(scheduleSheetOpen, () => setScheduleSheetOpen(false));
   React.useEffect(() => {
     if (nextPendingSession) {
       setSelectedWeek(nextPendingSession.weekNumber);

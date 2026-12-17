@@ -17,6 +17,7 @@ import {
   radius,
   space,
 } from '@calipartner/ui/v1';
+import { useBrowserModalBack } from '@/hooks/useBrowserModalBack';
 import { isDirectApk, webProgramUrl } from '@/lib/directApk';
 import { t } from '@/i18n';
 import { generateClientUuid } from '@/services/foodService';
@@ -56,6 +57,10 @@ export function UnlockProgramSheetV1({
   const [pendingOrderId, setPendingOrderId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const requestIdRef = useRef<string>(generateClientUuid());
+
+  useBrowserModalBack(visible && Boolean(program), () => {
+    if (!busy) onClose();
+  });
 
   useEffect(() => {
     if (visible && program) {

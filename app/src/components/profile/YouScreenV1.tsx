@@ -20,7 +20,6 @@ import {
   SettingsIcon,
   SignOutIcon,
   Text,
-  TimerIcon,
   TrashIcon,
   UsersIcon,
   UtensilsIcon,
@@ -183,14 +182,6 @@ export function YouScreenV1(): React.JSX.Element {
       proBadge: !isPro,
       onPress: () => router.push('/discover' as Href),
       testID: 'you-explore-partner-finder',
-    },
-    {
-      id: 'fasting',
-      title: t('youV1.exploreFasting'),
-      subtitle: t('youV1.exploreFastingSub'),
-      icon: <TimerIcon size={18} color={colors.textMid} />,
-      onPress: () => router.push('/fasting' as Href),
-      testID: 'you-explore-fasting',
     },
     {
       id: 'recipes',

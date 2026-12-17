@@ -509,20 +509,12 @@ export function NotificationSettingsScreen({
               </View>
             </View>
 
-            {/* FASTING AND SQUAD */}
+            {/* SQUAD */}
             <View style={styles.sectionBlock}>
               <Text variant="eyebrow" color="textLo" style={styles.eyebrow}>
                 {t('settingsV1.notifFastingSquadEyebrow')}
               </Text>
               <View style={styles.cardBox}>
-                <SimpleSwitchRow
-                  title={t('settingsV1.notifFastingTitle')}
-                  subtitle={t('settingsV1.notifFastingSub')}
-                  value={settings.fasting_reminders_enabled}
-                  onValueChange={(val) => void handleToggle('fasting_reminders_enabled', val)}
-                  testID="switch-fasting-reminders"
-                  divider
-                />
                 <SimpleSwitchRow
                   title={t('settingsV1.notifPartnerWorkout')}
                   value={settings.partner_activity_enabled}

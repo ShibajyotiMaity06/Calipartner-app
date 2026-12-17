@@ -18,6 +18,7 @@ import {
   radius,
   space,
 } from '@calipartner/ui/v1';
+import { useBrowserModalBack } from '@/hooks/useBrowserModalBack';
 import { t } from '@/i18n';
 import type {
   WorkoutCommerceCatalog,
@@ -57,6 +58,7 @@ export function ProgramDetailV1Modal({
   onStartOrContinue,
   onClose,
 }: ProgramDetailV1ModalProps): React.JSX.Element | null {
+  useBrowserModalBack(visible && Boolean(program), onClose);
   if (!program) return null;
 
   const currency = catalog?.currency ?? 'INR';

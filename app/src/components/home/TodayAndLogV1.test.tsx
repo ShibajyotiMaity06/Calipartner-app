@@ -557,7 +557,7 @@ describe('Screens 26–28 Design System v1 Today & Log sheet', () => {
     expect(byId('log-tile-cardio')).toBeTruthy();
     expect(byId('log-tile-water')).toBeTruthy();
     expect(byId('log-tile-weight')).toBeTruthy();
-    expect(byId('log-tile-fast')).toBeTruthy();
+    expect(tree.root.findAllByProps({ testID: 'log-tile-fast' })).toHaveLength(0);
     expect(tree.root.findAllByProps({ testID: 'log-tile-post' })).toHaveLength(0);
 
     // Barcode is free (no PRO badge); only Scan meal and Describe show PRO badges

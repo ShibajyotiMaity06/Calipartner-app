@@ -115,7 +115,7 @@ export const pages: PublicPage[] = [
       },
       {
         title: 'Recipes and planning — Pro',
-        body: 'Browse 90+ recipes and use the fasting tracker with its safety screening. Full AI meal plans and grocery lists require a paid Pro subscription and your consent.',
+        body: 'Browse 90+ recipes and high-protein Indian meals. Full AI meal plans and grocery lists require a paid Pro subscription and your consent.',
       },
       {
         title: 'Private progress photos — Pro',
@@ -143,7 +143,7 @@ export const pages: PublicPage[] = [
         title: 'Pro — personal AI support',
         body:
           standardPlanPrices('pro') +
-          ' Recipes, fasting, progress photos, personal AI coach, food-photo estimates, chat-to-log, monthly progress reviews, room media sharing and Pro-tagged support.',
+          ' Recipes, progress photos, personal AI coach, food-photo estimates, chat-to-log, monthly progress reviews, room media sharing and Pro-tagged support.',
       },
       {
         title: 'How do billing and cancellation work?',

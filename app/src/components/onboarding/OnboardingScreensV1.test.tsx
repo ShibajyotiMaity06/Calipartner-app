@@ -295,7 +295,7 @@ it('renders Screens 07-12 (Activity, Training days, Target weight, Weekly pace, 
     );
   });
   expect(tree.root.findByProps({ testID: 'tracker-tile-calories' }).props.selected).toBe(true);
-  expect(tree.root.findByProps({ testID: 'tracker-tile-fasting' }).props.selected).toBe(false);
+  expect(tree.root.findAllByProps({ testID: 'tracker-tile-fasting' })).toHaveLength(0);
 
   await act(async () => {
     tree.update(

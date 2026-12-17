@@ -33,6 +33,7 @@ import {
   radius,
   space,
 } from '@calipartner/ui/v1';
+import { useBrowserModalBack } from '@/hooks/useBrowserModalBack';
 import { t } from '@/i18n';
 
 export interface AddExerciseModalV1Props {
@@ -85,6 +86,88 @@ function capitalizeLabel(raw: string): string {
   return raw.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+function mergeCustomOptions(
+  presets: ReadonlyArray<{ id: string; label: string }>,
+  extras: string[],
+  ignored: ReadonlySet<string> = new Set(['other', 'none']),
+): ReadonlyArray<{ id: string; label: string }> {
+  const seen = new Set(presets.map((p) => p.id.toLowerCase()));
+  const appended: Array<{ id: string; label: string }> = [];
+  for (const raw of extras) {
+    const normalized = raw.trim().replace(/\s+/g, ' ').toLowerCase();
+    if (!normalized || ignored.has(normalized) || seen.has(normalized)) continue;
+    seen.add(normalized);
+    appended.push({ id: normalized, label: capitalizeLabel(normalized) });
+  }
+  return appended.length > 0 ? [...presets, ...appended] : presets;
+}
+
+interface AttributeChipPickerProps {
+  label: string;
+  options: ReadonlyArray<{ id: string; label: string }>;
+  selectedId: string;
+  customOpen: boolean;
+  customText: string;
+  customPlaceholder: string;
+  customButtonLabel: string;
+  testIdPrefix: string;
+  onSelectPreset: (id: string) => void;
+  onOpenCustom: () => void;
+  onChangeCustomText: (value: string) => void;
+}
+
+function AttributeChipPicker({
+  label,
+  options,
+  selectedId,
+  customOpen,
+  customText,
+  customPlaceholder,
+  customButtonLabel,
+  testIdPrefix,
+  onSelectPreset,
+  onOpenCustom,
+  onChangeCustomText,
+}: AttributeChipPickerProps): React.JSX.Element {
+  return (
+    <View style={styles.sheetGroup}>
+      <Text variant="label" color="textMid">
+        {label}
+      </Text>
+      <View style={styles.wrapChips}>
+        {options.map((opt) => (
+          <Chip
+            key={opt.id}
+            label={opt.label}
+            selected={!customOpen && selectedId === opt.id}
+            small
+            onPress={() => onSelectPreset(opt.id)}
+            testID={`${testIdPrefix}-${opt.id}`}
+          />
+        ))}
+        <Chip
+          label="+"
+          selected={customOpen}
+          small
+          accessibilityLabel={customButtonLabel}
+          onPress={onOpenCustom}
+          testID={`${testIdPrefix}-custom-btn`}
+        />
+      </View>
+      {customOpen ? (
+        <Input
+          value={customText}
+          onChangeText={onChangeCustomText}
+          placeholder={customPlaceholder}
+          maxLength={40}
+          autoFocus
+          testID={`${testIdPrefix}-custom-input`}
+        />
+      ) : null}
+    </View>
+  );
+}
+
 type ListRowItem =
   | { type: 'section'; key: string; label: string }
   | { type: 'exercise'; key: string; exercise: CatalogExercise };
@@ -107,9 +190,40 @@ export function AddExerciseModalV1({
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState('');
   const [newMuscle, setNewMuscle] = useState('chest');
+  const [customMuscleOpen, setCustomMuscleOpen] = useState(false);
+  const [customMuscleText, setCustomMuscleText] = useState('');
   const [newEquipment, setNewEquipment] = useState('dumbbell');
+  const [customEquipOpen, setCustomEquipOpen] = useState(false);
+  const [customEquipText, setCustomEquipText] = useState('');
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+
+  const filterMuscleChips = useMemo(
+    () =>
+      mergeCustomOptions(
+        MUSCLE_FILTER_CHIPS,
+        customExercises.map((ex) => ex.primary_muscle),
+      ),
+    [customExercises],
+  );
+
+  const createMuscleOptions = useMemo(
+    () =>
+      mergeCustomOptions(
+        CREATE_MUSCLES,
+        customExercises.map((ex) => ex.primary_muscle),
+      ),
+    [customExercises],
+  );
+
+  const createEquipOptions = useMemo(
+    () =>
+      mergeCustomOptions(
+        CREATE_EQUIPMENT,
+        customExercises.map((ex) => ex.equipment),
+      ),
+    [customExercises],
+  );
 
   const mergedCatalog = useMemo(() => {
     const byKey = new Map<string, CatalogExercise>();
@@ -197,7 +311,21 @@ export function AddExerciseModalV1({
     if (creating) return;
     const trimmed = newName.trim();
     if (!trimmed) {
-      setCreateError('Please enter an exercise name.');
+      setCreateError(t('workoutsV1.missingExerciseNameError'));
+      return;
+    }
+    const muscleValue = (customMuscleOpen ? customMuscleText : newMuscle)
+      .trim()
+      .replace(/\s+/g, ' ');
+    if (!muscleValue) {
+      setCreateError(t('workoutsV1.missingMuscleGroupError'));
+      return;
+    }
+    const equipValue = (customEquipOpen ? customEquipText : newEquipment)
+      .trim()
+      .replace(/\s+/g, ' ');
+    if (!equipValue) {
+      setCreateError(t('workoutsV1.missingEquipmentError'));
       return;
     }
     setCreating(true);
@@ -205,12 +333,16 @@ export function AddExerciseModalV1({
     try {
       const created = await onCreateExercise({
         name: trimmed,
-        muscle_group: newMuscle,
-        equipment: newEquipment,
+        muscle_group: muscleValue,
+        equipment: equipValue,
       });
       setSelectedMap((prev) => ({ ...prev, [created.id]: created }));
       setCreateOpen(false);
       setNewName('');
+      setCustomMuscleOpen(false);
+      setCustomMuscleText('');
+      setCustomEquipOpen(false);
+      setCustomEquipText('');
     } catch (err) {
       setCreateError(err instanceof Error ? err.message : 'Could not save exercise.');
     } finally {
@@ -218,8 +350,21 @@ export function AddExerciseModalV1({
     }
   };
 
+  const handleBack = () => {
+    if (creating) return;
+    if (createOpen) setCreateOpen(false);
+    else onClose();
+  };
+
+  useBrowserModalBack(visible, handleBack, {
+    depth: createOpen ? 1 : 0,
+    onDepthChange: () => {
+      if (!creating) setCreateOpen(false);
+    },
+  });
+
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} animationType="slide" onRequestClose={handleBack}>
       <SafeAreaView style={styles.safeArea} testID="modal-add-exercise-v1">
         <View style={styles.headerRow}>
           <Pressable
@@ -277,7 +422,7 @@ export function AddExerciseModalV1({
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.chipsRow}
           >
-            {MUSCLE_FILTER_CHIPS.map((chip) => (
+            {filterMuscleChips.map((chip) => (
               <Chip
                 key={chip.id}
                 label={chip.label}
@@ -380,7 +525,11 @@ export function AddExerciseModalV1({
           accessibilityLabel={t('workoutsV1.createExerciseTitle')}
           testID="sheet-create-exercise-v1"
         >
-          <View style={styles.sheetRoot}>
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.sheetRoot}
+          >
             <View style={styles.sheetHeader}>
               <Text variant="titleS" color="textHi">
                 {t('workoutsV1.createExerciseTitle')}
@@ -407,41 +556,47 @@ export function AddExerciseModalV1({
               testID="create-exercise-name-input"
             />
 
-            <View style={styles.sheetGroup}>
-              <Text variant="label" color="textMid">
-                {t('workoutsV1.muscleGroupLabel')}
-              </Text>
-              <View style={styles.wrapChips}>
-                {CREATE_MUSCLES.map((m) => (
-                  <Chip
-                    key={m.id}
-                    label={m.label}
-                    selected={newMuscle === m.id}
-                    small
-                    onPress={() => setNewMuscle(m.id)}
-                    testID={`create-exercise-muscle-${m.id}`}
-                  />
-                ))}
-              </View>
-            </View>
+            <AttributeChipPicker
+              label={t('workoutsV1.muscleGroupLabel')}
+              options={createMuscleOptions}
+              selectedId={newMuscle}
+              customOpen={customMuscleOpen}
+              customText={customMuscleText}
+              customPlaceholder={t('workoutsV1.customMusclePlaceholder')}
+              customButtonLabel={t('workoutsV1.customMuscleAction')}
+              testIdPrefix="create-exercise-muscle"
+              onSelectPreset={(id) => {
+                setCustomMuscleOpen(false);
+                setNewMuscle(id);
+                setCreateError(null);
+              }}
+              onOpenCustom={() => {
+                setCustomMuscleOpen(true);
+                setCreateError(null);
+              }}
+              onChangeCustomText={setCustomMuscleText}
+            />
 
-            <View style={styles.sheetGroup}>
-              <Text variant="label" color="textMid">
-                {t('workoutsV1.equipmentLabel')}
-              </Text>
-              <View style={styles.wrapChips}>
-                {CREATE_EQUIPMENT.map((eq) => (
-                  <Chip
-                    key={eq.id}
-                    label={eq.label}
-                    selected={newEquipment === eq.id}
-                    small
-                    onPress={() => setNewEquipment(eq.id)}
-                    testID={`create-exercise-equip-${eq.id}`}
-                  />
-                ))}
-              </View>
-            </View>
+            <AttributeChipPicker
+              label={t('workoutsV1.equipmentLabel')}
+              options={createEquipOptions}
+              selectedId={newEquipment}
+              customOpen={customEquipOpen}
+              customText={customEquipText}
+              customPlaceholder={t('workoutsV1.customEquipmentPlaceholder')}
+              customButtonLabel={t('workoutsV1.customEquipmentAction')}
+              testIdPrefix="create-exercise-equip"
+              onSelectPreset={(id) => {
+                setCustomEquipOpen(false);
+                setNewEquipment(id);
+                setCreateError(null);
+              }}
+              onOpenCustom={() => {
+                setCustomEquipOpen(true);
+                setCreateError(null);
+              }}
+              onChangeCustomText={setCustomEquipText}
+            />
 
             {createError ? (
               <Text variant="meta" color="danger" accessibilityRole="alert">
@@ -459,7 +614,7 @@ export function AddExerciseModalV1({
               testID="create-exercise-submit-btn"
             />
             {creating ? <ActivityIndicator color={colors.apricot} /> : null}
-          </View>
+          </ScrollView>
         </Sheet>
       </SafeAreaView>
     </Modal>

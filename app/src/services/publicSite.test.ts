@@ -135,8 +135,14 @@ it('builds actual static HTML, a separate private app shell, sitemap and share i
   await writeFile(path.join(temp, 'manifest.json'), '{}');
   await buildPublicSite(temp, {});
   expect(await readFile(path.join(temp, 'app-shell.html'), 'utf8')).toContain('noindex,nofollow');
+  expect(await readFile(path.join(temp, 'app-shell.html'), 'utf8')).toContain(
+    'data-website-id="8e8f88b2-636c-458d-8a81-3b0819e5c26d"',
+  );
   expect(await readFile(path.join(temp, 'app-shell.html'), 'utf8')).toContain('/bundle.js');
   expect(await readFile(path.join(temp, 'index.html'), 'utf8')).toContain('site-home');
+  expect(await readFile(path.join(temp, 'index.html'), 'utf8')).toContain(
+    'data-website-id="8e8f88b2-636c-458d-8a81-3b0819e5c26d"',
+  );
   expect(await readFile(path.join(temp, 'about.html'), 'utf8')).toContain('site-home');
   expect(await readFile(path.join(temp, 'privacy.html'), 'utf8')).toContain(
     'AI processing and consent',

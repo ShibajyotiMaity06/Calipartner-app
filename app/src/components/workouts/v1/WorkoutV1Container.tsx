@@ -34,6 +34,7 @@ import {
   space,
 } from '@calipartner/ui/v1';
 import { useAuth } from '@/contexts/AuthContext';
+import { useBrowserModalBack } from '@/hooks/useBrowserModalBack';
 import { useCurrentLocalDate } from '@/hooks/useCurrentLocalDate';
 import { useSubscription } from '@/hooks/useSubscription';
 import { useTargets } from '@/hooks/useTargets';
@@ -640,6 +641,46 @@ function WorkoutFlow({
 
   const userFirstName = profile?.nickname?.trim().split(/\s+/)[0] || profile?.username || 'friend';
 
+  const screenDepth =
+    screen === 'start'
+      ? 0
+      : screen === 'building_plan'
+        ? 2
+        : ['build_plan', 'settings'].includes(screen) && activePlan
+          ? 2
+          : 1;
+  const containerBackDepth = screenDepth + (selectedDayPreview ? 1 : 0);
+
+  const handleContainerBack = () => {
+    if (savingSession || programActionBusy) return;
+    if (selectedDayPreview) {
+      setSelectedDayPreview(null);
+      return;
+    }
+    if (seeAllProgramsOpen) {
+      setSeeAllProgramsOpen(false);
+      return;
+    }
+    if (screen === 'building_plan') {
+      setScreen('build_plan');
+      return;
+    }
+    if (screen === 'build_plan' || screen === 'settings') {
+      setScreen(activePlan ? 'your_plan' : 'start');
+      return;
+    }
+    if (['active', 'my_program', 'your_plan', 'complete'].includes(screen)) {
+      setScreen('start');
+      return;
+    }
+    onClose();
+  };
+
+  useBrowserModalBack(visible, handleContainerBack, {
+    depth: containerBackDepth,
+    onDepthChange: handleContainerBack,
+  });
+
   const programExercises = useMemo(() => {
     const origin = activeSession?.programOrigin;
     const enrolled = origin && programEnrollments[origin.programId];
@@ -652,15 +693,7 @@ function WorkoutFlow({
   if (!visible) return null;
 
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      onRequestClose={() => {
-        if (savingSession || programActionBusy) return;
-        if (['active', 'my_program', 'your_plan'].includes(screen)) setScreen('start');
-        else onClose();
-      }}
-    >
+    <Modal visible={visible} animationType="slide" onRequestClose={handleContainerBack}>
       <View style={styles.root} testID={testID}>
         {screen === 'my_program' && activeProgramId && programEnrollments[activeProgramId] ? (
           <MyProgramV1Screen

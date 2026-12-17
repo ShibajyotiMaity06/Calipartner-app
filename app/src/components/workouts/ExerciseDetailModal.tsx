@@ -31,6 +31,7 @@ import {
 } from '@calipartner/ui/v1';
 import { useAuth } from '@/contexts/AuthContext';
 import { getDb } from '@/db';
+import { useBrowserModalBack } from '@/hooks/useBrowserModalBack';
 import { getLocale, t } from '@/i18n';
 import { workoutRedesignService } from '@/services/workoutRedesignService';
 import { getExerciseHistorySessions, type ExerciseHistorySession } from '@/services/workoutService';
@@ -198,6 +199,7 @@ export function ExerciseDetailModal({
   onSaved,
   testID = 'exercise-detail-modal',
 }: ExerciseDetailModalProps) {
+  useBrowserModalBack(visible, onClose);
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<'about' | 'history'>(initialTab);
   const [savedBookmark, setSavedBookmark] = useState(false);

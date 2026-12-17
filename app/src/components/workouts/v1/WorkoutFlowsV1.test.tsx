@@ -624,6 +624,80 @@ describe('Workouts & Programs Design System v1 screens', () => {
     expect(onAddExercises.mock.calls[0]![0]).toHaveLength(2);
   });
 
+  it('lets users tap + for custom muscle group and equipment in AddExerciseModalV1 create sheet', async () => {
+    const onCreateExercise = vi.fn().mockResolvedValue({
+      id: 'custom-glutes-1',
+      name: 'Trap bar RDL',
+      primary_muscle: 'glutes',
+      equipment: 'trap bar',
+      level_min: 'beginner',
+      is_compound: true,
+    });
+
+    await act(async () => {
+      tree = create(
+        <AddExerciseModalV1
+          visible
+          dayName="Pull day"
+          existingExerciseNames={[]}
+          customExercises={[
+            {
+              id: 'existing-custom',
+              name: 'Wrist curl',
+              primary_muscle: 'forearms',
+              equipment: 'ez bar',
+              level_min: 'beginner',
+              is_compound: false,
+            },
+          ]}
+          onInspectExercise={vi.fn()}
+          onAddExercises={vi.fn()}
+          onCreateExercise={onCreateExercise}
+          onClose={vi.fn()}
+        />,
+      );
+    });
+
+    await act(async () => {
+      tree!.root.findByProps({ testID: 'add-exercise-create-btn' }).props.onPress();
+    });
+
+    expect(tree!.root.findByProps({ testID: 'create-exercise-muscle-forearms' })).toBeDefined();
+    expect(tree!.root.findByProps({ testID: 'create-exercise-equip-ez bar' })).toBeDefined();
+
+    await act(async () => {
+      tree!.root.findByProps({ testID: 'create-exercise-muscle-custom-btn' }).props.onPress();
+      tree!.root.findByProps({ testID: 'create-exercise-equip-custom-btn' }).props.onPress();
+      tree!.root
+        .findByProps({ testID: 'create-exercise-name-input' })
+        .props.onChangeText('Trap bar RDL');
+    });
+
+    await act(async () => {
+      tree!.root.findByProps({ testID: 'create-exercise-submit-btn' }).props.onPress();
+    });
+    expect(onCreateExercise).not.toHaveBeenCalled();
+
+    await act(async () => {
+      tree!.root
+        .findByProps({ testID: 'create-exercise-muscle-custom-input' })
+        .props.onChangeText('Glutes');
+      tree!.root
+        .findByProps({ testID: 'create-exercise-equip-custom-input' })
+        .props.onChangeText('Trap bar');
+    });
+
+    await act(async () => {
+      tree!.root.findByProps({ testID: 'create-exercise-submit-btn' }).props.onPress();
+    });
+
+    expect(onCreateExercise).toHaveBeenCalledWith({
+      name: 'Trap bar RDL',
+      muscle_group: 'Glutes',
+      equipment: 'Trap bar',
+    });
+  });
+
   it('renders WorkoutCompleteV1Screen (46) with PR card and finishes without offering Feed', async () => {
     const onDone = vi.fn();
     const stats = computeWorkoutCompleteStats(sampleSession, {

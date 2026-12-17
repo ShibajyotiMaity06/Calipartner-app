@@ -25,7 +25,6 @@ import {
   SearchIcon,
   Sheet,
   Text,
-  TimerIcon,
   borders,
   colors,
   elevation,
@@ -38,7 +37,6 @@ import { CardioTrackerModal } from '@/components/cardio/CardioTrackerModal';
 import { DescribeMealModal } from '@/components/diary/DescribeMealModal';
 import { FoodLogModal } from '@/components/diary/FoodLogModal';
 import { QuickAddCaloriesModal } from '@/components/diary/QuickAddCaloriesModal';
-import { FastingTimerModal } from '@/components/fasting';
 import { RecipeBrowseView } from '@/components/recipes';
 import { TrackingPreferencesSheet } from '@/components/rooms/TrackingPreferencesSheet';
 import {
@@ -71,7 +69,6 @@ export type LogFlowState =
   | 'cycling'
   | 'running'
   | 'weight'
-  | 'fast'
   | 'scan'
   | 'photo'
   | 'saved'
@@ -434,11 +431,6 @@ export function LogSheetModalV1({
                   label: t('homeV1.trackWeight'),
                   icon: <ScaleIcon size={18} color={colors.textHi} />,
                 },
-                {
-                  id: 'fast' as const,
-                  label: t('homeV1.trackFasting'),
-                  icon: <TimerIcon size={18} color={colors.textHi} />,
-                },
               ] as const
             ).map((item) => (
               <Pressable
@@ -591,17 +583,6 @@ export function LogSheetModalV1({
             />
           ) : null}
         </>
-      ) : null}
-
-      {activeFlow === 'fast' ? (
-        <FastingTimerModal
-          visible={visible}
-          onClose={() => {
-            diaryEvents.emitChange();
-            closeFlow();
-          }}
-          userId={user?.id}
-        />
       ) : null}
 
       {activeFlow === 'scan' ? (

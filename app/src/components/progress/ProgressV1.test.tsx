@@ -296,7 +296,7 @@ it('renders Screen 83 Habits tab with Perfect days ring and habit strips', async
   expect(tree.root.findByProps({ testID: 'habits-perfect-days' })).toBeDefined();
   expect(tree.root.findByProps({ testID: 'steps-chart' })).toBeDefined();
   expect(tree.root.findByProps({ testID: 'water-chart' })).toBeDefined();
-  expect(tree.root.findByProps({ testID: 'fasting-chart' })).toBeDefined();
+  expect(tree.root.findAllByProps({ testID: 'fasting-chart' })).toHaveLength(0);
 });
 
 it('shares a dated period without fabricated steps, missing weekly score or raw weight', async () => {

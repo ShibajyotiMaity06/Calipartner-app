@@ -28,6 +28,7 @@ import {
   radius,
   space,
 } from '@calipartner/ui/v1';
+import { useBrowserModalBack } from '@/hooks/useBrowserModalBack';
 import { t } from '@/i18n';
 import type {
   ActiveWorkoutSession,
@@ -146,6 +147,10 @@ export function ActiveWorkoutV1Screen({
   } | null>(null);
 
   const [reviewOpen, setReviewOpen] = useState(false);
+
+  useBrowserModalBack(Boolean(stepperTarget), () => setStepperTarget(null));
+  useBrowserModalBack(Boolean(setTypeTarget), () => setSetTypeTarget(null));
+  useBrowserModalBack(reviewOpen, () => setReviewOpen(false));
 
   // Keep activeExerciseId synced if exercises list changes
   useEffect(() => {

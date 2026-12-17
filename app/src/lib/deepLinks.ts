@@ -24,7 +24,8 @@ export function resolveNotificationRoute(data?: NotificationDeepLinkData): strin
   // Old delivered notifications must not reopen the retired feature.
   if (
     data.type === 'focus_session' ||
-    /^\/(?:\(tabs\)\/)?(?:focus|friends)(?:[/?#]|$)/.test(data.url ?? '')
+    data.type === 'fasting' ||
+    /^\/(?:\(tabs\)\/)?(?:focus|friends|fasting)(?:[/?#]|$)/.test(data.url ?? '')
   )
     return '/(tabs)/today';
 

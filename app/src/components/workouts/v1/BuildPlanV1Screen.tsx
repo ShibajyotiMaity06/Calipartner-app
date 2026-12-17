@@ -20,6 +20,7 @@ import {
   radius,
   space,
 } from '@calipartner/ui/v1';
+import { useBrowserModalBack } from '@/hooks/useBrowserModalBack';
 import { t } from '@/i18n';
 
 export type GoalLabelKey = 'cut' | 'bulk' | 'maintain';
@@ -48,6 +49,8 @@ export function BuildPlanV1Screen({
   onBack,
 }: BuildPlanV1ScreenProps): React.JSX.Element {
   const [editSheetOpen, setEditSheetOpen] = useState(false);
+
+  useBrowserModalBack(editSheetOpen, () => setEditSheetOpen(false));
 
   const splitOptions: Array<{
     id: AiWorkoutInputs['split'];

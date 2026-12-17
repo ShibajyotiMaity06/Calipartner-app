@@ -16,6 +16,7 @@ import {
   radius,
   space,
 } from '@calipartner/ui/v1';
+import { useBrowserModalBack } from '@/hooks/useBrowserModalBack';
 import { t } from '@/i18n';
 import { generateClientUuid } from '@/services/foodService';
 import {
@@ -49,6 +50,10 @@ export function RebuildSheetV1({
       requestIdRef.current = generateClientUuid();
     }
   }, [visible]);
+
+  useBrowserModalBack(visible, () => {
+    if (!busy) onClose();
+  });
 
   useEffect(() => {
     if (!visible || !pendingOrderId) return;

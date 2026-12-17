@@ -18,6 +18,7 @@ import {
   radius,
   space,
 } from '@calipartner/ui/v1';
+import { useBrowserModalBack } from '@/hooks/useBrowserModalBack';
 import { t } from '@/i18n';
 import type { GoalLabelKey } from './BuildPlanV1Screen';
 
@@ -87,6 +88,7 @@ export function YourPlanV1Screen({
   onBack,
 }: YourPlanV1ScreenProps): React.JSX.Element {
   const [menuOpen, setMenuOpen] = useState(false);
+  useBrowserModalBack(menuOpen, () => setMenuOpen(false));
 
   const trainingDays = plan.days
     .filter((d) => !d.is_rest && d.exercises.length)

@@ -5,6 +5,7 @@ import { customFoodNutritionForPortion, type Food, type MealSection } from '@cal
 import {
   BarcodeIcon,
   CheckIcon,
+  ChevronDownIcon,
   ChevronRightIcon,
   CloseIcon,
   PrimaryButton,
@@ -26,9 +27,11 @@ export interface CustomFoodModalProps {
   initialBarcode?: string | null;
   defaultSection?: MealSection;
   onClose: () => void;
-  onCreated: (food: Food) => void;
+  onCreated: (food: Food, section?: MealSection) => void;
   onSaveOnly?: (food: Food) => void;
 }
+
+const MEAL_SECTIONS: readonly MealSection[] = ['breakfast', 'lunch', 'dinner', 'snacks'];
 
 export function CustomFoodModal({
   visible,
@@ -55,17 +58,21 @@ export function CustomFoodModal({
   const [barcode, setBarcode] = useState(initialBarcode ?? '');
   const [showMoreNutrients, setShowMoreNutrients] = useState(false);
   const [showBarcodeInput, setShowBarcodeInput] = useState(Boolean(initialBarcode));
+  const [selectedSection, setSelectedSection] = useState<MealSection>(defaultSection);
+  const [mealDropdownOpen, setMealDropdownOpen] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const clientId = useRef(generateClientUuid());
   const savingRef = useRef(false);
 
   useEffect(() => {
     if (visible) {
+      setSelectedSection(defaultSection);
+      setMealDropdownOpen(false);
       setBarcode(initialBarcode ?? '');
       setShowBarcodeInput(Boolean(initialBarcode));
       setErrorMsg(null);
     }
-  }, [visible, initialBarcode]);
+  }, [visible, defaultSection, initialBarcode]);
 
   const cancel = () => {
     if (!savingRef.current) onClose();
@@ -87,6 +94,7 @@ export function CustomFoodModal({
     setBarcode('');
     setShowMoreNutrients(false);
     setShowBarcodeInput(false);
+    setMealDropdownOpen(false);
     setErrorMsg(null);
     clientId.current = generateClientUuid();
   };
@@ -148,7 +156,7 @@ export function CustomFoodModal({
       if (!addAfterSave && onSaveOnly) {
         onSaveOnly(newFood);
       } else {
-        onCreated(newFood);
+        onCreated(newFood, selectedSection);
       }
       onClose();
     } catch {
@@ -158,7 +166,7 @@ export function CustomFoodModal({
     }
   };
 
-  const sectionLabel = t(`diary.sections.${defaultSection}` as Parameters<typeof t>[0]);
+  const sectionLabel = t(`diary.sections.${selectedSection}` as Parameters<typeof t>[0]);
 
   return (
     <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={cancel}>
@@ -493,6 +501,62 @@ export function CustomFoodModal({
                 </View>
               ) : null}
             </View>
+
+            {/* Add to meal dropdown */}
+            <View style={styles.fieldGroup}>
+              <Text variant="meta" color="textLo" style={styles.fieldLabel}>
+                {t('captureV1.newFoodMealLabel')}
+              </Text>
+              <View style={styles.optionalCard}>
+                <Pressable
+                  onPress={() => setMealDropdownOpen((v) => !v)}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: mealDropdownOpen }}
+                  accessibilityLabel={`${t('captureV1.newFoodMealLabel')}: ${sectionLabel}`}
+                  style={({ pressed }) => [styles.optionalRow, pressed ? styles.rowPressed : null]}
+                  testID="btn-custom-food-meal-dropdown"
+                >
+                  <Text variant="label" color="textHi" style={styles.optionalTitle}>
+                    {sectionLabel}
+                  </Text>
+                  <ChevronDownIcon size={16} color={colors.textMid} />
+                </Pressable>
+                {mealDropdownOpen
+                  ? MEAL_SECTIONS.map((sec, idx) => {
+                      const label = t(`diary.sections.${sec}` as Parameters<typeof t>[0]);
+                      const active = sec === selectedSection;
+                      return (
+                        <Pressable
+                          key={sec}
+                          onPress={() => {
+                            setSelectedSection(sec);
+                            setMealDropdownOpen(false);
+                          }}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: active }}
+                          style={({ pressed }) => [
+                            styles.mealOptionRow,
+                            idx < MEAL_SECTIONS.length - 1 ? styles.optionalDivider : null,
+                            pressed ? styles.rowPressed : null,
+                          ]}
+                          testID={`option-custom-food-meal-${sec}`}
+                        >
+                          <Text
+                            variant="label"
+                            color={active ? 'apricot' : 'textHi'}
+                            style={styles.optionalTitle}
+                          >
+                            {label}
+                          </Text>
+                          {active ? (
+                            <CheckIcon size={15} color={colors.apricot} strokeWidth={2.5} />
+                          ) : null}
+                        </Pressable>
+                      );
+                    })
+                  : null}
+              </View>
+            </View>
           </View>
         </ScrollView>
 
@@ -698,6 +762,16 @@ const styles = StyleSheet.create({
   barcodeFieldWrap: {
     paddingHorizontal: space.lg,
     paddingBottom: space.md,
+  },
+  mealOptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
+    minHeight: 48,
+    borderTopWidth: borders.width,
+    borderTopColor: colors.hairline,
   },
   bottomBar: {
     paddingHorizontal: layout.screenPaddingX,

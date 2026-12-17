@@ -5,11 +5,7 @@ export const launch = {
   planAccess:
     'Full AI meal and workout plans require purchased Pro and your consent. They are not included in the trial.',
   everything: 'Pro benefits',
-  fasting: 'Fasting tracker and eating windows',
-  soon: 'Coming Soon',
-  soonNote:
-    'Planned for future updates. These features are not available with your purchase today.',
-  plus: 'Partner Finder, fasting, recipes and workout plans',
+  plus: 'Partner Finder, recipes and workout plans',
   pro: 'Pro benefits, with your personal AI coach',
   recipes: '90+ recipe library, meal planner and grocery lists',
   workouts: 'Workout routines and shared workouts',

@@ -36,7 +36,6 @@ import { useTargets } from '@/hooks/useTargets';
 import { useTrackingPreferences } from '@/hooks/useTrackingPreferences';
 import { getLocale, t } from '@/i18n';
 import { loadAccountTable } from '@/services/accountDataService';
-import { getFastingHistory } from '@/services/fastingService';
 import {
   getWorkoutById,
   getWorkoutsCalendarData,
@@ -1098,31 +1097,9 @@ export function ProgressHabitsTabV1({
   data,
   onSelectDay,
 }: ProgressHabitsTabV1Props): React.JSX.Element {
-  const { user } = useAuth();
   const tracking = useTrackingPreferences();
   const { currentGoalProfile } = useTargets();
   const [chartWidth, setChartWidth] = useState(300);
-  const [fastingDates, setFastingDates] = useState<string[]>([]);
-
-  useEffect(() => {
-    let active = true;
-    async function loadFasts() {
-      if (!user?.id) return;
-      try {
-        const db = await getDb();
-        await loadAccountTable(db, 'fasting_sessions', user.id);
-        const sessions = await getFastingHistory(db, user.id, 120);
-        if (!active) return;
-        setFastingDates(sessions.filter((s) => s.status === 'completed').map((s) => s.local_date));
-      } catch {
-        // Optional SQLite enrichment; RPC data.fasting stays active
-      }
-    }
-    void loadFasts();
-    return () => {
-      active = false;
-    };
-  }, [user?.id]);
 
   const goalSteps = currentGoalProfile?.step_goal ?? data.steps.goal_steps ?? 10000;
   const goalWaterMl = currentGoalProfile?.water_ml_goal ?? data.water.goal_water_ml ?? 2500;
@@ -1135,11 +1112,8 @@ export function ProgressHabitsTabV1({
         targetCalories,
         goalSteps,
         goalWaterMl,
-        fastingCompletedDates: fastingDates.filter(
-          (d) => d >= data.start_date && d <= data.end_date,
-        ),
       }),
-    [data, tracking.enabled, targetCalories, goalSteps, goalWaterMl, fastingDates],
+    [data, tracking.enabled, targetCalories, goalSteps, goalWaterMl],
   );
 
   const stepsDays = useMemo(() => {
@@ -1159,12 +1133,6 @@ export function ProgressHabitsTabV1({
     goalSteps > 0 ? stepChartH - Math.min(1, goalSteps / (maxStep || 1)) * (stepChartH - 10) : null;
 
   const avgSteps = Math.round(data.steps.average_steps ?? 0);
-  const totalFasts =
-    (data.fasting?.total_fasts ?? 0) > 0 ? data.fasting!.total_fasts : habits.last7Days.length;
-  const completedFasts =
-    (data.fasting?.total_fasts ?? 0) > 0
-      ? data.fasting!.completed_fasts
-      : habits.fastingCompletedDays;
 
   const handleLayout = (e: LayoutChangeEvent) => {
     const w = e.nativeEvent.layout.width;
@@ -1319,49 +1287,6 @@ export function ProgressHabitsTabV1({
                 style={[
                   styles.dayCircleText,
                   { color: day.waterHit ? colors.onBrand : colors.textOff },
-                ]}
-              >
-                {formatWeekdayLetter(day.date)}
-              </Text>
-            </View>
-          ))}
-        </View>
-      </Card>
-
-      {/* Fasting weekly circles */}
-      <Card style={styles.cardPad} testID="fasting-chart">
-        <View style={styles.rowBetween}>
-          <View>
-            <Text variant="rowTitle" color="textHi">
-              {t('progressV1.fastingTitle')}
-            </Text>
-            <Text variant="micro" color="textLo">
-              {t('progressV1.last7DaysLabel')}
-            </Text>
-          </View>
-          <Text variant="meta" color="textLo" tabular>
-            {completedFasts > 0 || (data.fasting?.total_fasts ?? 0) > 0
-              ? t('progressV1.fastingCompleted', {
-                  done: completedFasts,
-                  total: totalFasts,
-                })
-              : t('progressV1.fastingNone')}
-          </Text>
-        </View>
-
-        <View style={styles.circleDaysRow}>
-          {habits.last7Days.map((day) => (
-            <View
-              key={day.date}
-              style={[
-                styles.dayCircle,
-                day.fastingCompleted ? styles.dayCircleHit : styles.dayCircleMiss,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.dayCircleText,
-                  { color: day.fastingCompleted ? colors.onBrand : colors.textOff },
                 ]}
               >
                 {formatWeekdayLetter(day.date)}
