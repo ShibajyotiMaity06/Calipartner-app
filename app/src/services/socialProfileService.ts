@@ -1,10 +1,5 @@
 import { getSupabase } from '@/lib/supabase';
-import type {
-  FriendInbox,
-  SocialProfile,
-  SocialProfileDraft,
-  FriendAction,
-} from '@calipartner/core';
+import type { SocialProfile, SocialProfileDraft } from '@calipartner/core';
 import { validateSocialProfile, normalizeSocialQuery, isSocialQueryValid } from '@calipartner/core';
 import { generateClientUuid } from './foodService';
 import type { LocalDb } from './accountDataService';
@@ -19,12 +14,7 @@ export interface SocialClient {
     payload?: Record<string, unknown>,
   ): PromiseLike<{ data: unknown; error: { message: string; code?: string } | null }>;
 }
-export type SocialRpc =
-  | 'set_social_profile'
-  | 'send_friend_request'
-  | 'respond_friend_request'
-  | 'block_social_profile'
-  | 'report_social_profile';
+export type SocialRpc = 'set_social_profile' | 'block_social_profile' | 'report_social_profile';
 async function requestSocial<T>(
   _db: SocialDb,
   client: SocialClient,
@@ -77,44 +67,6 @@ export async function saveSocialProfile(
     client,
   );
 }
-export function sendFriendRequest(
-  db: SocialDb,
-  owner: string,
-  target: string,
-  client?: SocialClient,
-) {
-  return writeSocial(
-    db,
-    owner,
-    'send_friend_request',
-    { p_request_id: generateClientUuid(), p_recipient_id: target },
-    client,
-  );
-}
-export async function respondFriendRequest(
-  db: SocialDb,
-  owner: string,
-  request: string,
-  action: FriendAction,
-  client?: SocialClient,
-) {
-  const result = await writeSocial(
-    db,
-    owner,
-    'respond_friend_request',
-    { p_request_id: request, p_action: action },
-    client,
-  );
-  const status = {
-    accept: 'accepted',
-    decline: 'declined',
-    cancel: 'cancelled',
-    remove: 'removed',
-  }[action];
-  if ((result.data as { status?: string } | null)?.status !== status)
-    throw new Error('REQUEST_RESPONSE_UNCONFIRMED');
-  return result;
-}
 export function blockSocialProfile(
   db: SocialDb,
   owner: string,
@@ -160,14 +112,6 @@ export async function loadSocialProfile(
     { p_user_id: target },
     online,
   );
-}
-export function loadFriendInbox(
-  db: SocialDb,
-  client: SocialClient,
-  owner: string,
-  online: boolean,
-) {
-  return requestSocial<FriendInbox>(db, client, owner, 'inbox', 'get_friend_inbox', {}, online);
 }
 export async function searchSocialProfiles(
   db: SocialDb,

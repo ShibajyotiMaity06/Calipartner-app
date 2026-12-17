@@ -589,7 +589,7 @@ export type AppFeature =
   | 'share_run_ride'
   | 'shared_focus'
   | 'seasonal_challenges'
-  | 'friend_challenges'
+  | 'squad_challenges'
   | 'occasion_plans'
   | 'partner_finder_browse'
   | 'partner_finder_send'

@@ -93,15 +93,20 @@ try {
     for (let j = 1; j < 5; j++)
       await call(users[i + j], null, 'select public.join_by_code($1)', [code]);
   }
-  // Each five-member group forms a ring of real accepted friendships.
+  // Give every group member two private conversations with other squad members.
   for (let i = 0; i < users.length; i++) {
     const next = users[i % 5 === 4 ? i - 4 : i + 1];
     const id = randomUUID();
-    await call(users[i], null, 'select public.send_friend_request($1,$2,$3)', [users[i], id, next]);
-    await call(next, null, 'select public.respond_friend_request($1,$2,$3)', [next, id, 'accept']);
-    await call(users[i], null, 'select public.get_or_create_direct_thread($1,$2)', [
-      next,
-      'friends',
+    const [{ thread }] = await call(
+      users[i],
+      null,
+      'select public.get_or_create_direct_thread($1,$2) as thread',
+      [next, 'squad'],
+    );
+    await call(users[i], null, 'select public.send_direct_message($1,$2,$3)', [
+      id,
+      thread.thread_id,
+      'Ready for our walk?',
     ]);
   }
   await sql('analyze');
@@ -129,11 +134,11 @@ try {
           ]);
           const [rooms, contacts, chats] = await Promise.all([
             call(user, 'squads', 'select public.get_my_rooms() as items'),
-            call(user, 'friends', 'select public.get_friend_inbox() as inbox'),
+            call(user, 'contacts', 'select public.squad_contacts() as contacts'),
             call(user, 'messages', 'select public.list_direct_threads() as chats'),
           ]);
           assert.equal(rooms[0].items.length, 1);
-          assert.equal(contacts[0].inbox.friends.length, 2);
+          assert.equal(contacts[0].contacts.length, 4);
           assert.equal(chats[0].chats.length, 2);
           await call(user, 'save', 'select public.save_tracking_changes($1::jsonb)', [change]);
           await call(user, 'retry', 'select public.save_tracking_changes($1::jsonb)', [change]);

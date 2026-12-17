@@ -25,7 +25,7 @@ export * from './ai_food_photo';
 export * from './recipes';
 export * from './fasting';
 export * from './monthlyReview';
-export * from './friends';
+export * from './socialProfile';
 export * from './dodoBilling';
 export * from './localDay';
 export * from './barcodes';

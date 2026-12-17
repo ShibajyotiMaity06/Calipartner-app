@@ -22,7 +22,10 @@ export interface NotificationDeepLinkData {
 export function resolveNotificationRoute(data?: NotificationDeepLinkData): string {
   if (!data) return '/(tabs)/today';
   // Old delivered notifications must not reopen the retired feature.
-  if (data.type === 'focus_session' || /^\/(?:\(tabs\)\/)?focus(?:[/?#]|$)/.test(data.url ?? ''))
+  if (
+    data.type === 'focus_session' ||
+    /^\/(?:\(tabs\)\/)?(?:focus|friends)(?:[/?#]|$)/.test(data.url ?? '')
+  )
     return '/(tabs)/today';
 
   // Explicit URL provided in payload

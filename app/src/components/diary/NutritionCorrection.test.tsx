@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Food } from '@calipartner/core';
 vi.mock('react-native', () => ({
   Platform: { OS: 'web' },
+  Keyboard: { dismiss: vi.fn() },
   Alert: { alert: vi.fn() },
   KeyboardAvoidingView: 'KeyboardAvoidingView',
   Pressable: 'Pressable',
@@ -31,6 +32,28 @@ it('requires a deliberate meal selection before a food can be saved', async () =
     );
   });
   expect(tree.root.findByProps({ testID: 'btn-submit-quantity' }).props.disabled).toBe(true);
+  await act(async () => tree.root.findByProps({ testID: 'section-picker-dinner' }).props.onPress());
+  await act(async () => tree.root.findByProps({ testID: 'btn-submit-quantity' }).props.onPress());
+  expect(save).toHaveBeenCalledWith(expect.objectContaining({ mealSection: 'dinner' }));
+});
+it('opens the meal picker outside the scrolling nutrition details and saves a changed section', async () => {
+  const save = vi.fn();
+  await act(async () => {
+    tree = create(<QuantityModal visible food={food} onClose={vi.fn()} onSave={save} />);
+  });
+  const toggle = () => tree.root.findByProps({ testID: 'btn-quantity-meal-picker' });
+  expect(toggle().props.accessibilityState.expanded).toBe(false);
+  await act(async () => toggle().props.onPress());
+  expect(toggle().props.accessibilityState.expanded).toBe(true);
+  const lunch = tree.root.findByProps({ testID: 'section-picker-lunch' });
+  expect(
+    tree.root
+      .findAllByType('ScrollView' as React.ElementType)
+      .some((node) => node.findAllByProps({ testID: 'section-picker-lunch' }).length),
+  ).toBe(false);
+  await act(async () => lunch.props.onPress());
+  expect(toggle().props.accessibilityState.expanded).toBe(false);
+  await act(async () => toggle().props.onPress());
   await act(async () => tree.root.findByProps({ testID: 'section-picker-dinner' }).props.onPress());
   await act(async () => tree.root.findByProps({ testID: 'btn-submit-quantity' }).props.onPress());
   expect(save).toHaveBeenCalledWith(expect.objectContaining({ mealSection: 'dinner' }));

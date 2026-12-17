@@ -29,7 +29,6 @@ vi.mock('react-native', () => ({
     ),
   StyleSheet: { create: (value: unknown) => value },
 }));
-vi.mock('@/components/friends/FriendRequests', () => ({ FriendRequests: 'FriendRequests' }));
 vi.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
 vi.mock('@/theme/tokens', () => ({ fontSize: {}, radius: {}, spacing: {} }));
 vi.mock('@/theme/useTheme', () => ({ useTheme: () => ({ colors: {} }) }));

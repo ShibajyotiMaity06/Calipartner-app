@@ -21,6 +21,26 @@ export async function runPartnerFinderAndDmTests(db) {
   };
 
   await admin();
+  await test('Retired invitations are inaccessible to clients and cannot dispatch stale notifications', async () => {
+    assert.equal(
+      await scalar(
+        "select exists(select from public.push_notification_queue where data->>'url'='/friends' and status in ('pending','processing'))",
+      ),
+      false,
+    );
+    assert.equal(
+      await scalar(
+        "select has_function_privilege('authenticated','public.can_direct_message(uuid,uuid)','EXECUTE')",
+      ),
+      false,
+    );
+    assert.equal(
+      await scalar(
+        "select has_table_privilege('authenticated','retired_social_202612.friend_requests','SELECT')",
+      ),
+      false,
+    );
+  });
   for (let i = 1; i <= 4; i++) {
     await db.query('insert into auth.users(id,email) values($1,$2)', [
       uid(i),
@@ -129,13 +149,18 @@ export async function runPartnerFinderAndDmTests(db) {
     assert(!allList.some((c) => c.id === uid(3)));
   });
 
-  await test('Matched friends can create a DM thread, send idempotent messages, and read inbox', async () => {
+  await test('Username search opens one private thread without consent requests and retries safely', async () => {
     await asUser(1);
-    await db.query('select public.send_friend_request($1, $2, $3)', [uid(1), mid(10), uid(2)]);
-    await asUser(2);
-    await db.query('select public.respond_friend_request($1, $2, $3)', [uid(2), mid(10), 'accept']);
-
-    await asUser(1);
+    assert.equal(await scalar("select to_regclass('public.friend_requests')"), null);
+    assert.equal(await scalar("select to_regprocedure('public.get_friend_inbox(uuid)')"), null);
+    assert.equal(
+      await scalar("select has_schema_privilege('authenticated','retired_social_202612','USAGE')"),
+      false,
+    );
+    const found = await scalar("select public.search_social_profiles('@PF_USER_2')");
+    assert.equal(found[0].id, uid(2));
+    assert(!('relationship' in found[0]));
+    assert.equal((await scalar('select public.challenge_catalog()')).partners.length, 0);
     const thread = await scalar('select public.get_or_create_direct_thread($1, $2)', [
       uid(2),
       'partner_finder',
@@ -143,6 +168,12 @@ export async function runPartnerFinderAndDmTests(db) {
     assert(thread.thread_id);
     assert.equal(thread.matched_via, 'partner_finder');
 
+    assert.equal(
+      (await scalar("select public.get_or_create_direct_thread($1,'username')", [uid(2)]))
+        .thread_id,
+      thread.thread_id,
+    );
+    assert.equal((await scalar('select public.list_direct_threads()')).length, 0);
     const msgId = 'ba999999-0000-4000-8000-000000000001';
     await db.query('select public.send_direct_message($1, $2, $3)', [
       msgId,
@@ -162,6 +193,7 @@ export async function runPartnerFinderAndDmTests(db) {
     assert.equal(inbox[0].unread_count, 1);
     assert.equal(inbox[0].last_message, 'Hey! Saw we are both doing a cut');
 
+    assert.equal((await scalar('select public.get_user_navigation_badges()')).chat, 1);
     const conv = await scalar('select public.list_direct_messages($1, 50)', [thread.thread_id]);
     assert.equal(conv.messages.length, 1);
     await db.query('select public.mark_direct_thread_read($1)', [thread.thread_id]);
@@ -169,13 +201,84 @@ export async function runPartnerFinderAndDmTests(db) {
     assert.equal(inboxAfter[0].unread_count, 0);
   });
 
-  await test('Unmatched users cannot open a DM thread', async () => {
-    await asUser(1);
+  await test('A third account cannot read, post, mark or impersonate a DM participant. A block revokes both sides', async () => {
+    await asUser(2);
+    const thread = (await scalar('select public.list_direct_threads()'))[0].thread_id;
+    assert.equal((await scalar('select public.get_user_navigation_badges()')).chat, 0);
+    await asUser(3);
+    for (const rpc of ['list_direct_messages', 'mark_direct_thread_read']) {
+      await assert.rejects(
+        () => scalar('select public.' + rpc + '($1)', [thread]),
+        /THREAD_NOT_FOUND/,
+      );
+    }
     await assert.rejects(
-      () => db.query('select public.get_or_create_direct_thread($1, $2)', [uid(4), 'friends']),
+      () => scalar("select public.send_direct_message($1,$2,'spam')", [mid(9), thread]),
+      /THREAD_NOT_FOUND/,
+    );
+    await assert.rejects(
+      () => scalar("select public.get_or_create_direct_thread($1,'squad',$2)", [uid(2), uid(1)]),
+      /NOT_AUTHORIZED/,
+    );
+    await assert.rejects(
+      () => scalar('select public.get_or_create_direct_thread($1)', [uid(3)]),
       /DIRECT_MESSAGE_NOT_ALLOWED/,
     );
+    await asUser(2);
+    await scalar('select public.block_social_profile($1,$2)', [uid(2), uid(1)]);
+    for (const u of [1, 2]) {
+      await asUser(u);
+      assert.deepEqual(await scalar('select public.list_direct_threads()'), []);
+      await assert.rejects(
+        () => scalar('select public.list_direct_messages($1)', [thread]),
+        /DIRECT_MESSAGE_NOT_ALLOWED/,
+      );
+      await assert.rejects(
+        () => scalar("select public.send_direct_message($1,$2,'hello')", [mid(8), thread]),
+        /DIRECT_MESSAGE_NOT_ALLOWED/,
+      );
+      await assert.rejects(
+        () => scalar('select public.get_or_create_direct_thread($1)', [uid(3 - u)]),
+        /DIRECT_MESSAGE_NOT_ALLOWED/,
+      );
+    }
   });
-
+  await test('A username invite and a room code both connect squad members. Only members appear in challenges', async () => {
+    await admin();
+    await db.query('update public.profiles set discoverable=false where id=$1', [uid(4)]);
+    await asUser(1);
+    assert.deepEqual(await scalar("select public.search_social_profiles('@pf_user_4')"), []);
+    await assert.rejects(
+      () => scalar("select public.get_or_create_direct_thread($1,'squad')", [uid(4)]),
+      /DIRECT_MESSAGE_NOT_ALLOWED/,
+    );
+    const squad = await scalar("select public.create_room_v3($1,'Morning crew')", [mid(11)]);
+    const invitation = await scalar("select public.send_room_invitation($1,'pf_user_3')", [
+      squad.room_id,
+    ]);
+    assert.deepEqual(await scalar('select public.squad_contacts()'), []);
+    await asUser(3);
+    await scalar("select public.respond_to_request($1,'accept')", [invitation.request_id]);
+    await asUser(4);
+    await scalar('select public.join_by_code($1)', [squad.code]);
+    await asUser(1);
+    const people = await scalar('select public.squad_contacts()');
+    assert.deepEqual(
+      people.map((p) => p.id),
+      [uid(3), uid(4)],
+    );
+    assert.equal(people[1].bio, '');
+    assert.deepEqual((await scalar('select public.challenge_catalog()')).partners, people);
+    assert.ok(
+      (await scalar("select public.get_or_create_direct_thread($1,'squad')", [uid(4)])).thread_id,
+    );
+    await asUser(4);
+    await scalar('select public.block_social_profile($1,$2)', [uid(4), uid(1)]);
+    await asUser(1);
+    assert.deepEqual(
+      (await scalar('select public.challenge_catalog()')).partners.map((p) => p.id),
+      [uid(3)],
+    );
+  });
   console.log(`Partner Finder & DM: ${passed} passed`);
 }

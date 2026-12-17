@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import type { PublicUserProfile, SocialProfile } from '@calipartner/core';
+import type { PublicUserProfile } from '@calipartner/core';
 import { Avatar } from '@calipartner/ui';
 import {
   CloseIcon,
@@ -14,19 +14,14 @@ import {
   radius,
   space,
 } from '@calipartner/ui/v1';
-import { matchesPerson } from '@/components/friends/personSearch';
 import { t } from '@/i18n';
 
 interface InviteUserModalProps {
   visible: boolean;
   roomId: string;
-  friends: SocialProfile[];
   members: string[];
   pending: string[];
-  loading: boolean;
-  error: boolean;
   hostOnly: boolean;
-  onRetry: () => void;
   onClose: () => void;
   onSearchUsers: (prefix: string) => Promise<PublicUserProfile[]>;
   onSendInvitation: (
@@ -38,17 +33,14 @@ interface InviteUserModalProps {
 export function InviteUserModal({
   visible,
   roomId,
-  friends,
   members,
   pending,
-  loading,
-  error,
   hostOnly,
-  onRetry,
   onClose,
   onSearchUsers,
   onSendInvitation,
 }: InviteUserModalProps) {
+  const [attempt, retry] = useState(0);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<PublicUserProfile[]>([]);
   const [searching, setSearching] = useState(false);
@@ -68,7 +60,7 @@ export function InviteUserModal({
         const rows = await onSearchUsers(handle);
         if (current) setResults(rows);
       } catch {
-        if (current) setFailure(t('friends.genericError'));
+        if (current) setFailure(t('common.errorBody'));
       } finally {
         if (current) setSearching(false);
       }
@@ -77,7 +69,7 @@ export function InviteUserModal({
       current = false;
       clearTimeout(timer);
     };
-  }, [canSearch, handle, hostOnly, onSearchUsers, visible]);
+  }, [canSearch, handle, hostOnly, onSearchUsers, visible, attempt]);
 
   const invite = async (person: PublicUserProfile) => {
     if (busy.current || hostOnly) return;
@@ -88,7 +80,7 @@ export function InviteUserModal({
       const result = await onSendInvitation(roomId, person.username);
       if (!result?.request_id || result.room_id !== roomId || result.status !== 'pending')
         throw new Error();
-      setSent((previous) => new Set(previous).add(person.username));
+      setSent((previous) => new Set(previous).add(person.username.toLowerCase()));
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : String(cause);
       setFailure(
@@ -106,12 +98,7 @@ export function InviteUserModal({
 
   const existing = new Set(members.map((username) => username.toLowerCase()));
   const rows = new Map<string, PublicUserProfile>();
-  const invited = new Set(sent);
-  for (const friend of friends) {
-    if (pending.includes(friend.id)) invited.add(friend.username);
-    if (matchesPerson(query, friend.nickname, friend.username))
-      rows.set(friend.username.toLowerCase(), friend);
-  }
+  const invited = new Set([...sent, ...pending.map((x) => x.toLowerCase())]);
   if (canSearch)
     for (const person of results) {
       const key = person.username.toLowerCase();
@@ -120,13 +107,7 @@ export function InviteUserModal({
   const available = Array.from(rows.values()).filter(
     (person) => !existing.has(person.username.toLowerCase()),
   );
-  const empty = handle
-    ? canSearch
-      ? 'rooms.inviteModal.noUsersFound'
-      : 'rooms.inviteModal.searchMinHint'
-    : friends.length
-      ? 'rooms.inviteModal.noMore'
-      : 'friends.friendsEmpty';
+  const empty = canSearch ? 'rooms.inviteModal.noUsersFound' : 'rooms.inviteModal.searchMinHint';
 
   return (
     <Sheet
@@ -162,47 +143,43 @@ export function InviteUserModal({
               setFailure('');
             }}
             placeholder={t('rooms.inviteModal.searchPlaceholder')}
-            accessibilityLabel={t('community.searchFriends')}
+            accessibilityLabel={t('rooms.inviteModal.searchPlaceholder')}
             autoCapitalize="none"
             autoCorrect={false}
             testID="input-search-username"
           />
-          {error && (
+          {failure ? (
             <View>
-              <Text variant="body" color="danger" accessibilityRole="alert">
-                {t('friends.genericError')}
+              <Text
+                variant="body"
+                color="danger"
+                accessibilityRole="alert"
+                testID="squad-invite-error"
+              >
+                {failure}
               </Text>
               <Pressable
-                accessibilityRole="button"
                 style={styles.action}
-                testID="invite-retry-friends"
-                onPress={onRetry}
+                accessibilityRole="button"
+                testID="invite-retry-search"
+                onPress={() => {
+                  setFailure('');
+                  retry((x) => x + 1);
+                }}
               >
-                <Text variant="label" color="textHi">
-                  {t('friends.retry')}
-                </Text>
+                <Text variant="label">{t('common.retry')}</Text>
               </Pressable>
             </View>
-          )}
-          {failure ? (
-            <Text
-              variant="body"
-              color="danger"
-              accessibilityRole="alert"
-              testID="squad-invite-error"
-            >
-              {failure}
-            </Text>
           ) : null}
-          {searching || loading ? (
+          {searching ? (
             <ActivityIndicator color={colors.apricot} accessibilityLabel={t('common.loading')} />
-          ) : !available.length && !error ? (
+          ) : !available.length && !failure ? (
             <Text variant="body" color="textMid">
               {t(empty)}
             </Text>
           ) : null}
           {available.map((person) => {
-            const done = invited.has(person.username);
+            const done = invited.has(person.username.toLowerCase());
             return (
               <View key={person.username} style={styles.row}>
                 <Avatar name={person.nickname || person.username} uri={person.avatar_url} />

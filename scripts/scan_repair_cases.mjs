@@ -76,9 +76,7 @@ export async function runScanRepairTests(db) {
     [uid(1)],
   );
   await user(1);
-  await db.query('select public.send_friend_request($1,$2,$3)', [uid(1), id(1), uid(5)]);
-  await user(5);
-  await db.query("select public.respond_friend_request($1,$2,'accept')", [uid(5), id(1)]);
+  await db.query("select public.create_room_v3($1,'Repaired squad')", [id(2)]);
   await admin();
   const old = await readFile('supabase/migrations/20261008000009_phase9_notifications.sql', 'utf8');
   const legacy = old.match(
@@ -87,12 +85,13 @@ export async function runScanRepairTests(db) {
   assert.ok(legacy, 'Legacy reproduction must use the actual broken trigger');
   await db.exec(legacy);
   await user(1);
-  const create = () =>
-    db.query("select public.create_squad_with_friends($1,'Repaired squad',$2)", [id(2), [uid(5)]]);
+  const create = () => db.query("select public.send_room_invitation($1,'@repair_5')", [id(2)]);
   await assert.rejects(create, /host_id/);
   await admin();
   await db.exec(
-    await readFile('supabase/migrations/20261027000000_scan_nutrition_room_repairs.sql', 'utf8'),
+    (
+      await readFile('supabase/migrations/20261027000000_scan_nutrition_room_repairs.sql', 'utf8')
+    ).split('create or replace function public.valid_nutrition_details')[0],
   );
   await user(1);
   await create();
@@ -107,7 +106,7 @@ export async function runScanRepairTests(db) {
     1,
   );
   console.log(
-    'PASS Targeted migration repairs the deployed host_id trigger; Free friend invitations remain idempotent',
+    'PASS Targeted migration repairs the deployed host_id trigger; username invitations remain idempotent',
   );
   console.log('Scan repair database tests: 3 passed, 0 failed');
 }

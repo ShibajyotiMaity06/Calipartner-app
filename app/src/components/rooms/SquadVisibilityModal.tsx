@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ScrollView } from 'react-native';
-import { Button, Sheet, SwitchRow, Text } from '@calipartner/ui';
+import { ScrollView, View, Switch } from 'react-native';
+import { Button, Sheet, Text } from '@calipartner/ui';
+import { Text as Label, colors, space, layout, borders } from '@calipartner/ui/v1';
 import { useBrowserModalBack } from '@/hooks/useBrowserModalBack';
 import {
   getSquadVisibility,
@@ -101,7 +102,6 @@ export function SquadVisibilityControls({
   };
   return (
     <>
-      <Text>{t('squadDesign.sharing')}</Text>
       {loading ? <Text>{t('common.loading')}</Text> : null}
       {error ? (
         <>
@@ -116,20 +116,37 @@ export function SquadVisibilityControls({
       ) : null}
       {settings && (
         <>
-          <SwitchRow
-            title={t('squadDesign.showWeight')}
-            value={settings.share_weight}
-            disabled={saving}
-            onValueChange={(value) => void change({ ...settings, share_weight: value })}
-            testID="squad-share-weight"
-          />
-          <SwitchRow
-            title={t('squadDesign.showHeight')}
-            value={settings.share_height}
-            disabled={saving}
-            onValueChange={(value) => void change({ ...settings, share_height: value })}
-            testID="squad-share-height"
-          />
+          {(['weight', 'height'] as const).map((field) => {
+            const key = ('share_' + field) as 'share_weight' | 'share_height';
+            const title = t(field === 'weight' ? 'people.weight' : 'people.height');
+            return (
+              <View
+                key={field}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  minHeight: layout.minTouchTarget,
+                  gap: space.md,
+                  borderTopWidth: borders.width,
+                  borderTopColor: colors.hairline,
+                }}
+              >
+                <Label variant="body" color="textHi" style={{ flex: 1 }}>
+                  {title}
+                </Label>
+                <Switch
+                  value={settings[key]}
+                  disabled={saving}
+                  accessibilityLabel={title}
+                  accessibilityState={{ checked: settings[key], disabled: saving }}
+                  testID={'squad-share-' + field}
+                  trackColor={{ false: colors.hairlineLit, true: colors.apricot }}
+                  thumbColor={settings[key] ? colors.onBrand : colors.textHi}
+                  onValueChange={(value) => void change({ ...settings, [key]: value })}
+                />
+              </View>
+            );
+          })}
         </>
       )}
     </>

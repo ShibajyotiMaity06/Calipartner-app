@@ -6,7 +6,6 @@ import {
   evaluateTrialDayProgress,
   type CompanionId,
   type RoomMemberSnapshot,
-  type SocialProfile,
 } from '@calipartner/core';
 import {
   AvatarRing,
@@ -62,17 +61,8 @@ export interface CreateSquadSheetV1Props {
   visible: boolean;
   isPlusOrPro: boolean;
   onClose: () => void;
-  friends?: SocialProfile[];
-  loading?: boolean;
-  error?: boolean;
-  onRetry?: () => void;
-  onFindFriend?: () => void;
-  onStartTrialSquad?: (
-    name: string,
-    friendIds?: string[],
-    companionId?: CompanionId,
-  ) => Promise<unknown>;
-  onCreateSquad: (name: string, friendIds: string[], companionId?: CompanionId) => Promise<unknown>;
+  onStartTrialSquad?: (name: string, companionId?: CompanionId) => Promise<unknown>;
+  onCreateSquad: (name: string, companionId?: CompanionId) => Promise<unknown>;
   onOpenPaywall: () => void;
   onJoinSquad: () => void;
 }
@@ -85,11 +75,6 @@ export function CreateSquadSheetV1({
   visible,
   isPlusOrPro,
   onClose,
-  friends = [],
-  loading = false,
-  error = false,
-  onRetry,
-  onFindFriend,
   onStartTrialSquad,
   onCreateSquad,
   onOpenPaywall,
@@ -99,7 +84,6 @@ export function CreateSquadSheetV1({
   const [choice, setChoice] = useState<'trial' | 'pro'>('trial');
   const [step, setStep] = useState<'choose' | 'name'>(isPlusOrPro ? 'name' : 'choose');
   const [name, setName] = useState('');
-  const [selectedFriends, setSelectedFriends] = useState<string[]>([]);
   const [companionId, setCompanionId] = useState<CompanionId>('ember');
   const [busy, setBusy] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
@@ -123,12 +107,6 @@ export function CreateSquadSheetV1({
     setStep('name');
   };
 
-  const toggleFriend = (id: string) => {
-    setSelectedFriends((curr) =>
-      curr.includes(id) ? curr.filter((item) => item !== id) : [...curr, id],
-    );
-  };
-
   const handleCreate = async () => {
     if (busy) return;
     const trimmed = name.trim();
@@ -139,21 +117,18 @@ export function CreateSquadSheetV1({
     setBusy(true);
     setErrorText(null);
     try {
-      const activeIds = selectedFriends.filter((id) => friends.some((friend) => friend.id === id));
-      const friendIds = activeIds.length > 0 ? activeIds : undefined;
       if (!isPlusOrPro && choice === 'trial' && onStartTrialSquad) {
         if (companionId !== 'ember') {
-          await onStartTrialSquad(trimmed, friendIds, companionId);
+          await onStartTrialSquad(trimmed, companionId);
         } else {
-          await onStartTrialSquad(trimmed, friendIds);
+          await onStartTrialSquad(trimmed);
         }
       } else if (companionId !== 'ember') {
-        await onCreateSquad(trimmed, activeIds, companionId);
+        await onCreateSquad(trimmed, companionId);
       } else {
-        await onCreateSquad(trimmed, activeIds);
+        await onCreateSquad(trimmed);
       }
       setName('');
-      setSelectedFriends([]);
       setCompanionId('ember');
       onClose();
     } catch (err: unknown) {
@@ -309,69 +284,6 @@ export function CreateSquadSheetV1({
                 style={styles.nameInput}
                 testID="input-squad-name"
               />
-            </View>
-
-            <View style={styles.fieldGroup}>
-              <Text variant="label" color="textMid">
-                {t('squadTrialV1.createSheet.inviteFriendsLabel')}
-              </Text>
-              {error ? (
-                <>
-                  <Text variant="body" color="danger" accessibilityRole="alert">
-                    {t('friends.genericError')}
-                  </Text>
-                  {onRetry && (
-                    <SecondaryButton
-                      title={t('friends.retry')}
-                      onPress={onRetry}
-                      testID="squad-retry-friends"
-                    />
-                  )}
-                </>
-              ) : loading && !friends.length ? (
-                <Text testID="squad-friends-loading" variant="body" color="textMid">
-                  {t('common.loading')}
-                </Text>
-              ) : !friends.length ? (
-                <>
-                  <Text variant="body" color="textMid">
-                    {t('friends.friendsEmpty')}
-                  </Text>
-                  {onFindFriend && (
-                    <SecondaryButton
-                      title={t('friends.search')}
-                      onPress={onFindFriend}
-                      testID="squad-find-friends"
-                    />
-                  )}
-                </>
-              ) : null}
-              <View style={styles.friendChipRow}>
-                {friends.map((friend) => {
-                  const selected = selectedFriends.includes(friend.id);
-                  return (
-                    <Pressable
-                      key={friend.id}
-                      onPress={() => toggleFriend(friend.id)}
-                      accessibilityRole="checkbox"
-                      accessibilityState={{ checked: selected }}
-                      accessibilityLabel={friend.nickname + ' @' + friend.username}
-                      disabled={busy}
-                      style={[styles.friendChip, selected ? styles.friendChipSelected : null]}
-                      testID={`friend-chip-${friend.id}`}
-                    >
-                      {selected && <CheckIcon size={16} color={colors.onBrand} />}
-                      <Text
-                        variant="label"
-                        style={styles.friendName}
-                        color={selected ? 'onBrand' : 'textHi'}
-                      >
-                        {friend.nickname || friend.username}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
             </View>
 
             <PickSquadCharacterSectionV1 value={companionId} onChange={setCompanionId} />
@@ -876,7 +788,7 @@ export function TakeOverSquadSheetV1({
 
 /**
  * Screenshot 3 · Screen 166: Invite needs the 7-day trial (or Pro if already used)
- * shown when a user on a Free solo room attempts to invite friends.
+ * shown when a user on a Free solo room attempts to invite people.
  */
 export function InviteNeedsTrialSheetV1({
   visible,
@@ -1040,30 +952,6 @@ const styles = StyleSheet.create({
     fontFamily: fonts.semibold,
     fontSize: 16,
     color: colors.textHi,
-  },
-  friendChipRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: space.sm,
-  },
-  friendName: { flexShrink: 1 },
-  friendChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.xs,
-    maxWidth: '100%',
-    borderRadius: radius.full,
-    borderWidth: borders.width,
-    borderColor: colors.hairlineLit,
-    backgroundColor: colors.s2,
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
-    minHeight: layout.minTouchTarget,
-    justifyContent: 'center',
-  },
-  friendChipSelected: {
-    backgroundColor: colors.apricot,
-    borderColor: colors.apricot,
   },
   trialTopRow: {
     flexDirection: 'row',

@@ -458,7 +458,7 @@ export function SquadInviteCardV1({
           accessibilityRole="button"
           accessibilityLabel={t('squadV1.inviteBtn')}
           style={({ pressed }) => [styles.invitePillBtn, pressed ? styles.pressedApricot : null]}
-          testID="btn-squad-invite-friends"
+          testID="btn-squad-invite"
         >
           <Text variant="buttonS" color="onBrand">
             {t('squadV1.inviteBtn')}
@@ -496,11 +496,13 @@ export function SquadMemberSheetV1({
   member: RankedSquadMember | null;
   onClose: () => void;
   onCompare: (member: RankedSquadMember) => void;
-  onMessage: (member: RankedSquadMember) => void;
+  onMessage: (member: RankedSquadMember) => void | Promise<void>;
   onRemoveMember?: () => Promise<void>;
   onBlocked: () => void;
 }): React.JSX.Element | null {
   const { isOnline } = useNetworkStatus();
+  const [opening, setOpening] = useState(false);
+  const [failed, setFailed] = useState(false);
   const details = useSquadDetails(roomId, member?.user_id ?? null, visible && Boolean(member));
   if (!visible || !member) return null;
 
@@ -547,7 +549,7 @@ export function SquadMemberSheetV1({
       <View style={styles.memberIdentity}>
         <AvatarRing
           initial={name.slice(0, 1).toUpperCase()}
-          size={layout.minTouchTarget}
+          size={layout.minTouchTarget + space.lg}
           progress={pct / 100}
           isSelf={member.is_self}
         />
@@ -592,15 +594,32 @@ export function SquadMemberSheetV1({
               />
             </View>
             <View style={styles.flexOne}>
-              <SecondaryButton
+              <PrimaryButton
                 title={t('squadV1.memberMessageCta')}
-                onPress={() => onMessage(member)}
+                disabled={opening}
+                onPress={async () => {
+                  if (opening) return;
+                  setOpening(true);
+                  setFailed(false);
+                  try {
+                    await onMessage(member);
+                  } catch {
+                    setFailed(true);
+                  } finally {
+                    setOpening(false);
+                  }
+                }}
                 testID="btn-member-sheet-message"
               />
             </View>
           </View>
         )}
 
+        {failed && (
+          <Text variant="meta" color="danger" accessibilityRole="alert">
+            {t('messagesV1.openFailed')}
+          </Text>
+        )}
         {roomId && (
           <SquadMemberControls
             roomId={roomId}
@@ -609,8 +628,8 @@ export function SquadMemberSheetV1({
             onRemoveMember={onRemoveMember}
           />
         )}
-        <View style={styles.sectionBlock}>
-          <Text variant="eyebrow" color="textLo">
+        <View style={styles.memberPanel}>
+          <Text variant="rowTitle" color="textHi">
             {t('squadV1.memberSharedHeading')}
           </Text>
           {isOnline === false && details.error ? (
@@ -1030,8 +1049,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  memberPanel: {
+    gap: space.xs,
+    backgroundColor: colors.s1,
+    padding: space.lg,
+    borderRadius: radius.control,
+    borderWidth: borders.width,
+    borderColor: colors.hairline,
+  },
   memberSheetWrap: {
-    gap: space.lg,
+    gap: space.md,
   },
   memberIdentity: {
     flexDirection: 'row',
@@ -1061,7 +1088,7 @@ const styles = StyleSheet.create({
     paddingVertical: space.md,
   },
   memberStatLabel: {
-    width: 62,
+    flex: 1,
   },
   memberBarWrap: {
     flex: 1,

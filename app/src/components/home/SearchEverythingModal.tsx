@@ -177,7 +177,7 @@ export function SearchEverythingModal({
         onPress: () => {
           recordRecent(t('searchV1.partnerFinder'));
           onClose();
-          closeBrowserModalsThen(() => router.push('/friends' as Href));
+          closeBrowserModalsThen(() => router.push('/discover' as Href));
         },
       },
       {

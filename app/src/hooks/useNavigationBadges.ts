@@ -67,7 +67,7 @@ export function useNavigationBadges(): Partial<Record<TabId, number>> {
     }
   }, [userId, fetchBadges]);
 
-  // Subscribe to friend & room request inbox invalidation events
+  // Subscribe to chat and room request inbox invalidation events
   useEffect(() => {
     if (!userId) return;
     const unsubscribe = subscribeRequestInbox(() => {

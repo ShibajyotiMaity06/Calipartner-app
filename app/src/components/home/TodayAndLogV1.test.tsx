@@ -78,6 +78,9 @@ vi.mock('expo-clipboard', () => ({
   setStringAsync: vi.fn().mockResolvedValue(undefined),
 }));
 
+vi.mock('@/services/directMessageService', () => ({
+  getOrCreateDirectThread: async (id: string, source: string) => source + '-' + id,
+}));
 vi.mock('expo-router', () => ({
   useRouter: () => ({
     push: mocks.routerPush,
@@ -402,6 +405,8 @@ describe('Screens 26–28 Design System v1 Today & Log sheet', () => {
       tree.root.findByType('SquadMemberControls' as React.ElementType).props.person.user_id,
     ).toBe('u2');
     expect(mocks.routerPush).not.toHaveBeenCalledWith(expect.stringContaining('/squad/person'));
+    await act(async () => byId('btn-member-sheet-message').props.onPress());
+    expect(mocks.routerPush).toHaveBeenLastCalledWith('/messages/squad-u2');
     await act(async () => byId('today-squad-invite').props.onPress());
     expect(mocks.routerPush).toHaveBeenCalledWith({
       pathname: '/(tabs)/room',

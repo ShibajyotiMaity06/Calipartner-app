@@ -69,20 +69,14 @@ export function useRooms() {
 
   const createRequest = useRef<{ name: string; id: string } | null>(null);
   const createRoom = useCallback(
-    async (name: string, friendIds?: string[]) => {
+    async (name: string) => {
       const guarded = await runWithActionRateLimit('rooms.create', 1000, async () => {
         setError(null);
         try {
           const supabase = getSupabase();
           if (createRequest.current?.name !== name)
             createRequest.current = { name, id: generateClientUuid() };
-          const result = await apiCreateRoom(
-            supabase,
-            name,
-            undefined,
-            createRequest.current.id,
-            friendIds,
-          );
+          const result = await apiCreateRoom(supabase, name, undefined, createRequest.current.id);
           createRequest.current = null;
           invalidateReadCache('rooms');
           invalidateReadCache('room-snapshot:');
@@ -126,14 +120,12 @@ export function useRooms() {
   );
 
   const createTrialSquad = useCallback(
-    async (name: string, friendIds?: string[]) => {
+    async (name: string) => {
       const guarded = await runWithActionRateLimit('rooms.createTrial', 1000, async () => {
         setError(null);
         try {
           const supabase = getSupabase();
-          const result = await apiCreateTrialSquad(supabase, name, {
-            friendIds,
-          });
+          const result = await apiCreateTrialSquad(supabase, name, {});
           invalidateReadCache('rooms');
           invalidateReadCache('room-snapshot:');
           invalidateReadCache('squad');

@@ -9,10 +9,9 @@ export const launch = {
   soon: 'Coming Soon',
   soonNote:
     'Planned for future updates. These features are not available with your purchase today.',
-  plus: 'Friend discovery, fasting, recipes and workout plans',
+  plus: 'Partner Finder, fasting, recipes and workout plans',
   pro: 'Pro benefits, with your personal AI coach',
   recipes: '90+ recipe library, meal planner and grocery lists',
-  friends: 'Friend discovery and username requests',
   workouts: 'Workout routines and shared workouts',
   photos: 'Private progress photo vault on this device',
   coach: 'Personal AI Coach',

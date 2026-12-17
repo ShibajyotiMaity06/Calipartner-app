@@ -162,8 +162,7 @@ describe('Squad trial, pause, ownership transfer & soft prompt v1 flows', () => 
     }
   });
 
-  it('passes friend loading and retry through the real squad creation wrapper and lists every connection', async () => {
-    const retry = vi.fn();
+  it('creates a named squad without choosing members first', async () => {
     const base = {
       visible: true,
       isPlusOrPro: true,
@@ -171,43 +170,17 @@ describe('Squad trial, pause, ownership transfer & soft prompt v1 flows', () => 
       onOpenPaywall: vi.fn(),
       onJoinSquad: vi.fn(),
       onClose: vi.fn(),
-      onRetry: retry,
     };
     await act(async () => {
-      tree = create(<SquadConnectModal {...base} loading />);
-    });
-    expect(tree!.root.findByProps({ testID: 'squad-friends-loading' })).toBeDefined();
-    await act(async () => {
-      tree!.update(<SquadConnectModal {...base} error />);
+      tree = create(<SquadConnectModal {...base} />);
     });
     await act(async () => {
-      tree!.root.findByProps({ testID: 'squad-retry-friends' }).props.onPress();
+      tree!.root.findByProps({ testID: 'input-squad-name' }).props.onChangeText('New group');
     });
-    expect(retry).toHaveBeenCalledOnce();
-    const people = Array.from({ length: 5 }, (_, i) => ({
-      id: 'u' + i,
-      username: 'trail_' + i,
-      nickname: 'Friend ' + i,
-      relationship: 'friends' as const,
-      avatar_url: null,
-      request_id: 'req' + i,
-      is_public: false,
-      training_style: '',
-      bio: '',
-      instagram_handle: '',
-      website_url: '',
-    }));
     await act(async () => {
-      tree!.update(<SquadConnectModal {...base} friends={people} />);
+      await tree!.root.findByProps({ testID: 'btn-submit-create-squad' }).props.onPress();
     });
-    for (const person of people)
-      expect(tree!.root.findByProps({ testID: 'friend-chip-' + person.id })).toBeDefined();
-    await act(async () => {
-      tree!.root.findByProps({ testID: 'friend-chip-u4' }).props.onPress();
-    });
-    expect(
-      tree!.root.findByProps({ testID: 'friend-chip-u4' }).props.accessibilityState.checked,
-    ).toBe(true);
+    expect(base.onCreateSquad).toHaveBeenCalledWith('New group');
   });
 
   it('Screen 131: lets Free users start a no-card 7-day trial squad or switch to code/Pro', async () => {
@@ -253,7 +226,7 @@ describe('Squad trial, pause, ownership transfer & soft prompt v1 flows', () => 
     await act(async () => {
       await tree!.root.findByProps({ testID: 'btn-submit-create-squad' }).props.onPress();
     });
-    expect(startTrial).toHaveBeenCalledWith('Morning Crew', undefined);
+    expect(startTrial).toHaveBeenCalledWith('Morning Crew');
   });
 
   it('Screen 132: previews active codes for free join and paused codes for Pro ownership takeover', async () => {

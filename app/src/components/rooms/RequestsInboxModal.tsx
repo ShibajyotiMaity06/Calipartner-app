@@ -12,7 +12,6 @@ import {
   View,
 } from 'react-native';
 import { Text } from '@calipartner/ui';
-import { FriendRequests } from '@/components/friends/FriendRequests';
 import { Ionicons } from '@expo/vector-icons';
 import { t } from '@/i18n';
 import { fontSize, radius, spacing } from '@/theme/tokens';
@@ -148,17 +147,6 @@ export function RequestsInboxModal({
           />
           {/* List Content */}
           <ScrollView style={styles.listContainer} keyboardShouldPersistTaps="handled">
-            {visible ? (
-              <FriendRequests
-                tab={activeTab}
-                hideEmpty={
-                  (activeTab === 'incoming'
-                    ? incoming.length + incomingTransfers.length
-                    : outgoing.length + outgoingTransfers.length) > 0
-                }
-              />
-            ) : null}
-
             {activeTab === 'incoming' &&
               incomingTransfers.map((transfer) => {
                 const isActing = actingId === transfer.id;
@@ -323,9 +311,7 @@ export function RequestsInboxModal({
                         ? t('rooms.inboxModal.typeRoomInvitation')
                         : item.type === 'join_request'
                           ? t('rooms.inboxModal.typeJoinRequest')
-                          : item.type === 'partner_request'
-                            ? t('rooms.inboxModal.typePartnerRequest')
-                            : t('rooms.inboxModal.typeSharedMeal');
+                          : t('rooms.inboxModal.typeSharedMeal');
 
                     return (
                       <View
@@ -453,9 +439,7 @@ export function RequestsInboxModal({
                       ? t('rooms.inboxModal.typeRoomInvitation')
                       : item.type === 'join_request'
                         ? t('rooms.inboxModal.typeJoinRequest')
-                        : item.type === 'partner_request'
-                          ? t('rooms.inboxModal.typePartnerRequest')
-                          : t('rooms.inboxModal.typeSharedMeal');
+                        : t('rooms.inboxModal.typeSharedMeal');
 
                   const statusLabel =
                     item.status === 'pending'

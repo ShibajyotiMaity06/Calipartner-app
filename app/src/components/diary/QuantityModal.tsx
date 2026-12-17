@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -10,7 +11,15 @@ import {
   View,
 } from 'react-native';
 import { Button, Chip, Sheet, Text, NavigationIcon } from '@calipartner/ui';
-import { borders, colors, fonts, macroColors, radius, space } from '@calipartner/ui/v1/theme';
+import {
+  borders,
+  colors,
+  layout,
+  fonts,
+  macroColors,
+  radius,
+  space,
+} from '@calipartner/ui/v1/theme';
 import {
   applyNutrientCorrection,
   scaleNutrients,
@@ -93,7 +102,7 @@ export function QuantityModal({
   const [selectedSection, setSelectedSection] = useState<MealSection | null>(
     initialEntry?.meal_section ?? (requireMealChoice ? null : defaultSection),
   );
-  const [mealPickerOpen, setMealPickerOpen] = useState(false);
+  const [mealPickerOpen, setMealPickerOpen] = useState(requireMealChoice && !initialEntry);
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [nutritionDraft, setNutritionDraft] = useState<NutrientDraft | null>(null);
@@ -117,7 +126,7 @@ export function QuantityModal({
       }
       setNutritionDraft(null);
       setSaveFailed(false);
-      setMealPickerOpen(false);
+      setMealPickerOpen(requireMealChoice && !initialEntry);
       inFlight.current = false;
     }
   }, [
@@ -642,8 +651,16 @@ export function QuantityModal({
 
           {preview ? <AdvancedNutrition nutrients={preview} /> : null}
 
-          {/* Meal Section Picker (always expanded if requireMealChoice & not chosen, else toggleable via bottom pill) */}
-          {requireMealChoice || mealPickerOpen ? (
+          {saveFailed ? (
+            <Text style={styles.errorAlert} accessibilityRole="alert" testID="quantity-save-error">
+              {t('common.errorBody')}
+            </Text>
+          ) : null}
+        </ScrollView>
+
+        {/* Bottom Meal Selector + Primary Submit */}
+        <View style={styles.footerBar}>
+          {mealPickerOpen ? (
             <View style={styles.sectionPickerRow}>
               {MEAL_SECTIONS.map((sec) => {
                 const active = selectedSection === sec;
@@ -652,6 +669,7 @@ export function QuantityModal({
                     key={sec}
                     testID={`section-picker-${sec}`}
                     onPress={() => {
+                      Keyboard.dismiss();
                       setSelectedSection(sec);
                       setMealPickerOpen(false);
                     }}
@@ -671,25 +689,21 @@ export function QuantityModal({
             </View>
           ) : null}
 
-          {saveFailed ? (
-            <Text style={styles.errorAlert} accessibilityRole="alert" testID="quantity-save-error">
-              {t('common.errorBody')}
-            </Text>
-          ) : null}
-        </ScrollView>
-
-        {/* Bottom Meal Selector + Primary Submit */}
-        <View style={styles.footerBar}>
           <View style={styles.footerRow}>
             <Pressable
-              onPress={() => setMealPickerOpen((prev) => !prev)}
+              onPress={() => {
+                Keyboard.dismiss();
+                setMealPickerOpen((prev) => !prev);
+              }}
+              accessibilityState={{ expanded: mealPickerOpen, disabled: saving }}
+              disabled={saving}
               accessibilityRole="button"
               accessibilityLabel={currentMealLabel}
               style={({ pressed }) => [styles.mealDropdownBtn, pressed ? styles.pressedBg : null]}
               testID="btn-quantity-meal-picker"
             >
               <Text variant="label" style={styles.mealDropdownLabel}>
-                {`${currentMealLabel} ▾`}
+                {`${currentMealLabel} ${mealPickerOpen ? '▴' : '▾'}`}
               </Text>
             </Pressable>
 
@@ -968,7 +982,7 @@ const styles = StyleSheet.create({
     gap: space.sm,
   },
   sectionPill: {
-    minHeight: 40,
+    minHeight: layout.minTouchTarget,
     paddingHorizontal: space.md,
     borderRadius: radius.full,
     backgroundColor: colors.s1,

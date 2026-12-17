@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 const state = vi.hoisted(() => ({ get: vi.fn(), set: vi.fn() }));
 vi.mock('react-native', () => ({
   View: 'View',
+  Switch: 'Switch',
   ScrollView: 'ScrollView',
   StyleSheet: { create: (value: unknown) => value, hairlineWidth: 1 },
 }));
@@ -11,7 +12,7 @@ vi.mock('@calipartner/ui', async () => ({
   ...(await import('../../../../packages/ui/src/tokens')),
   Button: 'Button',
   Text: 'Text',
-  SwitchRow: 'SwitchRow',
+
   Sheet: 'Sheet',
 }));
 vi.mock('@expo/vector-icons', () => ({ Ionicons: 'Icon' }));
@@ -37,7 +38,7 @@ it('offers only weight and height controls; macros, steps, meals and workouts ca
     tree = create(<SquadVisibilityModal visible roomId="one" onClose={vi.fn()} />);
   });
   expect(
-    tree.root.findAllByType('SwitchRow' as React.ElementType).map((row) => row.props.testID),
+    tree.root.findAllByType('Switch' as React.ElementType).map((row) => row.props.testID),
   ).toEqual(['squad-share-weight', 'squad-share-height']);
   await act(async () =>
     tree.root.findByProps({ testID: 'squad-share-weight' }).props.onValueChange(true),

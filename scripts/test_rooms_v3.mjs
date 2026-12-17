@@ -30,6 +30,17 @@ for (const f of (await readdir('supabase/migrations')).filter((f) => f.endsWith(
       const { runFeedTests } = await import('./feed_cases.mjs');
       await runFeedTests(db);
     }
+    if (f === '20261217000001_squad_contacts_and_direct_messaging.sql') {
+      // Verify the old grants on their own schema and exercise the upgrade with populated rows.
+      const { runFriendSharingTests } = await import('./friend_sharing_cases.mjs');
+      await runFriendSharingTests(db);
+      const { runFriendTests } = await import('./friends_cases.mjs');
+      await runFriendTests(db);
+      const { runSocialDiscoveryTests } = await import('./social_discovery_cases.mjs');
+      await runSocialDiscoveryTests(db);
+
+      await db.exec("reset role;select set_config('request.jwt.claims','',false)");
+    }
     await db.exec(await readFile(`supabase/migrations/${f}`, 'utf8'));
     migrations++;
   } catch (error) {
@@ -47,8 +58,6 @@ if (unprotected.length)
 console.log('PASS All public tables enable RLS and have an explicit policy');
 const { runRoomTests } = await import('./rooms_v3_cases.mjs');
 try {
-  const { runFriendSharingTests } = await import('./friend_sharing_cases.mjs');
-  await runFriendSharingTests(db);
   const { runSubscriptionAndReferralReleaseTests } =
     await import('./subscription_release_cases.mjs');
   await runSubscriptionAndReferralReleaseTests(db);
@@ -103,10 +112,6 @@ try {
   const { runLoggingSettingsTests } = await import('./logging_settings_cases.mjs');
   await runLoggingSettingsTests(db);
   await runRoomTests(db);
-  const { runFriendTests } = await import('./friends_cases.mjs');
-  await runFriendTests(db);
-  const { runSocialDiscoveryTests } = await import('./social_discovery_cases.mjs');
-  await runSocialDiscoveryTests(db);
   const { runFoodCaptureTests } = await import('./food_capture_cases.mjs');
   await runFoodCaptureTests(db);
   const { runPushDeliveryTests } = await import('./push_delivery_cases.mjs');

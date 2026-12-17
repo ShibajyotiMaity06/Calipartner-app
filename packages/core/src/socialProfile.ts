@@ -1,6 +1,3 @@
-export const FREE_FRIEND_REQUESTS_PER_WEEK = 3;
-export const FRIEND_REQUEST_WINDOW_DAYS = 7;
-
 export interface SocialProfileDraft {
   bio: string;
   training_style: string;
@@ -8,29 +5,13 @@ export interface SocialProfileDraft {
   website_url: string;
   is_public: boolean;
 }
-export type SocialRelationship = 'self' | 'none' | 'incoming' | 'outgoing' | 'friends';
 export interface SocialProfile extends SocialProfileDraft {
   edited_at?: string | null;
   id: string;
   username: string;
   nickname: string;
   avatar_url: string | null;
-  relationship: SocialRelationship;
-  request_id: string | null;
 }
-export interface FriendRequestQuota {
-  premium: boolean;
-  sent: number;
-  remaining: number | null;
-  resets_at: string | null;
-}
-export interface FriendInbox {
-  incoming: SocialProfile[];
-  outgoing: SocialProfile[];
-  friends: SocialProfile[];
-  quota: FriendRequestQuota;
-}
-export type FriendAction = 'accept' | 'decline' | 'cancel' | 'remove';
 
 export function normalizeSocialQuery(value: string): string {
   return value.trim().replace(/^@/, '').toLowerCase();
@@ -64,28 +45,4 @@ export function validateSocialProfile(input: SocialProfileDraft): {
     }
   }
   return { valid: true };
-}
-
-/** Calendar-independent UTC window prevents timezone changes from refilling the allowance. */
-export function friendRequestQuota(
-  sentAt: readonly string[],
-  premium: boolean,
-  now = new Date(),
-): FriendRequestQuota {
-  const start = now.getTime() - FRIEND_REQUEST_WINDOW_DAYS * 86400000;
-  const recent = sentAt
-    .map(Date.parse)
-    .filter((at) => Number.isFinite(at) && at > start && at <= now.getTime());
-  return {
-    premium,
-    sent: recent.length,
-    remaining: premium ? null : Math.max(0, FREE_FRIEND_REQUESTS_PER_WEEK - recent.length),
-    resets_at:
-      !premium && recent.length >= FREE_FRIEND_REQUESTS_PER_WEEK
-        ? new Date(
-            recent.sort((a, b) => b - a)[FREE_FRIEND_REQUESTS_PER_WEEK - 1]! +
-              FRIEND_REQUEST_WINDOW_DAYS * 86400000,
-          ).toISOString()
-        : null,
-  };
 }

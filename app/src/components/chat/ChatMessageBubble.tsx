@@ -202,7 +202,7 @@ export function ChatMessageBubble({
           onPress={() => message.sender_id && onPressMember?.(message.sender_id)}
           accessibilityRole={onPressMember ? 'button' : undefined}
           accessibilityLabel={
-            onPressMember ? t('friendSharing.options', { name: senderName }) : senderName
+            onPressMember ? t('member.options', { name: senderName }) : senderName
           }
           testID={`chat-member-${message.id}`}
         >

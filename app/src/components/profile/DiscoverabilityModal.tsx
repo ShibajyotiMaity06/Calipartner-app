@@ -20,7 +20,7 @@ import { getDb } from '@/db';
 import { useTargets } from '@/hooks/useTargets';
 import { t } from '@/i18n';
 import { getSupabase } from '@/lib/supabase';
-import { loadSocialProfile } from '@/services/friendsService';
+import { loadSocialProfile } from '@/services/socialProfileService';
 
 export interface DiscoverabilityModalProps {
   visible: boolean;

@@ -6,6 +6,7 @@ vi.mock('react-native', async () => {
   const actual = await vi.importActual<Record<string, unknown>>('react-native');
   return {
     ...actual,
+    AppState: { currentState: 'active', addEventListener: () => ({ remove: vi.fn() }) },
     Modal: ({ visible, children }: { visible?: boolean; children?: React.ReactNode }) =>
       visible ? React.createElement('Modal', null, children) : null,
     TextInput: (props: Record<string, unknown>) => React.createElement('TextInput', props),
@@ -33,16 +34,14 @@ const stableRoomsResult = {
 };
 const browseMock = vi.fn();
 const passMock = vi.fn();
-const likeMock = vi.fn();
+let contacts: Array<{ id: string; nickname: string; username: string }> = [];
+const search = vi.fn();
+vi.mock('@/services/socialProfileService', () => ({
+  searchSocialProfiles: (...args: unknown[]) => search(...args),
+}));
+vi.mock('@/services/foodService', () => ({ generateClientUuid: () => 'client-id' }));
 const listDirectThreadsMock = vi.fn();
 const startThread = vi.fn();
-const friends = vi.hoisted(() => ({
-  inbox: { friends: [] as Array<{ id: string; nickname: string; username: string }> },
-  loading: false,
-  error: null as string | null,
-  refresh: vi.fn(),
-}));
-vi.mock('@/hooks/useFriends', () => ({ useFriends: () => friends }));
 const listDirectMessagesMock = vi.fn();
 const sendDirectMessageMock = vi.fn();
 const markReadMock = vi.fn();
@@ -55,10 +54,7 @@ vi.mock('expo-router', () => ({
     canGoBack: () => true,
   }),
   useFocusEffect: (cb: () => void) => {
-    React.useEffect(() => {
-      cb();
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    React.useEffect(cb, [cb]);
   },
 }));
 
@@ -89,10 +85,10 @@ vi.mock('@/services/chatService', () => ({
 vi.mock('@/services/partnerFinderService', () => ({
   browsePartnerFinder: (...args: unknown[]) => browseMock(...args),
   passPartnerCandidate: (...args: unknown[]) => passMock(...args),
-  likePartnerCandidate: (...args: unknown[]) => likeMock(...args),
 }));
 
 vi.mock('@/services/directMessageService', () => ({
+  listSquadContacts: async () => contacts,
   getOrCreateDirectThread: (...args: unknown[]) => startThread(...args),
   listDirectThreads: (...args: unknown[]) => listDirectThreadsMock(...args),
   listDirectMessages: (...args: unknown[]) => listDirectMessagesMock(...args),
@@ -110,8 +106,7 @@ async function flush() {
 describe('Partner Finder & Messages v1 (108-114)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    friends.inbox.friends = [];
-    friends.error = null;
+    contacts = [];
     markReadMock.mockResolvedValue(undefined);
   });
 
@@ -134,8 +129,6 @@ describe('Partner Finder & Messages v1 (108-114)', () => {
           interests: ['Running', 'Strength', 'Football'],
           languages: ['English'],
           schedule_text: 'Weekdays, 6:30–8:00 PM',
-          relationship: 'none',
-          request_id: null,
         },
       ],
     });
@@ -168,7 +161,7 @@ describe('Partner Finder & Messages v1 (108-114)', () => {
     expect(sheet.props.visible).toBe(true);
   });
 
-  it('shows 111 match modal on mutual like and navigates to DM thread', async () => {
+  it('opens a private thread directly from Partner Finder', async () => {
     browseMock.mockResolvedValue({
       locked: false,
       viewerName: 'Priya',
@@ -187,12 +180,10 @@ describe('Partner Finder & Messages v1 (108-114)', () => {
           interests: ['Running'],
           languages: ['English'],
           schedule_text: 'Weekdays, 6:30–8:00 PM',
-          relationship: 'incoming',
-          request_id: 'req-1',
         },
       ],
     });
-    likeMock.mockResolvedValue({ matched: true, threadId: 'thread-123' });
+    startThread.mockResolvedValue('thread-123');
 
     let tree!: ReactTestRenderer;
     await act(async () => {
@@ -200,15 +191,12 @@ describe('Partner Finder & Messages v1 (108-114)', () => {
     });
     await flush();
 
-    const likeBtn = tree.root.findByProps({ testID: 'partner-finder-like' });
+    const likeBtn = tree.root.findByProps({ testID: 'partner-finder-message' });
     await act(async () => {
       await likeBtn.props.onPress();
     });
 
-    const sendMsgBtn = tree.root.findByProps({ testID: 'partner-match-send-message' });
-    await act(async () => {
-      sendMsgBtn.props.onPress();
-    });
+    expect(startThread).toHaveBeenCalledWith('partner-jack', 'partner_finder');
     expect(pushMock).toHaveBeenCalledWith('/messages/thread-123');
   });
 
@@ -233,8 +221,8 @@ describe('Partner Finder & Messages v1 (108-114)', () => {
     expect(pushMock).toHaveBeenCalledWith('/paywall');
   });
 
-  it('shows all five accepted contacts without threads, creates nothing on load, and retries on an explicit tap', async () => {
-    friends.inbox.friends = Array.from({ length: 5 }, (_, i) => ({
+  it('shows all five squad contacts without threads, creates nothing on load, and retries on an explicit tap', async () => {
+    contacts = Array.from({ length: 5 }, (_, i) => ({
       id: 'u' + i,
       nickname: 'Friend ' + i,
       username: 'trail_' + i,
@@ -245,18 +233,18 @@ describe('Partner Finder & Messages v1 (108-114)', () => {
     await act(async () => {
       tree = create(<MessagesInboxV1Screen />);
     });
-    for (const person of friends.inbox.friends)
-      expect(tree.root.findByProps({ testID: 'direct-friend-' + person.id })).toBeDefined();
+    for (const person of contacts)
+      expect(tree.root.findByProps({ testID: 'direct-contact-' + person.id })).toBeDefined();
     expect(JSON.stringify(tree.toJSON())).not.toContain('No conversations yet');
     expect(startThread).not.toHaveBeenCalled();
-    const press = () => tree.root.findByProps({ testID: 'direct-friend-u3' }).props.onPress();
+    const press = () => tree.root.findByProps({ testID: 'direct-contact-u3' }).props.onPress();
     await act(async () => {
       press();
       press();
     });
     expect(startThread).toHaveBeenCalledOnce();
-    expect(startThread).toHaveBeenCalledWith('u3', 'friends');
-    expect(tree.root.findByProps({ testID: 'open-friend-error' })).toBeDefined();
+    expect(startThread).toHaveBeenCalledWith('u3', 'squad');
+    expect(tree.root.findByProps({ testID: 'open-contact-error' })).toBeDefined();
     await act(async () => {
       press();
     });
@@ -264,8 +252,38 @@ describe('Partner Finder & Messages v1 (108-114)', () => {
     await act(async () => tree.unmount());
   });
 
+  it('searches by handle outside the squad and opens a DM only when selected', async () => {
+    vi.useFakeTimers();
+    let tree!: ReactTestRenderer;
+    listDirectThreadsMock.mockResolvedValue([]);
+    startThread.mockResolvedValue('thread-new');
+    search.mockResolvedValue({ data: [{ id: 'new', username: 'runner_1', nickname: 'Run' }] });
+    try {
+      await act(async () => {
+        tree = create(<MessagesInboxV1Screen />);
+      });
+      await act(async () => {
+        tree.root
+          .findByProps({ testID: 'messages-search-input' })
+          .props.onChangeText(' @Runner_1 ');
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(350);
+      });
+      expect(search).toHaveBeenCalledWith({}, expect.anything(), 'user-1', 'runner_1', true);
+      expect(startThread).not.toHaveBeenCalled();
+      await act(async () => {
+        await tree.root.findByProps({ testID: 'direct-contact-new' }).props.onPress();
+      });
+      expect(startThread).toHaveBeenCalledWith('new', 'username');
+      expect(pushMock).toHaveBeenCalledWith('/messages/thread-new');
+    } finally {
+      await act(async () => tree.unmount());
+      vi.useRealTimers();
+    }
+  });
   it('renders 113 Messages inbox Direct and Squads tabs', async () => {
-    friends.inbox.friends = [{ id: 'partner-jack', nickname: 'Jack', username: 'jack27' }];
+    contacts = [{ id: 'partner-jack', nickname: 'Jack', username: 'jack27' }];
     listDirectThreadsMock.mockResolvedValue([
       {
         thread_id: 'thread-1',
@@ -288,7 +306,7 @@ describe('Partner Finder & Messages v1 (108-114)', () => {
 
     const directBlob = JSON.stringify(tree.toJSON());
     expect(directBlob).toContain('Jack');
-    expect(directBlob).not.toContain('direct-friend-partner-jack');
+    expect(directBlob).not.toContain('direct-contact-partner-jack');
     expect(directBlob).toContain(
       'Direct messages are between two people. Squad chats stay inside each squad.',
     );
@@ -306,6 +324,38 @@ describe('Partner Finder & Messages v1 (108-114)', () => {
     expect(JSON.stringify(tree.toJSON())).toContain('Morning Crew');
   });
 
+  it('acknowledges each new incoming message once while a conversation is open', async () => {
+    vi.useFakeTimers();
+    let tree!: ReactTestRenderer;
+    try {
+      const detail = {
+        thread_id: 't',
+        matched_via: 'squad',
+        partner: { id: 'u', nickname: 'Jo', username: 'jo3' },
+        messages: [{ id: 'first', sender_id: 'u', body: 'Hello' }],
+      };
+      listDirectMessagesMock.mockResolvedValue(detail);
+      await act(async () => {
+        tree = create(<DirectMessageThreadV1Screen threadId="t" />);
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(8000);
+      });
+      expect(markReadMock).toHaveBeenCalledTimes(1);
+      listDirectMessagesMock.mockResolvedValue({
+        ...detail,
+        messages: [{ id: 'second', sender_id: 'u', body: 'Hi again' }],
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(8000);
+      });
+      expect(markReadMock).toHaveBeenCalledTimes(2);
+      expect(JSON.stringify(tree.toJSON())).toContain('Hi again');
+    } finally {
+      await act(async () => tree?.unmount());
+      vi.useRealTimers();
+    }
+  });
   it('renders 114 DM thread and sends a message', async () => {
     listDirectMessagesMock.mockResolvedValue({
       thread_id: 'thread-1',
@@ -353,7 +403,11 @@ describe('Partner Finder & Messages v1 (108-114)', () => {
       await sendBtn.props.onPress();
     });
 
-    expect(sendDirectMessageMock).toHaveBeenCalledWith('thread-1', 'Training evenings too');
+    expect(sendDirectMessageMock).toHaveBeenCalledWith(
+      'thread-1',
+      'Training evenings too',
+      'client-id',
+    );
     expect(JSON.stringify(tree.toJSON())).toContain('Training evenings too');
   });
 });

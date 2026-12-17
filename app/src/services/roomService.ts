@@ -93,18 +93,14 @@ export async function createRoom(
   name: string,
   deviceHash?: string,
   clientId = generateClientUuid(),
-  friendIds?: string[],
 ): Promise<{ room_id: string; name: string; code: string; role: string; state: string }> {
   const hash = deviceHash ?? (await getOrGenerateDeviceHash());
   try {
-    const { data, error } = await client.rpc(
-      friendIds ? 'create_squad_with_friends' : 'create_room_v3',
-      {
-        p_client_id: clientId,
-        p_name: name,
-        ...(friendIds ? { p_friend_ids: friendIds } : { p_device_hash: hash }),
-      },
-    );
+    const { data, error } = await client.rpc('create_room_v3', {
+      p_client_id: clientId,
+      p_name: name,
+      p_device_hash: hash,
+    });
     if (error) throw parseRoomError(error);
 
     return data;
@@ -754,7 +750,6 @@ export async function createTrialSquad(
     roomId?: string;
     trialId?: string;
     deviceHash?: string;
-    friendIds?: string[];
   },
 ): Promise<{ room_id: string; name: string; code: string; role: string; state: string }> {
   try {
@@ -764,7 +759,6 @@ export async function createTrialSquad(
       p_trial_id: options?.trialId ?? generateClientUuid(),
       p_name: name,
       p_device_hash: hash,
-      p_friend_ids: options?.friendIds ?? null,
     });
     if (error) throw parseRoomError(error);
     return data as { room_id: string; name: string; code: string; role: string; state: string };

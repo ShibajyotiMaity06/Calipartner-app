@@ -63,9 +63,7 @@ it('uses actual pair and 20-person counts, opens the selected squad and scrolls 
     pathname: '/(tabs)/room',
     params: { action: 'create', returnTo: 'home' },
   });
-  renderer.root.findByProps({ testID: 'home-open-friends' }).props.onPress();
-  expect(state.push).toHaveBeenLastCalledWith('/friends?tab=connections');
-  expect(state.push).toHaveBeenCalledTimes(3);
+  expect(state.push).toHaveBeenCalledTimes(2);
 });
 it('shows empty, loading and retry states without inventing a squad', async () => {
   const retry = vi.fn();
@@ -168,7 +166,7 @@ it('limits even a long fling to one card and lets the next gesture advance one m
   expect(renderer.root.findAllByType('EditSquadName' as React.ElementType)).toHaveLength(0);
 });
 
-it('supports navigating cards using left and right arrows beside the friends button', async () => {
+it('supports navigating cards using left and right arrows', async () => {
   await act(async () => {
     renderer = create(
       <HomeSquads rooms={rooms} loading={false} error={null} onRetry={vi.fn()} visible />,

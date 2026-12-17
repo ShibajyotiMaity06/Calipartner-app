@@ -20,7 +20,7 @@ export async function runChallengeTests(db) {
   await db.exec('begin');
   let count = 0;
   try {
-    for (let i = 1; i <= 3; i++) {
+    for (let i = 1; i <= 4; i++) {
       await db.query('insert into auth.users(id,email) values($1,$2)', [
         uid(i),
         `challenge_${i}@example.com`,
@@ -71,7 +71,27 @@ export async function runChallengeTests(db) {
       [cid(900), uid(1)],
     );
     await user(1);
+    assert.deepEqual((await scalar('select public.challenge_catalog()')).partners, []);
+    await admin();
+    // Both Free users must share a usable squad. An expired host plan cannot confer access.
+    await db.query(
+      "insert into public.entitlements(user_id,tier,period,source,status,period_end) values($1,'plus','annual','apple','paid',now()+interval '1 day') on conflict(user_id) do update set tier='plus',status='paid',period_end=now()+interval '1 day'",
+      [uid(4)],
+    );
+    await user(4);
+    const liveSquad = await scalar(
+      "select public.prepare_onboarding_pair_invite($1,'Challenge group')",
+      [cid(2)],
+    );
+    await user(2);
+    await scalar('select public.accept_onboarding_pair_invite($1)', [liveSquad.token]);
+    await admin();
+    const code = await scalar('select code from public.rooms where id=$1', [cid(2)]);
+    await user(1);
+    await scalar('select public.join_by_code($1)', [code]);
     const catalog = await scalar('select public.challenge_catalog()');
+    assert.ok(catalog.partners.some((p) => p.id === uid(2)));
+    assert.ok(!catalog.partners.some((p) => p.id === uid(3)));
     assert.ok(catalog.templates.length >= 11);
     assert.equal(catalog.plan, 'free');
     assert.deepEqual((await scalar('select public.challenge_home()')).items, []);

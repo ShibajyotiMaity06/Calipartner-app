@@ -205,7 +205,7 @@ it('builds actual static HTML, a separate private app shell, sitemap and share i
   expect(await chat.text()).toBe('asset:/app-shell.html');
   expect(chat.headers.get('Cache-Control')).toBe('no-store');
   const appPaths = [
-    '/friends?tab=connections',
+    '/discover?tab=squads',
     '/messages/demo',
     '/room',
     '/paywall',

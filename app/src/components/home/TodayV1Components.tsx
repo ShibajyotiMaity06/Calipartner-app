@@ -43,6 +43,8 @@ import { FastingTimerModal } from '@/components/fasting/FastingTimerModal';
 import { SquadMemberSheetV1 } from '@/components/rooms/SquadV1Components';
 import { WorkoutHubModal } from '@/components/workouts/WorkoutHubModal';
 import { useAuth } from '@/contexts/AuthContext';
+import { closeBrowserModalsThen, useBrowserModalBack } from '@/hooks/useBrowserModalBack';
+import { getOrCreateDirectThread } from '@/services/directMessageService';
 import { useFasting } from '@/hooks/useFasting';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
 import { useRoomActions } from '@/hooks/useRoomActions';
@@ -537,6 +539,7 @@ export function TodaySquadCardV1({
   const { isOnline } = useNetworkStatus();
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [activeMember, setActiveMember] = useState<RankedSquadMember | null>(null);
+  useBrowserModalBack(Boolean(activeMember), () => setActiveMember(null));
   const safeIndex = Math.min(selectedIndex, Math.max(0, rooms.length - 1));
   const room = rooms[safeIndex] ?? null;
 
@@ -803,30 +806,25 @@ export function TodaySquadCardV1({
         onClose={() => setActiveMember(null)}
         onCompare={(member) => {
           setActiveMember(null);
-          const selfOrOther =
-            members.find((m) => m.is_self && m.user_id !== member.user_id) ??
-            members.find((m) => m.user_id !== member.user_id);
-          if (selfOrOther) {
-            router.push(
-              `/squad/compare?room=${encodeURIComponent(room.id)}&left=${encodeURIComponent(
-                selfOrOther.user_id,
-              )}&right=${encodeURIComponent(member.user_id)}` as Href,
-            );
-          } else {
-            router.push({ pathname: '/(tabs)/room', params: { room: room.id } });
-          }
-        }}
-        onMessage={(member) => {
-          setActiveMember(null);
-          const handle = member.username ? `@${member.username} ` : '';
-          router.push({
-            pathname: '/(tabs)/room',
-            params: {
-              room: room.id,
-              tab: 'chat',
-              ...(handle ? { prefill: handle } : {}),
-            },
+          closeBrowserModalsThen(() => {
+            const selfOrOther =
+              members.find((m) => m.is_self && m.user_id !== member.user_id) ??
+              members.find((m) => m.user_id !== member.user_id);
+            if (selfOrOther) {
+              router.push(
+                `/squad/compare?room=${encodeURIComponent(room.id)}&left=${encodeURIComponent(
+                  selfOrOther.user_id,
+                )}&right=${encodeURIComponent(member.user_id)}` as Href,
+              );
+            } else {
+              router.push({ pathname: '/(tabs)/room', params: { room: room.id } });
+            }
           });
+        }}
+        onMessage={async (member) => {
+          const threadId = await getOrCreateDirectThread(member.user_id, 'squad');
+          setActiveMember(null);
+          closeBrowserModalsThen(() => router.push(`/messages/${threadId}` as Href));
         }}
       />
     </Card>

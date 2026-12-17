@@ -2,8 +2,8 @@ import React from 'react';
 import { useRouter } from 'expo-router';
 import { Text } from '@calipartner/ui';
 import { useAuth } from '@/contexts/AuthContext';
-import { useFriends } from '@/hooks/useFriends';
-import { SocialProfileEditor } from '@/components/friends/SocialProfileEditor';
+import { useSocialProfile } from '@/hooks/useSocialProfile';
+import { SocialProfileEditor } from '@/components/people/SocialProfileEditor';
 import { LoadingState } from '@/components/LoadingState';
 import { ErrorState } from '@/components/ErrorState';
 import { t } from '@/i18n';
@@ -15,20 +15,18 @@ export default function SocialProfileScreen() {
 
 function SocialProfileView() {
   const router = useRouter();
-  const friends = useFriends({ profileOnly: true });
+  const social = useSocialProfile();
   const close = () => (router.canGoBack() ? router.back() : router.replace('/me'));
-  if (!friends.signedIn) return <Text>{t('friends.signIn')}</Text>;
-  if (friends.loading) return <LoadingState />;
-  if (!friends.ownProfile)
-    return (
-      <ErrorState message={t('friends.genericError')} onRetry={() => void friends.refresh()} />
-    );
+  if (!social.signedIn) return <Text>{t('people.signIn')}</Text>;
+  if (social.loading) return <LoadingState />;
+  if (!social.ownProfile)
+    return <ErrorState message={t('people.genericError')} onRetry={() => void social.refresh()} />;
   return (
     <SocialProfileEditor
-      profile={friends.ownProfile}
-      busy={friends.busy}
+      profile={social.ownProfile}
+      busy={social.busy}
       onClose={close}
-      onSave={friends.save}
+      onSave={social.save}
     />
   );
 }

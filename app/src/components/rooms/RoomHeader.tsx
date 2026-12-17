@@ -5,6 +5,7 @@ import { Avatar, Button, Sheet, Text, homeLayout } from '@calipartner/ui';
 import {
   Badge,
   BellIcon,
+  ChatBubbleIcon,
   ChevronDownIcon,
   ChevronLeftIcon,
   CloseIcon,
@@ -43,6 +44,7 @@ export interface RoomHeaderProps {
   isWaiting?: boolean;
   onSelectSegment: (segment: RoomSegment) => void;
   onOpenInbox: () => void;
+  onOpenMessages?: () => void;
   onOpenSettings: () => void;
   onOpenPrivacy: () => void;
   onOpenProfile?: () => void;
@@ -64,6 +66,7 @@ export function RoomHeader({
   collapsed = false,
   onSelectSegment,
   onOpenInbox,
+  onOpenMessages,
   onOpenSettings,
   onOpenPrivacy,
   onOpenProfile: _onOpenProfile,
@@ -116,7 +119,7 @@ export function RoomHeader({
         {onBack ? (
           <IconButton
             icon={<ChevronLeftIcon size={18} color={colors.textHi} />}
-            accessibilityLabel={t('friends.back')}
+            accessibilityLabel={t('people.back')}
             onPress={onBack}
             testID="squad-chat-back"
           />
@@ -198,7 +201,12 @@ export function RoomHeader({
                   ]}
                   testID="btn-room-title-switcher"
                 >
-                  <V1Text variant="titleM" color="textHi" style={localStyles.flexShrink}>
+                  <V1Text
+                    variant="titleS"
+                    color="textHi"
+                    numberOfLines={2}
+                    style={localStyles.flexShrink}
+                  >
                     {currentRoom?.name ?? t('tabs.room')}
                   </V1Text>
                   <ChevronDownIcon size={18} color={colors.textMid} />
@@ -233,6 +241,14 @@ export function RoomHeader({
             </View>
 
             <View style={localStyles.iconGroup}>
+              {onOpenMessages && (
+                <IconButton
+                  icon={<ChatBubbleIcon size={18} color={colors.textHi} />}
+                  accessibilityLabel={t('messagesV1.title')}
+                  onPress={onOpenMessages}
+                  testID="btn-squad-messages"
+                />
+              )}
               {currentRoom?.state !== 'locked' || pendingRequestsCount > 0 ? (
                 <View style={localStyles.badgeAnchor}>
                   <IconButton

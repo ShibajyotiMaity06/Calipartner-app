@@ -76,6 +76,11 @@ export function CreateChallengeModal({
     };
   }, [template.id, tasks, userId, isOnline]);
   const paid = catalog.limits.custom;
+  const eligibleRooms = catalog.rooms.filter((r) => r.host && r.count > 2);
+  const selectedRoom = eligibleRooms.find((r) => r.id === room);
+  const candidates = catalog.partners.filter(
+    (p) => scope !== 'room' || selectedRoom?.member_ids?.includes(p.id),
+  );
   const max = catalog.limits.duration_max;
   const send = async () => {
     setBusy(true);
@@ -168,52 +173,46 @@ export function CreateChallengeModal({
                 {ct(scope === 'room' ? 'chooseRoom' : 'choosePartner')}
               </Text>
               {scope === 'room'
-                ? catalog.rooms
-                    .filter((r) => r.host && r.count > 2)
-                    .map((r) => (
-                      <CButton
-                        key={r.id}
-                        label={r.name}
-                        selected={room === r.id}
-                        onPress={() => {
-                          setRoom(r.id);
-                          setPartners([]);
-                        }}
-                        testID={`challenge-room-${r.id}`}
-                      />
-                    ))
+                ? eligibleRooms.map((r) => (
+                    <CButton
+                      key={r.id}
+                      label={r.name}
+                      selected={room === r.id}
+                      onPress={() => {
+                        setRoom(r.id);
+                        setPartners([]);
+                      }}
+                      testID={`challenge-room-${r.id}`}
+                    />
+                  ))
                 : null}
-              {catalog.partners
-                .filter(
-                  (p) =>
-                    scope !== 'room' ||
-                    catalog.rooms.find((r) => r.id === room)?.member_ids?.includes(p.id),
-                )
-                .map((p) => (
-                  <CButton
-                    key={p.id}
-                    label={p.nickname}
-                    selected={partners.includes(p.id)}
-                    onPress={() =>
-                      setPartners(
-                        scope === 'pair'
-                          ? [p.id]
-                          : partners.includes(p.id)
-                            ? partners.filter((id) => id !== p.id)
-                            : [...partners, p.id],
-                      )
-                    }
-                    testID={`challenge-partner-${p.id}`}
-                  />
-                ))}
-              {!catalog.partners.length && (
+              {candidates.map((p) => (
+                <CButton
+                  key={p.id}
+                  label={p.nickname || p.username}
+                  selected={partners.includes(p.id)}
+                  onPress={() =>
+                    setPartners(
+                      scope !== 'room'
+                        ? [p.id]
+                        : partners.includes(p.id)
+                          ? partners.filter((id) => id !== p.id)
+                          : [...partners, p.id],
+                    )
+                  }
+                  testID={`challenge-partner-${p.id}`}
+                />
+              ))}
+              {(scope === 'pair'
+                ? !candidates.length
+                : !eligibleRooms.length || (selectedRoom && candidates.length < 2)) && (
                 <>
-                  <Text style={cs.body}>{ct('noPartner')}</Text>
+                  <Text style={cs.body}>{ct(scope === 'room' ? 'noGroup' : 'noPartner')}</Text>
                   <CButton
                     label={ct('community')}
                     onPress={() => {
                       onClose();
-                      router.push('/friends' as never);
+                      router.push('/(tabs)/room' as never);
                     }}
                     testID="challenge-community"
                   />

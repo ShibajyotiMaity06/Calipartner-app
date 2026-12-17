@@ -21,7 +21,6 @@ import {
 
 const audienceChoices: { id: FeedAudience; label: string; icon: keyof typeof Ionicons.glyphMap }[] =
   [
-    { id: 'friends', label: 'Friends', icon: 'people-outline' },
     { id: 'squads', label: 'Squad', icon: 'shield-outline' },
     { id: 'community', label: 'Community', icon: 'globe-outline' },
   ];
@@ -54,7 +53,7 @@ function Composer() {
   const [caption, setCaption] = useState(() =>
     typeof params.prefill === 'string' ? params.prefill : '',
   );
-  const [audience, setAudience] = useState<FeedAudience>('friends');
+  const [audience, setAudience] = useState<FeedAudience>('squads');
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [shareProgress, setShareProgress] = useState(false);
   const [busy, setBusy] = useState(false);

@@ -52,7 +52,7 @@ const APP_SINGLE_ROUTES = new Set([
   'log',
   'chat',
   'feed',
-  'friends',
+  'discover',
   'settings',
   'companions',
   'fasting',

@@ -1,7 +1,8 @@
 import React from 'react';
-import { Card, Text, space } from '@calipartner/ui';
+import { Card, Text, space, colors, LockIcon } from '@calipartner/ui/v1';
+import { View } from 'react-native';
 import type { RankedSquadMember } from '@calipartner/core';
-import { MemberControls } from '@/components/friends/MemberControls';
+import { MemberControls } from '@/components/people/MemberControls';
 import { useAuth } from '@/contexts/AuthContext';
 import { t } from '@/i18n';
 import { SquadVisibilityControls } from './SquadVisibilityModal';
@@ -20,11 +21,16 @@ export function SquadMemberControls({
   const { user } = useAuth();
   if (!user) return null;
   const squad = (
-    <Card style={{ gap: space[3] }} testID="member-squad-sharing">
-      <Text variant="heading" accessibilityRole="header">
-        {t('friendSharing.squad')}
+    <Card style={{ gap: space.sm }} testID="member-squad-sharing">
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+        <LockIcon color={colors.textMid} size={space.lg} />
+        <Text variant="rowTitle" color="textHi" accessibilityRole="header">
+          {t('people.visibility')}
+        </Text>
+      </View>
+      <Text variant="meta" color="textMid">
+        {t('people.squadScope')}
       </Text>
-      <Text variant="bodyS">{t('friendSharing.squadInfo')}</Text>
       <SquadVisibilityControls key={user.id + ':' + roomId} roomId={roomId} />
     </Card>
   );

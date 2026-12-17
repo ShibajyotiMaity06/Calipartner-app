@@ -222,7 +222,7 @@ describe('CaliPartner Design System v1 — Tokens & Contrast', () => {
     expect(type.eyebrow.letterSpacing).toBe(1.7);
 
     expect(space.xxl).toBe(24);
-    expect(layout.screenPaddingX).toBe(24);
+    expect(layout.screenPaddingX).toBe(16);
     expect(layout.tabBarClearance).toBe(150);
     expect(radius.button).toBe(28);
     expect(radius.card).toBe(22);

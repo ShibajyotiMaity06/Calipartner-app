@@ -1,3 +1,4 @@
+import { getOrCreateDirectThread } from '@/services/directMessageService';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BackHandler,
@@ -21,7 +22,6 @@ import {
 import {
   evaluateTrialDayProgress,
   getCompanionDefinition,
-  roomCap,
   type CompanionId,
   type RankedSquadMember,
   type RoomMemberSnapshot,
@@ -32,7 +32,6 @@ import { useRoomSnapshot } from '@/hooks/useRoomSnapshot';
 import { useRoomActions } from '@/hooks/useRoomActions';
 import { useRoomRequests } from '@/hooks/useRoomRequests';
 import { useCompanion } from '@/hooks/useCompanion';
-import { useFriends } from '@/hooks/useFriends';
 import { useSubscription } from '@/hooks/useSubscription';
 import { useRoomChat } from '@/hooks/useRoomChat';
 import { OfflineRefreshPill } from '@/components/OfflineRefreshPill';
@@ -68,7 +67,7 @@ import {
   SquadCharacterDetailSheetV1,
   SquadLevelUpModalV1,
 } from '@/components/rooms/SquadCompanionAndXpV1';
-import { SquadJoinRequestsSheetV1 } from '@/components/friends/v1/SquadBrowseV1';
+import { SquadJoinRequestsSheetV1 } from '@/components/people/v1/SquadBrowseV1';
 import { secureStoreAdapter } from '@/lib/secureStore';
 import { setRoomCompanion } from '@/services/companionService';
 import {
@@ -110,7 +109,6 @@ export default function RoomScreen() {
   const { user, profile } = useAuth();
   const roomsHook = useRooms();
   const requests = useRoomRequests();
-  const friends = useFriends();
   const {
     hasActiveAccess,
     currentTier,
@@ -350,9 +348,8 @@ export default function RoomScreen() {
       squad.refresh(),
       activity.refresh(),
       requests.refresh(),
-      friends.refresh(),
     ]);
-  }, [activity, friends, refreshSnapshot, requests, roomsHook, squad]);
+  }, [activity, refreshSnapshot, requests, roomsHook, squad]);
 
   useEffect(() => {
     if (!waiting) return;
@@ -426,11 +423,7 @@ export default function RoomScreen() {
         currentRoom={room}
         allRooms={roomsHook.rooms}
         currentUserId={user?.id}
-        pendingRequestsCount={
-          requests.incoming.length +
-          (friends.inbox?.incoming.length ?? 0) +
-          (requests.incomingTransfers?.length ?? 0)
-        }
+        pendingRequestsCount={requests.incoming.length + (requests.incomingTransfers?.length ?? 0)}
         activeSegment={segment}
         chatUnreadCount={canChat ? preview.unreadCount : 0}
         typingText={segment === 'chat' ? chatTypingName : null}
@@ -443,6 +436,7 @@ export default function RoomScreen() {
         onOpenInbox={() => {
           setModal('inbox');
         }}
+        onOpenMessages={() => router.push('/(tabs)/chat' as Href)}
         onOpenSettings={() => {
           if (locked) return;
           setModal('settings');
@@ -540,7 +534,7 @@ export default function RoomScreen() {
               <Button
                 variant="secondary"
                 label={t('companionsV1.finderTabSquads')}
-                onPress={() => router.push('/friends?tab=squads' as Href)}
+                onPress={() => router.push('/discover?tab=squads' as Href)}
                 testID="open-squad-browse-modal"
               />
             </View>
@@ -730,10 +724,10 @@ export default function RoomScreen() {
             openComparePair(selfOrOther.user_id, member.user_id);
           }
         }}
-        onMessage={(member) => {
+        onMessage={async (member) => {
+          const threadId = await getOrCreateDirectThread(member.user_id, 'squad');
           setActiveMemberSheet(null);
-          setChatPrefill(`@${member.username} `);
-          selectSegment('chat');
+          closeBrowserModalsThen(() => router.push(`/messages/${threadId}` as Href));
         }}
       />
 
@@ -758,20 +752,9 @@ export default function RoomScreen() {
           visible
           onClose={closeEntry}
           isPlusOrPro={hasActiveAccess}
-          memberCap={roomCap(hasActiveAccess ? currentTier : 'free')}
-          friends={friends.inbox?.friends ?? []}
-          loading={friends.loading}
-          error={Boolean(friends.error)}
-          onRetry={() => void friends.refresh()}
-          onFindFriend={() => {
-            entryFromHome.current = false;
-            router.setParams({ returnTo: undefined });
-            setModal(null);
-            router.push('/friends?tab=connections' as Href);
-          }}
           onOpenPaywall={() => setModal('paywall')}
-          onStartTrialSquad={async (name, ids, companionId) => {
-            const result = await roomsHook.createTrialSquad(name, ids);
+          onStartTrialSquad={async (name, companionId) => {
+            const result = await roomsHook.createTrialSquad(name);
             if (result?.room_id && companionId && companionId !== 'ember') {
               await setRoomCompanion(result.room_id, companionId).catch(() => {});
               await roomsHook.refresh();
@@ -781,8 +764,8 @@ export default function RoomScreen() {
             setModal(null);
             return result;
           }}
-          onCreateSquad={async (name, ids, companionId) => {
-            const result = await roomsHook.createRoom(name, ids);
+          onCreateSquad={async (name, companionId) => {
+            const result = await roomsHook.createRoom(name);
             if (result?.room_id && companionId && companionId !== 'ember') {
               await setRoomCompanion(result.room_id, companionId).catch(() => {});
               await roomsHook.refresh();
@@ -957,9 +940,6 @@ export default function RoomScreen() {
           key={room.id + ':' + user?.id}
           visible
           roomId={room.id}
-          friends={friends.inbox?.friends ?? []}
-          loading={friends.loading}
-          error={Boolean(friends.error)}
           members={[profile?.username, ...members.map((member) => member.username)].filter(
             (v): v is string => Boolean(v),
           )}
@@ -970,10 +950,9 @@ export default function RoomScreen() {
                 request.type === 'invitation' &&
                 request.status === 'pending',
             )
-            .map((request) => request.recipient_id)
+            .map((request) => request.recipient_profile?.username)
             .filter((v): v is string => Boolean(v))}
           hostOnly={room.who_can_invite === 'host_only' && room.role !== 'host'}
-          onRetry={() => void friends.refresh()}
           onClose={closeEntry}
           onSearchUsers={requests.searchUsers}
           onSendInvitation={requests.sendInvitation}

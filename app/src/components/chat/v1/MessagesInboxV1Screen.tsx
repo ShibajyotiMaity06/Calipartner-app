@@ -16,8 +16,10 @@ import {
 } from '@calipartner/ui/v1';
 import { useAuth } from '@/contexts/AuthContext';
 import { getDb } from '@/db';
-import { matchesPerson } from '@/components/friends/personSearch';
-import { useFriends } from '@/hooks/useFriends';
+import { matchesPerson } from '@/components/people/personSearch';
+import type { SocialProfile } from '@calipartner/core';
+import { searchSocialProfiles } from '@/services/socialProfileService';
+import { listSquadContacts } from '@/services/directMessageService';
 import { useRooms } from '@/hooks/useRooms';
 import { t } from '@/i18n';
 import { getSupabase } from '@/lib/supabase';
@@ -48,7 +50,6 @@ export function MessagesInboxV1Screen(): React.JSX.Element {
 
 function Inbox({ owner }: { owner?: string }) {
   const router = useRouter();
-  const friends = useFriends();
   const opening = useRef(false);
   const focus = useRef(0);
   const [openingId, setOpeningId] = useState<string | null>(null);
@@ -56,7 +57,7 @@ function Inbox({ owner }: { owner?: string }) {
   const { rooms, loading: roomsLoading, error: roomsError, refresh } = useRooms();
 
   const [tab, setTab] = useState<'squads' | 'direct'>('direct');
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(true);
   const [query, setQuery] = useState('');
   const [directThreads, setDirectThreads] = useState<DirectThreadSummary[]>([]);
   const [directLoading, setDirectLoading] = useState(true);
@@ -65,6 +66,45 @@ function Inbox({ owner }: { owner?: string }) {
     Record<string, { text: string; date?: string; unread: number }>
   >({});
 
+  const [contacts, setContacts] = useState<SocialProfile[]>([]);
+  const [matches, setMatches] = useState<SocialProfile[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState(false);
+  const [attempt, retry] = useState(0);
+  const handle = query.trim().toLowerCase().replace(/^@/, '');
+  useFocusEffect(
+    useCallback(() => {
+      let current = true;
+      setSearchError(false);
+      setMatches([]);
+      setSearching(false);
+      if (!owner || tab !== 'direct' || !/^[a-z0-9_.]{3,20}$/.test(handle)) return;
+      setSearching(true);
+      const timer = setTimeout(
+        async () => {
+          try {
+            const result = await searchSocialProfiles(
+              await getDb(),
+              getSupabase(),
+              owner,
+              handle,
+              true,
+            );
+            if (current) setMatches(result.data);
+          } catch {
+            if (current) setSearchError(true);
+          } finally {
+            if (current) setSearching(false);
+          }
+        },
+        attempt > 0 ? 150 : 300,
+      );
+      return () => {
+        current = false;
+        clearTimeout(timer);
+      };
+    }, [owner, tab, handle, attempt]),
+  );
   const loadDirect = useCallback(async () => {
     if (!owner) {
       setDirectThreads([]);
@@ -74,8 +114,11 @@ function Inbox({ owner }: { owner?: string }) {
     setDirectLoading(true);
     setDirectError(null);
     try {
-      const rows = await listDirectThreads();
-      setDirectThreads(rows);
+      const [inbox, people] = await Promise.allSettled([listDirectThreads(), listSquadContacts()]);
+      setDirectThreads(inbox.status === 'fulfilled' ? inbox.value : []);
+      setContacts(people.status === 'fulfilled' ? people.value : []);
+      if (inbox.status === 'rejected' || people.status === 'rejected')
+        setDirectError(t('messagesV1.listFailed'));
     } catch {
       setDirectError(t('messagesV1.listFailed'));
     } finally {
@@ -147,10 +190,10 @@ function Inbox({ owner }: { owner?: string }) {
     );
   }, [directThreads, normalizedQuery]);
 
-  // An accepted friendship does not create a chat until someone opens it.
-  // Compare against every thread, including those filtered out of this search.
-  const started = new Set(directThreads.map((thread) => thread.partner_id));
-  const unstarted = (friends.inbox?.friends ?? []).filter(
+  const started = new Set(directThreads.map((d) => d.partner_id));
+  const unstarted = Array.from(
+    new Map([...contacts, ...matches].map((person) => [person.id, person])).values(),
+  ).filter(
     (person) =>
       !started.has(person.id) && matchesPerson(normalizedQuery, person.nickname, person.username),
   );
@@ -161,7 +204,10 @@ function Inbox({ owner }: { owner?: string }) {
     setOpeningId(partner);
     setOpenFailed(false);
     try {
-      const threadId = await getOrCreateDirectThread(partner, 'friends');
+      const threadId = await getOrCreateDirectThread(
+        partner,
+        contacts.some((c) => c.id === partner) ? 'squad' : 'username',
+      );
       if (current === focus.current) router.push(`/messages/${threadId}` as never);
     } catch {
       if (current === focus.current) setOpenFailed(true);
@@ -202,9 +248,22 @@ function Inbox({ owner }: { owner?: string }) {
         <View style={styles.searchWrap}>
           <Input
             value={query}
-            onChangeText={setQuery}
-            placeholder={t('messagesV1.searchPlaceholder')}
-            accessibilityLabel={t('messagesV1.searchPlaceholder')}
+            autoCorrect={false}
+            autoCapitalize="none"
+            onChangeText={(value) => {
+              retry(0);
+              setQuery(value);
+            }}
+            placeholder={t(
+              tab === 'direct'
+                ? 'rooms.inviteModal.searchPlaceholder'
+                : 'messagesV1.searchPlaceholder',
+            )}
+            accessibilityLabel={t(
+              tab === 'direct'
+                ? 'rooms.inviteModal.searchPlaceholder'
+                : 'messagesV1.searchPlaceholder',
+            )}
             testID="messages-search-input"
           />
         </View>
@@ -225,13 +284,13 @@ function Inbox({ owner }: { owner?: string }) {
         />
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
         {tab === 'direct' ? (
           <>
-            {directError || friends.error ? (
+            {directError || searchError ? (
               <Card>
                 <Text variant="meta" color={colors.danger} accessibilityRole="alert">
-                  {directError || t('friends.genericError')}
+                  {directError || t('common.errorBody')}
                 </Text>
                 <Pressable
                   accessibilityRole="button"
@@ -239,7 +298,7 @@ function Inbox({ owner }: { owner?: string }) {
                   style={styles.link}
                   onPress={() => {
                     void loadDirect();
-                    void friends.refresh();
+                    retry((n) => n + 1);
                   }}
                 >
                   <Text variant="label" color={colors.apricot}>
@@ -300,7 +359,7 @@ function Inbox({ owner }: { owner?: string }) {
                 variant="meta"
                 color={colors.danger}
                 accessibilityRole="alert"
-                testID="open-friend-error"
+                testID="open-contact-error"
               >
                 {t('messagesV1.openFailed')}
               </Text>
@@ -321,7 +380,7 @@ function Inbox({ owner }: { owner?: string }) {
                         accessibilityLabel={t('messagesV1.startChat', { name })}
                         onPress={() => void startConversation(person.id)}
                         style={[styles.threadRow, idx > 0 && styles.threadDivider]}
-                        testID={`direct-friend-${person.id}`}
+                        testID={`direct-contact-${person.id}`}
                       >
                         <View style={[styles.avatarCircle, styles.avatarMuted]}>
                           <Text variant="rowTitle" color={colors.textHi}>
@@ -343,29 +402,25 @@ function Inbox({ owner }: { owner?: string }) {
                 </Card>
               </>
             )}
-            {directLoading || friends.loading ? (
+            {directLoading || searching ? (
               <ActivityIndicator
                 style={styles.centerState}
                 color={colors.apricot}
                 accessibilityLabel={t('common.loading')}
               />
-            ) : !directError && !friends.error && !filteredDirect.length && !unstarted.length ? (
+            ) : !directError && !searchError && !filteredDirect.length && !unstarted.length ? (
               <Card>
                 <Text variant="body" color={colors.textMid}>
-                  {t(normalizedQuery ? 'community.noMatches' : 'messagesV1.emptyDirect')}
+                  {t(
+                    normalizedQuery
+                      ? handle.length < 3
+                        ? 'rooms.inviteModal.searchMinHint'
+                        : 'community.noMatches'
+                      : 'messagesV1.emptyDirect',
+                  )}
                 </Text>
               </Card>
             ) : null}
-            <Pressable
-              accessibilityRole="button"
-              style={styles.link}
-              testID="messages-open-friends"
-              onPress={() => router.push('/friends?tab=connections' as never)}
-            >
-              <Text variant="label" color={colors.apricot}>
-                {t('messagesV1.viewFriends')}
-              </Text>
-            </Pressable>
             <Text variant="micro" color={colors.textLo} style={styles.helperText}>
               {t('messagesV1.directHelper')}
             </Text>

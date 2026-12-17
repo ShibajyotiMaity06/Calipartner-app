@@ -200,17 +200,7 @@ try {
     (await rpc(b.c, 'accept_onboarding_pair_invite', { p_token: invitation.token })).room_id,
     room.room_id,
   );
-  const friend = crypto.randomUUID();
-  await rpc(a.c, 'send_friend_request', {
-    p_actor_id: a.id,
-    p_request_id: friend,
-    p_recipient_id: b.id,
-  });
-  await rpc(b.c, 'respond_friend_request', {
-    p_actor_id: b.id,
-    p_request_id: friend,
-    p_action: 'accept',
-  });
+  assert.ok((await rpc(a.c, 'squad_contacts')).some((person) => person.id === b.id));
   let home = await api(a.c, { action: 'home' });
   assert.equal(home.catalog.plan, 'free');
   assert.equal(home.items.length, 0);

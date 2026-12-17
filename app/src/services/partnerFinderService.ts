@@ -1,4 +1,3 @@
-import { t } from '@/i18n';
 import {
   DEFAULT_PARTNER_FILTERS,
   filterAndRankPartners,
@@ -8,20 +7,12 @@ import {
 } from '@calipartner/core';
 import { getDb } from '@/db';
 import { getSupabase } from '@/lib/supabase';
-import { loadFriendInbox, respondFriendRequest, sendFriendRequest } from './friendsService';
-import { getOrCreateDirectThread } from './directMessageService';
-import { invalidateRequestInboxes } from './requestInboxEvents';
 
 export type PartnerFinderBrowseResult = {
   candidates: PartnerCandidate[];
   viewerName: string;
   viewerCity: string | null;
   locked: boolean;
-};
-
-export type PartnerLikeResult = {
-  matched: boolean;
-  threadId: string | null;
 };
 
 export async function browsePartnerFinder(
@@ -66,33 +57,6 @@ export async function passPartnerCandidate(targetId: string): Promise<void> {
   const supabase = getSupabase();
   const { error } = await supabase.rpc('pass_partner_finder', { p_target_id: targetId });
   if (error) throw new Error(error.message || 'PARTNER_PASS_FAILED');
-}
-
-export async function likePartnerCandidate(
-  userId: string,
-  targetId: string,
-): Promise<PartnerLikeResult> {
-  const supabase = getSupabase();
-  const db = await getDb();
-  // A request may arrive after the candidate was fetched. Inbox rows identify
-  // the other person by id and the relationship itself by request_id.
-  const { data: inbox } = await loadFriendInbox(db, supabase, userId, true);
-  const incoming = inbox.incoming.find((person) => person.id === targetId);
-  if (incoming) {
-    if (!incoming.request_id) throw new Error(t('friends.actionUnconfirmed'));
-    await respondFriendRequest(db, userId, incoming.request_id, 'accept');
-  } else if (!inbox.friends.some((person) => person.id === targetId)) {
-    const result = await sendFriendRequest(db, userId, targetId);
-    const status = (result.data as { status?: string } | null)?.status;
-    if (status === 'pending') {
-      invalidateRequestInboxes();
-      return { matched: false, threadId: null };
-    }
-    if (status !== 'accepted') throw new Error(t('friends.actionUnconfirmed'));
-  }
-  invalidateRequestInboxes();
-  const threadId = await getOrCreateDirectThread(targetId, 'partner_finder').catch(() => null);
-  return { matched: true, threadId };
 }
 
 export async function updatePartnerFinderProfile(input: {

@@ -23,8 +23,6 @@ export interface PartnerCandidate {
   interests: string[];
   languages: string[];
   schedule_text: string;
-  relationship: 'none' | 'incoming' | 'outgoing' | 'friends';
-  request_id: string | null;
 }
 
 export const DEFAULT_PARTNER_FILTERS: PartnerFinderFilters = {
@@ -81,7 +79,6 @@ export function filterAndRankPartners(
 
   const score = (c: PartnerCandidate): number => {
     let pts = 0;
-    if (c.relationship === 'incoming') pts += 50;
     if (viewerGoal && c.goal === viewerGoal) pts += 30;
     if (filters.preferredTime !== 'either' && c.preferred_time === filters.preferredTime) pts += 15;
     if (c.distance_km !== null) pts += Math.max(0, 20 - Math.min(20, c.distance_km));

@@ -527,7 +527,7 @@ export const PAYWALL_TRIGGER_METADATA: Record<
     allowsTrial: false,
   },
   add_member_beyond_cap: {
-    title: 'Need room for more friends?',
+    title: 'Need room for more people?',
     subtitle: 'Host rooms with unlimited members on Pro.',
     suggestedTier: 'pro',
     allowsTrial: false,
@@ -546,7 +546,7 @@ export const PAYWALL_TRIGGER_METADATA: Record<
   },
   open_partner_finder: {
     title: 'Find Your Partner',
-    subtitle: 'Browse goal-aligned partners and send requests. Requires Plus.',
+    subtitle: 'Browse people with similar training goals and start a private chat.',
     suggestedTier: 'plus',
     allowsTrial: true,
   },
@@ -563,7 +563,7 @@ export const PAYWALL_TRIGGER_METADATA: Record<
     allowsTrial: true,
   },
   challenges: {
-    title: 'Seasonal & Friend Challenges',
+    title: 'Seasonal & Squad Challenges',
     subtitle: 'Compete in community and 1-on-1 challenges with CaliPartner Plus.',
     suggestedTier: 'plus',
     allowsTrial: true,

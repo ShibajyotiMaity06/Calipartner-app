@@ -40,6 +40,14 @@ export async function runPushDeliveryTests(db) {
       return decode(repeat('ab',32),'hex');
     end $$;
   `);
+  // Exercise the worker with an independent pending delivery, even on an otherwise idle database.
+  await db.exec(`
+    with recipient as (
+      insert into auth.users(id,email) values(gen_random_uuid(),'push-fixture@example.com') returning id
+    )
+    insert into public.push_notification_queue(user_id,notification_type,title,body)
+    select id,'weekly_summary','Weekly summary','Ready to review' from recipient;
+  `);
   await db.exec('set role service_role');
   assert.equal(
     (await db.query('select public.process_push_notifications_cron() as id')).rows[0].id,

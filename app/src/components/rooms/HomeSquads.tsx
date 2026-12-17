@@ -1,4 +1,3 @@
-import { Button } from '@calipartner/ui';
 import { useTheme as useAppearance } from '@calipartner/ui/theme';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -10,7 +9,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { useRouter, type Href } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { homeLayout, radius, space, Text, motion } from '@calipartner/ui';
 import { HomeSquadLeaderboard } from './HomeSquadLeaderboard';
@@ -168,20 +167,6 @@ export function HomeSquads({
               </Pressable>
             </View>
           )}
-          <Button
-            variant="tertiary"
-            fullWidth={false}
-            label={t('socialUpdate.addFriends')}
-            iconOnly
-            icon={
-              <Ionicons name="person-add-outline" size={homeLayout.iconSize} color={dark.textMid} />
-            }
-            onPress={() => router.push('/friends?tab=connections' as Href)}
-            style={styles.smallAction}
-            accessibilityRole="button"
-            accessibilityLabel={t('socialUpdate.addFriends')}
-            testID="home-open-friends"
-          />
         </View>
       </View>
       {loading && !rooms.length ? <Text>{t('common.loading')}</Text> : null}

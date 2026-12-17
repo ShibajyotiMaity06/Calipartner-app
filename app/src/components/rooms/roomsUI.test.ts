@@ -433,7 +433,6 @@ describe('Phase 5C — Room UI Presentation & Logic Tests', () => {
       it('provides neutral request type chips', () => {
         expect(en.rooms.inboxModal.typeRoomInvitation).toBe('Room invitation');
         expect(en.rooms.inboxModal.typeJoinRequest).toBe('Join request');
-        expect(en.rooms.inboxModal.typePartnerRequest).toBe('Partner request');
         expect(en.rooms.inboxModal.typeSharedMeal).toBe('Shared meal');
       });
 

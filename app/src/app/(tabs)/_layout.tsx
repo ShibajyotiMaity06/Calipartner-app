@@ -153,7 +153,7 @@ export default function TabsLayout() {
           const activeId = v1Tabs.some((tab) => tab.id === normalized) ? normalized : 'today';
 
           const handleTabPress = (tabId: string) => {
-            if (tabId === activeId) {
+            if (tabId === activeId && routeName !== 'chat') {
               const route = state.routes.find((r) => r.name === tabId);
               if (route) {
                 navigation.emit({

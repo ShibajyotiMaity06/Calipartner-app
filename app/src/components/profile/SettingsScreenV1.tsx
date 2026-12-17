@@ -397,13 +397,6 @@ export function SettingsScreenV1({ inTabs = false }: { inTabs?: boolean }) {
 
   const privacyRows: SettingsRowItem[] = [
     {
-      id: 'friend-sharing',
-      label: t('friendSharing.open'),
-      icon: <ProfileIcon size={18} color={colors.textMid} />,
-      onPress: () => router.push('/friends?tab=connections' as Href),
-      testID: 'settings-friend-sharing',
-    },
-    {
       id: 'squad-visibility',
       label: t('settingsV1.visibilityPerSquad'),
       value:

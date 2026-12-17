@@ -163,19 +163,17 @@ try {
     assert.equal(await page.getByTestId('btn-log-tile-focus').count(), 0);
     await page.screenshot({ path: '.cache/log-without-focus.png', fullPage: true });
     console.log('PASS Browser Log: current logging actions remain and Focus is absent');
-    await page.goto('http://127.0.0.1:8096/friends');
-    await page.getByTestId('friend-username-search').fill(b.username);
-    await page.getByText(`@${b.username}`, { exact: true }).first().click();
-    await page.getByTestId('send-friend-request').click();
-    await page.getByTestId('cancel-friend-request').waitFor();
-    const inbox = await rpc(b.c, 'get_friend_inbox');
-    assert.equal(inbox.incoming.length, 1);
-    await rpc(b.c, 'respond_friend_request', {
-      p_actor_id: b.id,
-      p_request_id: inbox.incoming[0].request_id,
-      p_action: 'accept',
-    });
-    console.log('PASS Browser friends: search and send reach recipient inbox');
+    await page.goto('http://127.0.0.1:8096/chat');
+    await page.getByTestId('messages-search-input').fill('@' + b.username);
+    await page.getByTestId('direct-contact-' + b.id).click();
+    await page.getByTestId('dm-composer-input').fill('Morning walk?');
+    await page.getByTestId('dm-send-button').click();
+    await page.getByText('Morning walk?', { exact: true }).waitFor();
+    const inbox = await rpc(b.c, 'list_direct_threads');
+    assert.ok(
+      inbox.some((thread) => thread.partner_id === a.id && thread.last_message === 'Morning walk?'),
+    );
+    console.log('PASS Private message reaches recipient inbox via username search');
     await page.goto('http://127.0.0.1:8096/progress?tab=challenges');
     await page.getByTestId('progress-challenges-view-create-btn').waitFor();
     await page.getByTestId('progress-challenges-view-create-btn').click();

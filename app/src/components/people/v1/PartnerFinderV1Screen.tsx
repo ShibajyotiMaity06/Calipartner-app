@@ -1,3 +1,4 @@
+import { getOrCreateDirectThread } from '@/services/directMessageService';
 import { MemberSheet } from '../MemberControls';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -19,7 +20,7 @@ import {
   ChevronLeftIcon,
   Chip,
   CloseIcon,
-  HeartIcon,
+  ChatBubbleIcon,
   LockIcon,
   IconButton,
   MoreDotsIcon,
@@ -37,13 +38,8 @@ import { OfflineRefreshPill } from '@/components/OfflineRefreshPill';
 import { useAuth } from '@/contexts/AuthContext';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
 import { t } from '@/i18n';
-import {
-  browsePartnerFinder,
-  likePartnerCandidate,
-  passPartnerCandidate,
-} from '@/services/partnerFinderService';
+import { browsePartnerFinder, passPartnerCandidate } from '@/services/partnerFinderService';
 import { PartnerFiltersSheetV1 } from './PartnerFiltersSheetV1';
-import { PartnerMatchV1Modal } from './PartnerMatchV1Modal';
 import { SquadBrowseViewV1 } from './SquadBrowseV1';
 
 export interface PartnerFinderV1ScreenProps {
@@ -64,18 +60,12 @@ export function PartnerFinderV1Screen({
   const [loading, setLoading] = useState(true);
   const [locked, setLocked] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [statusNotice, setStatusNotice] = useState<string | null>(null);
-  const [viewerName, setViewerName] = useState('You');
   const [candidates, setCandidates] = useState<PartnerCandidate[]>([]);
   const [filters, setFilters] = useState<PartnerFinderFilters>(DEFAULT_PARTNER_FILTERS);
   const [draftFilters, setDraftFilters] = useState<PartnerFinderFilters>(DEFAULT_PARTNER_FILTERS);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [profile, setProfile] = useState<PartnerCandidate | null>(null);
-  const [matchState, setMatchState] = useState<{
-    partnerName: string;
-    threadId: string | null;
-  } | null>(null);
 
   const handleBack = () => {
     if (onBack) {
@@ -97,7 +87,6 @@ export function PartnerFinderV1Screen({
       setError(null);
       try {
         const res = await browsePartnerFinder(userId, activeFilters);
-        setViewerName(res.viewerName);
         setLocked(res.locked);
         setCandidates(res.candidates);
       } catch (err) {
@@ -137,7 +126,7 @@ export function PartnerFinderV1Screen({
   const handlePass = async () => {
     if (!current || busy) return;
     setBusy(true);
-    setStatusNotice(null);
+
     const targetId = current.id;
     try {
       await passPartnerCandidate(targetId);
@@ -149,20 +138,15 @@ export function PartnerFinderV1Screen({
     }
   };
 
-  const handleLike = async () => {
+  const handleMessage = async () => {
     if (!current || busy) return;
     setBusy(true);
     setError(null);
-    setStatusNotice(null);
+
     const target = current;
     try {
-      const res = await likePartnerCandidate(userId, target.id);
-      setCandidates((prev) => prev.filter((item) => item.id !== target.id));
-      if (res.matched) {
-        setMatchState({ partnerName: target.nickname, threadId: res.threadId });
-      } else {
-        setStatusNotice(t('partnerFinderV1.requestSent'));
-      }
+      const thread = await getOrCreateDirectThread(target.id, 'partner_finder');
+      router.push(`/messages/${thread}` as never);
     } catch (err) {
       setError(err instanceof Error ? err.message : t('common.errorBody'));
     } finally {
@@ -208,15 +192,10 @@ export function PartnerFinderV1Screen({
       <Segmented
         options={[
           { value: 'people', label: t('companionsV1.finderTabPeople') },
-          { value: 'connections', label: t('community.friends') },
           { value: 'squads', label: t('companionsV1.finderTabSquads') },
         ]}
         value={finderTab}
-        onChange={(next) =>
-          next === 'connections'
-            ? router.push('/friends?tab=connections' as never)
-            : setFinderTab(next as 'people' | 'squads')
-        }
+        onChange={(next) => setFinderTab(next as 'people' | 'squads')}
         testID="partner-finder-mode-tabs"
       />
     </View>
@@ -348,20 +327,12 @@ export function PartnerFinderV1Screen({
 
         {isOnline === false ? (
           <View style={styles.noticeRow}>
-            <OfflineRefreshPill testID="friends-offline-pill" />
+            <OfflineRefreshPill testID="people-offline-pill" />
           </View>
         ) : error ? (
           <View style={styles.noticeRow}>
             <Text variant="meta" color={colors.danger}>
               {error}
-            </Text>
-          </View>
-        ) : null}
-
-        {statusNotice ? (
-          <View style={styles.noticeRow}>
-            <Text variant="meta" color={colors.apricot}>
-              {statusNotice}
             </Text>
           </View>
         ) : null}
@@ -372,14 +343,14 @@ export function PartnerFinderV1Screen({
               <View style={{ alignSelf: 'flex-end' }}>
                 <IconButton
                   icon={<MoreDotsIcon color={colors.textHi} />}
-                  accessibilityLabel={t('friendSharing.options', { name: current.nickname })}
+                  accessibilityLabel={t('member.options', { name: current.nickname })}
                   onPress={() => setProfile(current)}
                   testID="partner-profile-more"
                 />
               </View>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={t('friendSharing.options', { name: current.nickname })}
+                accessibilityLabel={t('member.options', { name: current.nickname })}
                 onPress={() => setProfile(current)}
                 testID="partner-profile-open"
                 style={styles.identityCenter}
@@ -484,14 +455,14 @@ export function PartnerFinderV1Screen({
               <CloseIcon size={24} color={colors.textHi} />
             </Pressable>
             <Pressable
-              onPress={() => void handleLike()}
+              onPress={() => void handleMessage()}
               disabled={busy}
               accessibilityRole="button"
-              accessibilityLabel={t('partnerFinderV1.likeAction')}
-              testID="partner-finder-like"
+              accessibilityLabel={t('people.message')}
+              testID="partner-finder-message"
               style={styles.likeBtn}
             >
-              <HeartIcon size={24} color={colors.onBrand} />
+              <ChatBubbleIcon size={24} color={colors.onBrand} />
             </Pressable>
           </View>
         ) : null}
@@ -499,6 +470,7 @@ export function PartnerFinderV1Screen({
 
       {profile && (
         <MemberSheet
+          canMessage
           id={profile.id}
           name={profile.nickname}
           onClose={() => setProfile(null)}
@@ -518,22 +490,6 @@ export function PartnerFinderV1Screen({
           setFiltersOpen(false);
         }}
         onClose={() => setFiltersOpen(false)}
-      />
-
-      <PartnerMatchV1Modal
-        visible={matchState !== null}
-        viewerName={viewerName}
-        partnerName={matchState?.partnerName ?? ''}
-        onSendMessage={() => {
-          const threadId = matchState?.threadId;
-          setMatchState(null);
-          if (threadId) {
-            router.push(`/messages/${threadId}` as never);
-          } else {
-            router.push('/(tabs)/chat');
-          }
-        }}
-        onKeepBrowsing={() => setMatchState(null)}
       />
     </ScreenWrapper>
   );

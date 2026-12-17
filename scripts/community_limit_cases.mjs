@@ -5,6 +5,8 @@ export async function runCommunityLimitTests(db) {
   await db.exec("reset role;select set_config('request.jwt.claims','',false);begin");
   try {
     await db.exec(`
+      -- Isolate these 1,000 candidates from the migrated profiles of earlier cases. This transaction rolls back.
+      update public.profiles set discoverable=false where discoverable;
       insert into auth.users(id,email)
       select ('ce280000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid,'limit'||i||'@example.com' from generate_series(1,1001) i;
       insert into public.profiles(id,username,nickname,date_of_birth,sex,height_cm,timezone)

@@ -139,6 +139,7 @@ vi.mock('@calipartner/ui/v1', async () => {
     TimerIcon: 'TimerIcon',
     TrashIcon: 'TrashIcon',
     UsersIcon: 'UsersIcon',
+    ChatBubbleIcon: 'ChatBubbleIcon',
     UtensilsIcon: 'UtensilsIcon',
   };
 });
@@ -246,7 +247,7 @@ vi.mock('@/db', () => ({
   getDb: vi.fn().mockResolvedValue({}),
 }));
 
-vi.mock('@/services/friendsService', () => ({
+vi.mock('@/services/socialProfileService', () => ({
   loadSocialProfile: vi.fn().mockResolvedValue({ data: { training_style: 'Gym' } }),
 }));
 
@@ -353,10 +354,6 @@ describe('You, Billing, Visibility, Search Everything & Quick Add v1', () => {
       tree!.root.findByProps({ testID: 'you-settings-button' }).props.onPress();
     });
     expect(mocks.routerPush).toHaveBeenCalledWith('/settings');
-    await act(async () => {
-      tree!.root.findByProps({ testID: 'you-explore-friends' }).props.onPress();
-    });
-    expect(mocks.routerPush).toHaveBeenCalledWith('/friends?tab=connections');
 
     mocks.tier = 'pro';
     await act(async () => {

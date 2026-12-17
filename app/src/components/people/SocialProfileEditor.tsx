@@ -64,17 +64,17 @@ export function SocialProfileEditor({
         >
           <Button
             variant="tertiary"
-            label={t('friends.close')}
+            label={t('people.close')}
             onPress={onClose}
             testID="close-social-editor"
           />
           <Text variant="title2" accessibilityRole="header">
-            {t('friends.editProfile')}
+            {t('people.editProfile')}
           </Text>
           <Text>@{profile.username}</Text>
           <PlanTextField
-            label={t('friends.bio')}
-            placeholder={t('friends.bioPlaceholder')}
+            label={t('people.bio')}
+            placeholder={t('people.bioPlaceholder')}
             value={draft.bio}
             onChangeText={(bio) => setDraft({ ...draft, bio })}
             maxLength={240}
@@ -92,7 +92,7 @@ export function SocialProfileEditor({
             testID="social-goal"
           />
           <PlanTextField
-            label={t('friends.instagram')}
+            label={t('people.instagram')}
             placeholder="@username"
             value={
               draft.instagram_handle
@@ -110,7 +110,7 @@ export function SocialProfileEditor({
             testID="social-instagram"
           />
           <SwitchRow
-            title={t('friends.publicLabel')}
+            title={t('people.publicLabel')}
             consequence={t('progressRefresh.publicDefault')}
             value={draft.is_public}
             onValueChange={(is_public) => setDraft({ ...draft, is_public })}
@@ -118,21 +118,21 @@ export function SocialProfileEditor({
           />
           {invalid ? (
             <Text accessibilityRole="alert" color={colors.danger}>
-              {t('friends.profileRules')}
+              {t('people.profileRules')}
             </Text>
           ) : null}
           {saveError ? (
             <Text accessibilityRole="alert" color={colors.danger}>
-              {t('friends.genericError')}
+              {t('people.genericError')}
             </Text>
           ) : null}
           <Button
-            label={t('friends.save')}
+            label={t('people.save')}
             disabled={busy}
             onPress={() => void save()}
             testID="save-social-profile"
           />
-          <Text variant="bodyS">{t('friends.savedLocally')}</Text>
+          <Text variant="bodyS">{t('people.savedLocally')}</Text>
         </ScrollView>
       </SafeAreaView>
     </Modal>

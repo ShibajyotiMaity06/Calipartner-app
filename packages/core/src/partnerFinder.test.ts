@@ -20,8 +20,7 @@ const makeCandidate = (overrides: Partial<PartnerCandidate> = {}): PartnerCandid
   interests: ['Running', 'Strength'],
   languages: ['English'],
   schedule_text: 'Weekdays, 6:30–8:00 PM',
-  relationship: 'none',
-  request_id: null,
+
   ...overrides,
 });
 
@@ -72,22 +71,21 @@ describe('Partner Finder deterministic matching', () => {
     expect(result.map((c) => c.id)).toEqual(['match']);
   });
 
-  it('ranks incoming requests and same-goal closer matches first', () => {
+  it('ranks same-goal closer matches first', () => {
     const result = filterAndRankPartners(
       [
-        makeCandidate({ id: 'far-bulk', goal: 'bulk', distance_km: 15, relationship: 'none' }),
-        makeCandidate({ id: 'near-cut', goal: 'cut', distance_km: 1.5, relationship: 'none' }),
+        makeCandidate({ id: 'far-bulk', goal: 'bulk', distance_km: 15 }),
+        makeCandidate({ id: 'near-cut', goal: 'cut', distance_km: 1.5 }),
         makeCandidate({
-          id: 'incoming',
+          id: 'middle',
           goal: 'maintain',
           distance_km: 8,
-          relationship: 'incoming',
         }),
       ],
       DEFAULT_PARTNER_FILTERS,
       'cut',
     );
-    expect(result.map((c) => c.id)).toEqual(['incoming', 'near-cut', 'far-bulk']);
+    expect(result.map((c) => c.id)).toEqual(['near-cut', 'middle', 'far-bulk']);
   });
 
   it('formats goal and preferred time badges cleanly', () => {

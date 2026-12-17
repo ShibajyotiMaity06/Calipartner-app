@@ -25,7 +25,7 @@ Use [the English listing](./store-listing.json) only for a release containing th
 
 Deploy both new SQL migrations in order and the paused `feed-api` function before publishing this app build. Apply migrations through the normal Supabase release process. No existing Feed records are deleted. Use a fresh iOS and Android development build to include the local ProgressReel module. An over-the-air JavaScript update alone cannot install it. Verify camera and gallery saves, reopening the vault, sharing to a real app and video playback on both platforms. Check the dates at 20 and 21 photos and verify that notes and weights are absent from the exported file.
 
-Friend progress is separate from squad sharing and the public bio. Both friends start with all progress categories off. A user can open Settings → Friends and sharing, select an accepted friend, choose fields and save. The friend can review the most recent 30 local calendar days. Removing or blocking the friend ends access. A new friendship starts private again.
+Squad progress is shared within the squad. Members control height and weight visibility per squad. Direct messages never grant progress access.
 
 ## Website release checks
 

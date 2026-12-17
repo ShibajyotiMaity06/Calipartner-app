@@ -1,3 +1,4 @@
+import type { SocialProfile } from '@calipartner/core';
 import { getSupabase } from '@/lib/supabase';
 import { generateClientUuid } from './foodService';
 
@@ -6,7 +7,7 @@ export type DirectThreadSummary = {
   partner_id: string;
   partner_name: string;
   partner_username: string;
-  matched_via: 'partner_finder' | 'friends';
+  matched_via: 'partner_finder' | 'username' | 'squad';
   created_at: string;
   last_message: string | null;
   last_message_at: string | null;
@@ -23,7 +24,7 @@ export type DirectMessageItem = {
 
 export type DirectThreadDetail = {
   thread_id: string;
-  matched_via: 'partner_finder' | 'friends';
+  matched_via: 'partner_finder' | 'username' | 'squad';
   created_at: string;
   partner: {
     id: string;
@@ -42,7 +43,7 @@ export async function listDirectThreads(): Promise<DirectThreadSummary[]> {
 
 export async function getOrCreateDirectThread(
   partnerId: string,
-  matchedVia: 'partner_finder' | 'friends' = 'partner_finder',
+  matchedVia: 'partner_finder' | 'username' | 'squad' = 'partner_finder',
 ): Promise<string> {
   const supabase = getSupabase();
   const { data, error } = await supabase.rpc('get_or_create_direct_thread', {
@@ -94,4 +95,10 @@ export async function markDirectThreadRead(threadId: string): Promise<void> {
   const supabase = getSupabase();
   const { error } = await supabase.rpc('mark_direct_thread_read', { p_thread_id: threadId });
   if (error) throw new Error(error.message || 'DM_READ_FAILED');
+}
+
+export async function listSquadContacts(): Promise<SocialProfile[]> {
+  const { data, error } = await getSupabase().rpc('squad_contacts');
+  if (error) throw new Error('CONTACTS_UNAVAILABLE');
+  return Array.isArray(data) ? data : [];
 }

@@ -20,8 +20,12 @@ describe('deepLinks & Notification Routing', () => {
     expect(resolveNotificationRoute({ url: '/(tabs)/focus?room=old' })).toBe('/(tabs)/today');
   });
   it('resolves explicit URL routes accurately', () => {
-    expect(resolveNotificationRoute({ url: '/friends', kind: 'friend_request' })).toBe('/friends');
-    expect(resolveNotificationRoute({ url: '/friends', kind: 'friend_accepted' })).toBe('/friends');
+    expect(resolveNotificationRoute({ url: '/friends', kind: 'friend_request' })).toBe(
+      '/(tabs)/today',
+    );
+    expect(resolveNotificationRoute({ url: '/friends', kind: 'friend_accepted' })).toBe(
+      '/(tabs)/today',
+    );
     expect(resolveNotificationRoute({ url: '/room' })).toBe('/(tabs)/room');
     expect(resolveNotificationRoute({ url: '/today' })).toBe('/(tabs)/today');
     expect(resolveNotificationRoute({ url: '/progress' })).toBe('/(tabs)/progress');

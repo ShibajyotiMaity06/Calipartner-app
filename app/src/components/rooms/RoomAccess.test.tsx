@@ -196,9 +196,6 @@ vi.mock('@/hooks/useRoomActions', () => ({ useRoomActions: () => ({}) }));
 vi.mock('@/hooks/useRoomRequests', () => ({
   useRoomRequests: () => ({ incoming: [], outgoing: [], refresh: state.refresh }),
 }));
-vi.mock('@/hooks/useFriends', () => ({
-  useFriends: () => ({ inbox: { incoming: [], friends: [] }, refresh: state.refresh }),
-}));
 vi.mock('@/hooks/useSubscription', () => ({
   useSubscription: () => ({
     hasActiveAccess: state.paid,
@@ -255,7 +252,7 @@ vi.mock('@/services/softPromptService', () => ({
   dismissTrialEndingUntilTomorrow: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock('@/components/rooms/SquadMemberPicker', () => ({ SquadMemberPicker: 'SquadMemberPicker' }));
-vi.mock('@/components/friends/MemberControls', () => ({ MemberControls: 'MemberControls' }));
+vi.mock('@/components/people/MemberControls', () => ({ MemberControls: 'MemberControls' }));
 vi.mock('@/components/rooms/SquadVisibilityModal', () => ({
   SquadVisibilityControls: 'SquadVisibilityControls',
   SquadVisibilityModal: 'SquadVisibilityModal',
@@ -362,12 +359,10 @@ it('opens the invite picker directly instead of sharing a code without a choice'
   await act(async () => {
     tree = create(<RoomScreen />);
   });
-  await act(async () =>
-    tree.root.findByProps({ testID: 'btn-squad-invite-friends' }).props.onPress(),
-  );
+  await act(async () => tree.root.findByProps({ testID: 'btn-squad-invite' }).props.onPress());
   const picker = tree.root.findByType('InviteUserModal' as React.ElementType);
   expect(picker.props.roomId).toBe('room');
-  expect(picker.props.friends).toEqual([]);
+  expect(picker.props).not.toHaveProperty('friends');
   expect(picker.props.hostOnly).toBe(false);
   expect(tree.root.findByProps({ testID: 'btn-squad-share-code' })).toBeDefined();
 });

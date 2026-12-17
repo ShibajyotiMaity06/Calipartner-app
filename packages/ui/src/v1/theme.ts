@@ -250,7 +250,7 @@ export const space = {
 /** Layout metrics on a 390 pt wide design canvas (Section 4). */
 export const layout = {
   designWidth: 390,
-  screenPaddingX: 24,
+  screenPaddingX: 16,
   sheetPaddingX: 20,
   floatingEdge: 20,
   floatingBottomOffset: 10,

@@ -5,7 +5,7 @@ export const publicSite = {
   email: 'shibajyoti.maity06@gmail.com',
   title: 'CaliPartner: Indian Calorie Tracker, Diet & Workout Partner',
   description:
-    'Track calories and macros for Indian meals, log workouts and review your progress. Share selected updates with a friend or coach using CaliPartner.',
+    'Track calories and macros for Indian meals, log workouts and review your progress. Join a squad or message a training partner privately with CaliPartner.',
   audience: 'Built for Indian food & fitness accountability.',
   trial: 'Personal tracking is free forever. Pro is an optional paid subscription.',
   browserHelp:
@@ -36,7 +36,7 @@ export const publicSite = {
       },
       {
         title: 'Room privacy and sharing',
-        body: 'Accepted friends can see the last 30 days of the progress categories you explicitly share with each one. Change access in Friends and sharing. Exported videos are copies outside your photo vault. Room members receive only the progress allowed by your sharing settings and membership. Review per-room privacy before sharing. Messages and media you post are visible to permitted room members. Blocking and reporting tools help manage interactions. Other people may retain information they have already seen or copied.',
+        body: 'Direct messages are visible to the two participants. Exported videos are copies outside your photo vault. Room members receive only the progress allowed by your sharing settings and membership. Review per-room privacy before sharing. Messages and media you post are visible to permitted room members. Blocking and reporting tools help manage interactions. Other people may retain information they have already seen or copied.',
       },
       {
         title: 'Feed posts and comments',

@@ -57,7 +57,7 @@ export const pages: PublicPage[] = [
       },
       {
         title: 'Keep each other going',
-        body: 'Create a solo squad or join one with friends. Share selected progress with a friend or trainer, even outside a squad.',
+        body: 'Start a squad or join by code. Track progress together and message someone privately by username.',
       },
       {
         title: 'Make movement part of your day',
@@ -85,7 +85,7 @@ export const pages: PublicPage[] = [
       },
       {
         title: 'How sharing works',
-        body: 'A friend can follow your workouts without seeing your weight. You choose which details to share with each accepted friend. Squad settings are separate.',
+        body: 'Choose whether to share height and weight in each squad. Sending a private message gives the recipient no extra access to your progress.',
       },
       {
         title: 'Your own goals',
@@ -107,7 +107,7 @@ export const pages: PublicPage[] = [
       },
       {
         title: 'Partner rooms — all plans',
-        body: 'Join a squad or start on your own. Choose which measurements, meals, workouts and habits each friend can see. Squad sharing has separate settings.',
+        body: 'Join a squad by code or accept an invitation. Pick squad members for challenges and message someone privately by username.',
       },
       {
         title: 'Workouts and GPS — Free tracking',

@@ -64,7 +64,7 @@ function formatRelativeTime(iso: string): string {
 }
 
 function audienceLabel(audience: FeedPost['audience']): string {
-  if (audience === 'friends') return t('feedPostV1.audienceFriends');
+  if (audience === 'friends') return t('feedPostV1.audiencePrivate');
   if (audience === 'community') return t('feedPostV1.audiencePublic');
   return t('feedPostV1.audienceSquad');
 }

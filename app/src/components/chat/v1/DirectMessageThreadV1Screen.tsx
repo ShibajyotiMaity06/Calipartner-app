@@ -1,7 +1,8 @@
-import { MemberSheet } from '@/components/friends/MemberControls';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { MemberSheet } from '@/components/people/MemberControls';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -10,7 +11,9 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { generateClientUuid } from '@/services/foodService';
+import { invalidateRequestInboxes } from '@/services/requestInboxEvents';
+import { useRouter, useFocusEffect } from 'expo-router';
 import {
   ArrowRightIcon,
   ChevronLeftIcon,
@@ -62,32 +65,85 @@ function Thread({ threadId, userId }: DirectMessageThreadV1ScreenProps & { userI
   const [sending, setSending] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await listDirectMessages(threadId);
-      setDetail(data);
-      void markDirectThreadRead(threadId).catch(() => undefined);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.errorBody'));
-    } finally {
-      setLoading(false);
-    }
-  }, [threadId]);
+  const sequence = useRef(0);
+  const pending = useRef<{ id: string; body: string } | null>(null);
+  const inFlight = useRef(false);
+  const readThrough = useRef<string | null>(null);
+  const load = useCallback(
+    async (quiet = false) => {
+      if (inFlight.current) return;
+      const key = ++sequence.current;
+      if (!quiet) {
+        setLoading(true);
+        setError(null);
+      }
+      try {
+        const data = await listDirectMessages(threadId);
+        if (key !== sequence.current) return;
+        setDetail(data);
+        const newest = data.messages[data.messages.length - 1];
+        if (newest && newest.sender_id !== userId && newest.id !== readThrough.current) {
+          void markDirectThreadRead(threadId)
+            .then(() => {
+              readThrough.current = newest.id;
+              invalidateRequestInboxes();
+            })
+            .catch(() => undefined);
+        }
+      } catch (err) {
+        if (key !== sequence.current) return;
+        if (
+          String(err).includes('DIRECT_MESSAGE_NOT_ALLOWED') ||
+          String(err).includes('THREAD_NOT_FOUND')
+        ) {
+          setDetail(null);
+          setError(t('people.chatUnavailable'));
+        } else if (!quiet) setError(t('common.errorBody'));
+      } finally {
+        if (key === sequence.current) setLoading(false);
+      }
+    },
+    [threadId, userId],
+  );
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  useFocusEffect(
+    useCallback(() => {
+      if (!userId) {
+        setLoading(false);
+        setError(t('people.chatUnavailable'));
+        return;
+      }
+      let active = !AppState.currentState || AppState.currentState === 'active';
+      if (active) void load();
+      const listener = AppState.addEventListener('change', (state) => {
+        active = state === 'active';
+        if (active) void load(true);
+        else sequence.current++;
+      });
+      const tick = setInterval(() => {
+        if (active) void load(true);
+      }, 8000);
+      return () => {
+        sequence.current++;
+        listener.remove();
+        clearInterval(tick);
+      };
+    }, [load, userId]),
+  );
 
   const handleSend = async () => {
     const trimmed = draft.trim();
-    if (!detail || !trimmed || sending) return;
+    if (!detail || !trimmed || sending || inFlight.current) return;
+    inFlight.current = true;
+    sequence.current++;
+    if (pending.current?.body !== trimmed)
+      pending.current = { body: trimmed, id: generateClientUuid() };
     setSending(true);
     setError(null);
     try {
-      const created = await sendDirectMessage(threadId, trimmed);
-      setDraft('');
+      const created = await sendDirectMessage(threadId, trimmed, pending.current.id);
+      pending.current = null;
+      setDraft((current) => (current.trim() === trimmed ? '' : current));
       setDetail((prev) =>
         prev
           ? {
@@ -102,6 +158,7 @@ function Thread({ threadId, userId }: DirectMessageThreadV1ScreenProps & { userI
     } catch (err) {
       setError(err instanceof Error ? err.message : t('common.errorBody'));
     } finally {
+      inFlight.current = false;
       setSending(false);
     }
   };
@@ -130,7 +187,7 @@ function Thread({ threadId, userId }: DirectMessageThreadV1ScreenProps & { userI
           <Pressable
             style={styles.headerIdentity}
             accessibilityRole="button"
-            accessibilityLabel={t('friendSharing.options', { name: partnerName })}
+            accessibilityLabel={t('member.options', { name: partnerName })}
             testID="dm-profile"
             disabled={!detail}
             onPress={() => setShowProfile(true)}
@@ -201,12 +258,16 @@ function Thread({ threadId, userId }: DirectMessageThreadV1ScreenProps & { userI
                   color={colors.danger}
                   style={styles.centerText}
                 >
-                  {t('common.errorBody')}
+                  {error === t('people.chatUnavailable') ? error : t('common.errorBody')}
                 </Text>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={t('common.retry')}
-                  onPress={() => void load()}
+                  onPress={() =>
+                    void (pending.current && draft.trim() === pending.current.body
+                      ? handleSend()
+                      : load())
+                  }
                   testID="dm-retry"
                   style={styles.retry}
                 >
