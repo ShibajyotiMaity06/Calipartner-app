@@ -352,6 +352,7 @@ export default function TodayScreen() {
           // coinBalance={coinBalance}
           onSearchPress={() => setSearchOpen(true)}
           onUpgradePress={() => router.push((isPro ? '/(tabs)/me' : '/paywall') as Href)}
+          onProfilePress={() => router.push('/(tabs)/me' as Href)}
         />
 
         {softPromptVariant ? (

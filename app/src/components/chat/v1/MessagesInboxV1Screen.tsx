@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import {
   Card,
   Input,
@@ -44,11 +44,19 @@ function formatRelativeTime(iso: string | null | undefined): string {
 }
 
 export function MessagesInboxV1Screen(): React.JSX.Element {
-  const { user } = useAuth();
-  return <Inbox key={user?.id ?? 'guest'} owner={user?.id} />;
+  const { user, profile } = useAuth();
+  const initial = (
+    profile?.nickname?.trim() ||
+    profile?.username?.trim() ||
+    user?.email?.trim() ||
+    'Y'
+  )
+    .charAt(0)
+    .toUpperCase();
+  return <Inbox key={user?.id ?? 'guest'} owner={user?.id} profileInitial={initial} />;
 }
 
-function Inbox({ owner }: { owner?: string }) {
+function Inbox({ owner, profileInitial }: { owner?: string; profileInitial: string }) {
   const router = useRouter();
   const opening = useRef(false);
   const focus = useRef(0);
@@ -230,18 +238,31 @@ function Inbox({ owner }: { owner?: string }) {
         <Text variant="displayL" color={colors.textHi}>
           {t('messagesV1.title')}
         </Text>
-        <Pressable
-          onPress={() => {
-            setSearchOpen((prev) => !prev);
-            if (searchOpen) setQuery('');
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={t('messagesV1.searchToggleLabel')}
-          testID="messages-search-toggle"
-          style={styles.searchBtn}
-        >
-          <SearchIcon size={18} color={colors.textHi} />
-        </Pressable>
+        <View style={styles.headerActions}>
+          <Pressable
+            onPress={() => {
+              setSearchOpen((prev) => !prev);
+              if (searchOpen) setQuery('');
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={t('messagesV1.searchToggleLabel')}
+            testID="messages-search-toggle"
+            style={styles.searchBtn}
+          >
+            <SearchIcon size={18} color={colors.textHi} />
+          </Pressable>
+          <Pressable
+            onPress={() => router.push('/(tabs)/me' as Href)}
+            accessibilityRole="button"
+            accessibilityLabel={t('tabs.me')}
+            style={({ pressed }) => [styles.profileBtn, pressed ? styles.profilePressed : null]}
+            testID="messages-profile-avatar"
+          >
+            <Text variant="buttonS" color="onBrand">
+              {profileInitial}
+            </Text>
+          </Pressable>
+        </View>
       </View>
 
       {searchOpen ? (
@@ -500,6 +521,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     paddingTop: space.lg,
     paddingBottom: space.md,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+  },
+  profileBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.full,
+    backgroundColor: colors.apricot,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  profilePressed: {
+    backgroundColor: colors.apricotPressed,
   },
   searchBtn: {
     width: 44,

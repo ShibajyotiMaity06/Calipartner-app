@@ -308,8 +308,13 @@ describe('Partner Finder & Messages v1 (108-114)', () => {
     expect(directBlob).toContain('Jack');
     expect(directBlob).not.toContain('direct-contact-partner-jack');
     expect(directBlob).toContain(
-      'Direct messages are between two people. Squad chats stay inside each squad.',
+      'Personal messages are between two people. Squad chats stay in the Squad tab.',
     );
+
+    await act(async () => {
+      tree.root.findByProps({ testID: 'messages-profile-avatar' }).props.onPress();
+    });
+    expect(pushMock).toHaveBeenCalledWith('/(tabs)/me');
 
     const row = tree.root.findByProps({ testID: 'direct-thread-thread-1' });
     await act(async () => {
@@ -318,6 +323,10 @@ describe('Partner Finder & Messages v1 (108-114)', () => {
     expect(pushMock).toHaveBeenCalledWith('/messages/thread-1');
 
     const segmented = tree.root.findByProps({ testID: 'messages-segmented' });
+    expect(segmented.props.options).toEqual([
+      { value: 'squads', label: 'Squad' },
+      { value: 'direct', label: 'Personal' },
+    ]);
     await act(async () => {
       segmented.props.onChange('squads');
     });

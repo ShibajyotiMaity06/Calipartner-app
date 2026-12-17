@@ -19,10 +19,13 @@ export const homeTourV1 = {
   progressTitle: 'Progress tab',
   progressBody: 'Track weight trends, nutrition charts, workouts, and weekly reviews.',
 
+  chatTitle: 'Chat tab',
+  chatBody: 'Open your squad chats and personal direct messages in one place.',
+
   meTitle: 'You tab',
   meBody: 'Open your profile, preferences and privacy settings.',
 
   profileTitle: 'Profile and settings',
   profileBody:
-    'Tap your profile icon anytime for your account, goals, reminders, and app settings.',
+    'Tap your profile circle anytime for your account, goals, reminders, and app settings.',
 } as const;

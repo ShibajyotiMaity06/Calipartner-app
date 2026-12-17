@@ -3,8 +3,8 @@ import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import {
   ChartBarIcon,
+  ChatBubbleIcon,
   CloseIcon,
-  ProfileIcon,
   HomeIcon,
   IconButton,
   PlusIcon,
@@ -20,27 +20,28 @@ import {
 } from '@calipartner/ui/v1';
 import { t } from '@/i18n';
 
-export type HomeTourStepId = 'log' | 'today' | 'squad' | 'progress' | 'me';
+export type HomeTourStepId = 'log' | 'today' | 'squad' | 'progress' | 'chat' | 'profile';
 
 export const HOME_TOUR_STEPS: readonly HomeTourStepId[] = [
   'log',
   'today',
   'squad',
   'progress',
-  'me',
+  'chat',
+  'profile',
 ];
 
 export interface HomeTourOverlayV1Props {
   visible: boolean;
   stepIndex: number;
   bottomOffset: number;
-  topInset?: number;
+  topInset: number;
   userInitial?: string;
   onNext: () => void;
   onSkip: () => void;
   onClose: () => void;
   onTryLog: () => void;
-  onOpenProfile?: () => void;
+  onOpenProfile: () => void;
 }
 
 function getStepCopy(step: HomeTourStepId): { title: string; body: string } {
@@ -53,8 +54,10 @@ function getStepCopy(step: HomeTourStepId): { title: string; body: string } {
       return { title: t('homeTourV1.squadTitle'), body: t('homeTourV1.squadBody') };
     case 'progress':
       return { title: t('homeTourV1.progressTitle'), body: t('homeTourV1.progressBody') };
-    case 'me':
-      return { title: t('homeTourV1.meTitle'), body: t('homeTourV1.meBody') };
+    case 'chat':
+      return { title: t('homeTourV1.chatTitle'), body: t('homeTourV1.chatBody') };
+    case 'profile':
+      return { title: t('homeTourV1.profileTitle'), body: t('homeTourV1.profileBody') };
   }
 }
 
@@ -72,6 +75,20 @@ function DownArrowSvg() {
   );
 }
 
+function UpArrowSvg() {
+  return (
+    <Svg width={24} height={28} viewBox="0 0 24 28" fill="none">
+      <Path
+        d="M12 26V4M12 4L5 11M12 4L19 11"
+        stroke={colors.apricot}
+        strokeWidth={2.4}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
 function renderTabIcon(step: HomeTourStepId) {
   switch (step) {
     case 'today':
@@ -80,8 +97,8 @@ function renderTabIcon(step: HomeTourStepId) {
       return <SquadIcon size={20} color={colors.apricot} />;
     case 'progress':
       return <ChartBarIcon size={20} color={colors.apricot} />;
-    case 'me':
-      return <ProfileIcon size={20} color={colors.apricot} />;
+    case 'chat':
+      return <ChatBubbleIcon size={20} color={colors.apricot} />;
     default:
       return null;
   }
@@ -91,13 +108,13 @@ export function HomeTourOverlayV1({
   visible,
   stepIndex,
   bottomOffset,
-  topInset: _topInset = 0,
-  userInitial: _userInitial = 'Y',
+  topInset = 0,
+  userInitial = 'Y',
   onNext,
   onSkip,
   onClose,
   onTryLog,
-  onOpenProfile: _onOpenProfile,
+  onOpenProfile,
 }: HomeTourOverlayV1Props): React.JSX.Element | null {
   const { width: windowWidth } = useWindowDimensions();
 
@@ -118,6 +135,9 @@ export function HomeTourOverlayV1({
     if (step === 'log') {
       return windowWidth - layout.floatingEdge - fabWidth / 2;
     }
+    if (step === 'profile') {
+      return windowWidth - layout.screenPaddingX - 22;
+    }
     const tabIdx = step === 'today' ? 0 : step === 'squad' ? 1 : step === 'progress' ? 2 : 3;
     return layout.floatingEdge + tabSlotWidth * (tabIdx + 0.5);
   };
@@ -126,6 +146,10 @@ export function HomeTourOverlayV1({
     layout.screenPaddingX + space.md,
     Math.min(windowWidth - layout.screenPaddingX - space.xl, getArrowCenterX() - 12),
   );
+
+  const isTopTarget = step === 'profile';
+  const profileTop = topInset + space.md + 26;
+  const cleanInitial = (userInitial.trim().slice(0, 1) || 'Y').toUpperCase();
 
   return (
     <View style={styles.overlay} pointerEvents="box-none" testID="home-tour-overlay">
@@ -150,7 +174,7 @@ export function HomeTourOverlayV1({
         </Pressable>
       ) : null}
 
-      {step === 'today' || step === 'squad' || step === 'progress' || step === 'me' ? (
+      {step === 'today' || step === 'squad' || step === 'progress' || step === 'chat' ? (
         <View
           pointerEvents="none"
           style={[
@@ -166,8 +190,40 @@ export function HomeTourOverlayV1({
         </View>
       ) : null}
 
+      {step === 'profile' ? (
+        <Pressable
+          onPress={onOpenProfile}
+          accessibilityRole="button"
+          accessibilityLabel={t('homeTourV1.openProfileLabel')}
+          style={[
+            styles.profileSpotlight,
+            {
+              top: profileTop,
+              right: layout.screenPaddingX,
+            },
+          ]}
+          testID="tour-spotlight-profile"
+        >
+          <Text variant="buttonS" color="onBrand">
+            {cleanInitial}
+          </Text>
+        </Pressable>
+      ) : null}
+
       {/* Coachmark Card + Directional Arrow */}
-      <View pointerEvents="box-none" style={[styles.cardAnchor, { bottom: bottomOffset + 76 }]}>
+      <View
+        pointerEvents="box-none"
+        style={[
+          styles.cardAnchor,
+          isTopTarget ? { top: profileTop + 52 } : { bottom: bottomOffset + 76 },
+        ]}
+      >
+        {isTopTarget ? (
+          <View style={[styles.arrowRow, { paddingLeft: arrowLeft }]}>
+            <UpArrowSvg />
+          </View>
+        ) : null}
+
         <View style={styles.card} testID={`tour-card-${step}`}>
           <View style={styles.cardHeader}>
             <Text variant="eyebrow" color="apricot" tabular>
@@ -218,9 +274,11 @@ export function HomeTourOverlayV1({
           </View>
         </View>
 
-        <View style={[styles.arrowRow, { paddingLeft: arrowLeft }]}>
-          <DownArrowSvg />
-        </View>
+        {!isTopTarget ? (
+          <View style={[styles.arrowRow, { paddingLeft: arrowLeft }]}>
+            <DownArrowSvg />
+          </View>
+        ) : null}
       </View>
     </View>
   );
@@ -304,6 +362,17 @@ const styles = StyleSheet.create({
     backgroundColor: colors.s2,
     borderWidth: 2,
     borderColor: colors.apricot,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  profileSpotlight: {
+    position: 'absolute',
+    width: 44,
+    height: 44,
+    borderRadius: radius.full,
+    backgroundColor: colors.apricot,
+    borderWidth: 3,
+    borderColor: colors.textHi,
     alignItems: 'center',
     justifyContent: 'center',
   },

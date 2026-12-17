@@ -119,8 +119,10 @@ export function TodayHeaderV1({
   onSearchPress,
   onUpgradePress,
   onCoinPress: _onCoinPress,
-  onProfilePress: _onProfilePress,
+  onProfilePress,
 }: TodayHeaderV1Props): React.JSX.Element {
+  const cleanInitial = (userName.trim().slice(0, 1) || 'Y').toUpperCase();
+
   return (
     <View style={styles.headerBlock} testID="today-header-v1">
       <View style={styles.headerTopRow}>
@@ -174,7 +176,23 @@ export function TodayHeaderV1({
           {t('homeV1.helloGreeting', { name: userName })}
         </Text>
 
-        <View style={styles.headerActions}>{/* CaliCash hidden from UI for now */}</View>
+        <View style={styles.headerActions}>
+          {/* CaliCash hidden from UI for now */}
+          <Pressable
+            onPress={onProfilePress}
+            accessibilityRole="button"
+            accessibilityLabel={t('tabs.me')}
+            style={({ pressed }) => [
+              styles.profileButton,
+              pressed ? styles.apricotPressedBg : null,
+            ]}
+            testID="today-profile-avatar"
+          >
+            <Text variant="buttonS" color="onBrand">
+              {cleanInitial}
+            </Text>
+          </Pressable>
+        </View>
       </View>
     </View>
   );
@@ -1349,6 +1367,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
+  },
+  profileButton: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.full,
+    backgroundColor: colors.apricot,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   coinPill: {
     flexDirection: 'row',

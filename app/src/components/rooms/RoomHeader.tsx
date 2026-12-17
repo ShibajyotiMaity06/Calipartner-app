@@ -69,8 +69,8 @@ export function RoomHeader({
   onOpenMessages,
   onOpenSettings,
   onOpenPrivacy,
-  onOpenProfile: _onOpenProfile,
-  profileInitial: _profileInitial,
+  onOpenProfile,
+  profileInitial,
   onOpenSwitcher,
   onBack,
   onSwitchRoom,
@@ -267,6 +267,23 @@ export function RoomHeader({
                 onPress={() => setPanel('actions')}
                 testID="btn-room-options"
               />
+
+              {onOpenProfile ? (
+                <Pressable
+                  onPress={onOpenProfile}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('tabs.me')}
+                  style={({ pressed }) => [
+                    localStyles.profileAvatarBtn,
+                    pressed ? localStyles.pressedOpacity : null,
+                  ]}
+                  testID="room-profile-avatar"
+                >
+                  <V1Text variant="buttonS" color="onBrand">
+                    {(profileInitial?.trim().slice(0, 1) || 'Y').toUpperCase()}
+                  </V1Text>
+                </Pressable>
+              ) : null}
             </View>
           </View>
 
@@ -426,8 +443,8 @@ const localStyles = StyleSheet.create({
     position: 'relative',
   },
   profileAvatarBtn: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     borderRadius: radius.full,
     backgroundColor: colors.apricot,
     alignItems: 'center',

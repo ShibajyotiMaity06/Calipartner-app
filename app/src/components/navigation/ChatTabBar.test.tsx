@@ -28,7 +28,7 @@ vi.mock('@calipartner/ui/v1', async () => ({
   HomeIcon: 'HomeIcon',
   SquadIcon: 'SquadIcon',
   ChartBarIcon: 'ChartBarIcon',
-  ProfileIcon: 'ProfileIcon',
+  ChatBubbleIcon: 'ChatBubbleIcon',
   Text: 'Text',
 }));
 vi.mock('@/components/diary/LogSheetModalV1', () => ({
@@ -41,7 +41,7 @@ vi.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'u1' }, profile: { nickname: 'Sam' } }),
 }));
 vi.mock('@/components/home/HomeTourOverlayV1', () => ({
-  HOME_TOUR_STEPS: ['log', 'today', 'squad', 'progress', 'me', 'profile'],
+  HOME_TOUR_STEPS: ['log', 'today', 'squad', 'progress', 'chat', 'profile'],
   HomeTourOverlayV1: 'HomeTourOverlayV1',
 }));
 vi.mock('@/services/homeTourService', () => ({
@@ -78,7 +78,7 @@ it('hides FloatingTabBar only for open squad chat, restores it otherwise, and op
     'today',
     'room',
     'progress',
-    'me',
+    'chat',
   ]);
   expect(sheet().props.visible).toBe(false);
 

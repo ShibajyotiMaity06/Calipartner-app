@@ -4,7 +4,7 @@ import { Tabs, useGlobalSearchParams, usePathname, useRouter, type Href } from '
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ChartBarIcon,
-  ProfileIcon,
+  ChatBubbleIcon,
   FloatingTabBar,
   HomeIcon,
   SquadIcon,
@@ -121,15 +121,16 @@ export default function TabsLayout() {
       testID: 'tab-progress',
     },
     {
-      id: 'me',
-      label: t('tabs.me'),
-      icon: (color) => <ProfileIcon color={color} size={20} />,
-      testID: 'tab-me',
+      id: 'chat',
+      label: t('rooms.segments.chat'),
+      icon: (color) => <ChatBubbleIcon color={color} size={20} />,
+      testID: 'tab-chat',
     },
   ];
 
-  const activeTabRoute =
-    pathname.endsWith('/room') || pathname.endsWith('/chat')
+  const activeTabRoute = pathname.endsWith('/chat')
+    ? 'chat'
+    : pathname.endsWith('/room')
       ? 'room'
       : pathname.endsWith('/me')
         ? 'me'
@@ -137,7 +138,7 @@ export default function TabsLayout() {
 
   return (
     <View style={styles.root}>
-      {isOnline === false && activeTabRoute === 'room' && (
+      {isOnline === false && (activeTabRoute === 'room' || activeTabRoute === 'chat') && (
         <View style={styles.offlineBanner}>
           <OfflineRefreshPill testID="offline-read-banner" />
         </View>
@@ -148,12 +149,11 @@ export default function TabsLayout() {
         tabBar={({ state, navigation }) => {
           const currentRoute = state.routes[state.index];
           const routeName = currentRoute?.name ?? 'today';
-          const normalized =
-            routeName === 'index' ? 'today' : routeName === 'chat' ? 'room' : routeName;
-          const activeId = v1Tabs.some((tab) => tab.id === normalized) ? normalized : 'today';
+          const normalized = routeName === 'index' ? 'today' : routeName;
+          const activeId = v1Tabs.some((tab) => tab.id === normalized) ? normalized : '';
 
           const handleTabPress = (tabId: string) => {
-            if (tabId === activeId && routeName !== 'chat') {
+            if (tabId === activeId) {
               const route = state.routes.find((r) => r.name === tabId);
               if (route) {
                 navigation.emit({
@@ -186,7 +186,7 @@ export default function TabsLayout() {
                 today: badges.today,
                 room: badges.room,
                 progress: badges.progress,
-                me: 0,
+                chat: badges.chat ?? 0,
               }}
               visible={!isFullScreenFlow}
             />
@@ -203,7 +203,7 @@ export default function TabsLayout() {
         <Tabs.Screen name="feed" options={{ href: null }} />
         <Tabs.Screen name="progress" options={{ title: t('homeV1.tabProgress') }} />
         <Tabs.Screen name="chat" options={{ title: t('rooms.segments.chat') }} />
-        <Tabs.Screen name="me" options={{ title: t('tabs.me') }} />
+        <Tabs.Screen name="me" options={{ href: null, title: t('tabs.me') }} />
       </Tabs>
 
       <LogSheetModalV1

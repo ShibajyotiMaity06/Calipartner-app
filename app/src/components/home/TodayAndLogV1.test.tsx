@@ -369,12 +369,14 @@ describe('Screens 26–28 Design System v1 Today & Log sheet', () => {
     expect(byId('today-upgrade-pill')).toBeTruthy();
     expect(tree.root.findAllByProps({ testID: 'today-coin-pill' })).toHaveLength(0);
     expect(tree.root.findAllByProps({ testID: 'today-settings-button' })).toHaveLength(0);
-    expect(tree.root.findAllByProps({ testID: 'today-profile-avatar' })).toHaveLength(0);
+    expect(byId('today-profile-avatar')).toBeTruthy();
 
     await act(async () => byId('today-upgrade-pill').props.onPress());
     expect(onUpgrade).toHaveBeenCalledOnce();
     expect(onCoin).not.toHaveBeenCalled();
-    expect(onProfile).not.toHaveBeenCalled();
+
+    await act(async () => byId('today-profile-avatar').props.onPress());
+    expect(onProfile).toHaveBeenCalledOnce();
 
     // Water and Steps tiles do not render mascots on Home, while Squad card shows small room mascot
     expect(tree.root.findAllByProps({ testID: 'today-water-companion' })).toHaveLength(0);
