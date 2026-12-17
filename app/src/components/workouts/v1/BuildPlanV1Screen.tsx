@@ -1,3 +1,4 @@
+import { weekdayLabel } from './workoutLabels';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -31,14 +32,6 @@ export interface BuildPlanV1ScreenProps {
   onBuild: () => void;
   onBack: () => void;
 }
-
-const DEFAULT_TRAINING_DAYS_MAP: Record<number, number[]> = {
-  2: [1, 4],
-  3: [1, 3, 5],
-  4: [1, 2, 4, 5],
-  5: [1, 2, 3, 4, 5],
-  6: [1, 2, 3, 4, 5, 6],
-};
 
 function formatGoalText(goal: GoalLabelKey): string {
   if (goal === 'bulk') return t('workoutsV1.goalGainMuscle');
@@ -168,7 +161,7 @@ export function BuildPlanV1Screen({
             />
           </View>
           <Text variant="meta" color="textLo">
-            {t('workoutsV1.takenFromProfile')}
+            {inputs.training_days.map(weekdayLabel).join(' · ')}
           </Text>
         </View>
 
@@ -299,21 +292,28 @@ export function BuildPlanV1Screen({
               {t('workoutsV1.trainingDaysLabel')}
             </Text>
             <View style={styles.chipsWrap}>
-              {[2, 3, 4, 5, 6].map((daysCount) => (
-                <Chip
-                  key={daysCount}
-                  selected={inputs.days_per_week === daysCount}
-                  label={t('workoutsV1.daysPerWeekChip', { count: daysCount })}
-                  onPress={() =>
-                    onChangeInputs({
-                      ...inputs,
-                      days_per_week: daysCount,
-                      training_days: DEFAULT_TRAINING_DAYS_MAP[daysCount] ?? [1, 3, 5],
-                    })
-                  }
-                  testID={`edit-days-${daysCount}`}
-                />
-              ))}
+              {[1, 2, 3, 4, 5, 6, 7].map((day) => {
+                const selected = inputs.training_days.includes(day);
+                return (
+                  <Chip
+                    key={day}
+                    label={weekdayLabel(day)}
+                    selected={selected}
+                    onPress={() => {
+                      const days = selected
+                        ? inputs.training_days.filter((d) => d !== day)
+                        : [...inputs.training_days, day].sort((a, b) => a - b);
+                      if (days.length >= 1 && days.length <= 6)
+                        onChangeInputs({
+                          ...inputs,
+                          training_days: days,
+                          days_per_week: days.length,
+                        });
+                    }}
+                    testID={'edit-days-' + day}
+                  />
+                );
+              })}
             </View>
           </View>
 

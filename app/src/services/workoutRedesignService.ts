@@ -124,6 +124,7 @@ export interface SessionExercise {
 }
 
 export interface ActiveWorkoutSession {
+  programOrigin?: { programId: string; sessionKey: string; weekNumber: number; isFinal: boolean };
   id: string;
   name: string;
   local_date: string;
@@ -159,7 +160,7 @@ let localSettings: WorkoutSettings = {
   weight_unit: 'kg',
   rest_timer_sound: true,
   rest_timer_vibrate: true,
-  auto_start_rest_timer: true,
+  auto_start_rest_timer: false,
   keep_screen_awake: true,
 };
 
@@ -750,7 +751,7 @@ export const workoutRedesignService = {
           is_rest: day.is_rest,
           name: day.name,
           exercises: exList,
-          about_minutes: 60,
+          about_minutes: planData.ai_inputs?.session_minutes ?? 0,
         };
       });
 
@@ -928,8 +929,13 @@ export const workoutRedesignService = {
       };
     });
 
+    const savedOrigin = await readWorkoutCache<{
+      workoutId: string;
+      origin: ActiveWorkoutSession['programOrigin'];
+    }>(authData.user.id, 'program_origin');
     inMemoryActiveSession = {
       id: workout.id,
+      programOrigin: savedOrigin?.workoutId === workout.id ? savedOrigin?.origin : undefined,
       name: workout.name || 'Workout',
       local_date: workout.local_date,
       status: 'in_progress',
@@ -1011,7 +1017,11 @@ export const workoutRedesignService = {
     );
   },
 
-  async startSession(day: GeneratedPlanDay, localDate: string): Promise<ActiveWorkoutSession> {
+  async startSession(
+    day: GeneratedPlanDay,
+    localDate: string,
+    programOrigin?: ActiveWorkoutSession['programOrigin'],
+  ): Promise<ActiveWorkoutSession> {
     const supabase = getSupabase();
     const { data: authData } = await supabase.auth.getUser();
     const userId = authData?.user?.id || '00000000-0000-0000-0000-000000000001';
@@ -1061,11 +1071,14 @@ export const workoutRedesignService = {
       local_date: localDate,
       status: 'in_progress',
       started_at: startedAt,
+      programOrigin,
       exercises: sessionExercises,
     };
 
     if (!authData.user) throw new Error('UNAUTHENTICATED');
     await saveSessionRows(userId, activeSession);
+    if (programOrigin)
+      await writeWorkoutCache(userId, 'program_origin', { workoutId, origin: programOrigin });
     deletedSets.clear();
     sessionOwner = userId;
     inMemoryActiveSession = activeSession;
@@ -1085,7 +1098,7 @@ export const workoutRedesignService = {
     const added: SessionExercise[] = catalogExercises.map((catEx, i) => {
       const weId = crypto.randomUUID();
       const prevSets = prevMap[catEx.name.toLowerCase().trim()] ?? [];
-      const sets: SessionSet[] = [1, 2, 3].map((setNum) => {
+      const sets: SessionSet[] = [1].map((setNum) => {
         const prev = prevSets.find((p) => p.set_number === setNum) ?? prevSets[prevSets.length - 1];
         return {
           id: crypto.randomUUID(),
@@ -1107,7 +1120,7 @@ export const workoutRedesignService = {
         exercise_id: catEx.id,
         exercise_name: catEx.name,
         position: currentCount + i + 1,
-        target_sets: 3,
+        target_sets: 1,
         target_reps: 10,
         target_weight_kg: null,
         rest_seconds: catEx.is_compound ? 90 : 60,
@@ -1228,12 +1241,13 @@ export const workoutRedesignService = {
     workoutId: string,
     effort: number,
     _useWeightsNextTime: boolean,
+    timeRange?: { started_at: string; ended_at: string },
   ): Promise<void> {
     const active = inMemoryActiveSession;
     if (!active || active.id !== workoutId || !sessionOwner) throw new Error('INVALID_WORKOUT');
     const completed: ActiveWorkoutSession = {
       ...active,
-      ended_at: new Date().toISOString(),
+      ...(timeRange ?? { ended_at: new Date().toISOString() }),
       status: 'completed',
       effort,
     };

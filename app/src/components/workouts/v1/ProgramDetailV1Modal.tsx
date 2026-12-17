@@ -25,8 +25,6 @@ import type {
 } from '@/services/workoutCommerceService';
 import { ProgramGridGraphic } from './ProgramGridGraphic';
 
-const WEEKDAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
-
 export interface ProgramDetailV1ModalProps {
   visible: boolean;
   program: WorkoutProgramWithUnlock | null;
@@ -45,16 +43,6 @@ function splitHeadlineAccent(title: string): { lead: string; accent: string | nu
   if (parts.length < 2) return { lead: title, accent: null };
   const accent = parts.pop() ?? null;
   return { lead: `${parts.join(' ')} `, accent };
-}
-
-function formatDurationRange(program: WorkoutProgramWithUnlock): string {
-  const mins =
-    program.phases?.flatMap((phase) => phase.day_templates.map((d) => d.duration_min)) ?? [];
-  const valid = mins.filter((m) => m > 0);
-  if (valid.length === 0) return '30–40 min';
-  const minVal = Math.min(...valid);
-  const maxVal = Math.max(...valid);
-  return minVal === maxVal ? `${minVal} min` : `${minVal}–${maxVal} min`;
 }
 
 export function ProgramDetailV1Modal({
@@ -86,7 +74,6 @@ export function ProgramDetailV1Modal({
   const canClaimFree = isPro && (catalog?.free_program_available ?? freeProgramAvailable);
   const formattedPrice = formatMinorCurrency(effectiveMinor, currency);
   const { lead, accent } = splitHeadlineAccent(program.title);
-  const durationRange = formatDurationRange(program);
 
   const ctaLabel = program.unlocked
     ? hasEnrollment
@@ -142,7 +129,7 @@ export function ProgramDetailV1Modal({
             <View style={styles.heroTopRow}>
               <View style={styles.heroTitleCol}>
                 <Text variant="eyebrow" color="textLo">
-                  {`${program.weeks_count}-WEEK PROGRAM`}
+                  {t('workoutsV1.weeksBadge', { count: program.weeks_count })}
                 </Text>
                 <Text variant="title" color="textHi" testID="program-detail-title">
                   {lead}
@@ -157,12 +144,8 @@ export function ProgramDetailV1Modal({
             </View>
 
             <View style={styles.heroMetaRow}>
-              <Text variant="meta" color="textMid" style={styles.flexOne}>
-                {[
-                  program.category,
-                  program.equipment_options?.slice(0, 2).join(' · ') || 'Home or gym',
-                  program.level || 'Intermediate',
-                ].join(' · ')}
+              <Text variant="body" color="textMid" style={styles.flexOne}>
+                {program.category}
               </Text>
               {program.unlocked ? (
                 <View style={styles.unlockedPill}>
@@ -179,141 +162,23 @@ export function ProgramDetailV1Modal({
                 </Text>
               )}
             </View>
-
-            {program.tagline ? (
-              <Text variant="body" color="textMid">
-                {program.tagline}
-              </Text>
-            ) : null}
           </Card>
-
           <View style={styles.chipsWrap}>
-            <Chip label={`${program.days_per_week} days a week`} selected={false} />
-            <Chip label={durationRange} selected={false} />
-            <Chip label={`${program.total_workouts} workouts`} selected={false} />
+            <Chip
+              label={t('workoutsV1.daysPerWeekShort', { count: program.days_per_week })}
+              selected={false}
+            />
+            <Chip
+              label={t('workoutsV1.programUnlockedWorkoutsPill', {
+                workouts: program.total_workouts,
+              })}
+              selected={false}
+            />
           </View>
-
-          {program.phases && program.phases.length > 0 ? (
-            <View style={styles.sectionBlock} testID="program-detail-phases">
-              <Text variant="eyebrow" color="textLo">
-                {t('workoutsV1.programDetailHowBuilt')}
-              </Text>
-
-              <View style={styles.phaseBarsRow}>
-                {program.phases.map((phase, idx) => (
-                  <View key={`${phase.name}-${phase.weeks}`} style={styles.phaseBarCol}>
-                    <View
-                      style={[
-                        styles.phaseBarSegment,
-                        idx === 0
-                          ? styles.phaseSeg1
-                          : idx === 1
-                            ? styles.phaseSeg2
-                            : styles.phaseSeg3,
-                      ]}
-                    />
-                    <Text variant="micro" color="textMid" numberOfLines={1}>
-                      {phase.name}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-
-              <Text variant="micro" color="textLo">
-                {t('workoutsV1.programDetailResultsNote')}
-              </Text>
-
-              {program.phases.map((phase) => (
-                <Card key={`${phase.name}-${phase.weeks}`} style={styles.phaseCard}>
-                  <View style={styles.phaseHeader}>
-                    <Text variant="titleS" color="textHi" style={styles.flexOne}>
-                      {phase.name}
-                    </Text>
-                    <Badge variant="outlinePro" label={`Weeks ${phase.weeks}`} mini />
-                  </View>
-                  <Text variant="body" color="textMid">
-                    {phase.focus}
-                  </Text>
-                  <View style={styles.ruleBox}>
-                    <Text variant="micro" color="apricot">
-                      {phase.progression_rule}
-                    </Text>
-                  </View>
-                  <View style={styles.templatesList}>
-                    {phase.day_templates.map((tpl) => (
-                      <View key={tpl.day_label} style={styles.templateRow}>
-                        <Text variant="rowTitle" color="textHi" style={styles.flexOne}>
-                          {tpl.day_label}
-                        </Text>
-                        <Text variant="meta" color="textLo" tabular>
-                          {`${tpl.exercises.length} moves · ${tpl.duration_min} min`}
-                        </Text>
-                      </View>
-                    ))}
-                  </View>
-                </Card>
-              ))}
-            </View>
-          ) : null}
-
-          <View style={styles.sectionBlock}>
-            <Text variant="eyebrow" color="textLo">
-              {t('workoutsV1.programDetailWhatsInside')}
+          {!program.unlocked ? (
+            <Text variant="body" color="textMid" testID="program-detail-locked">
+              {t('workoutsV1.purchaseHint')}
             </Text>
-            <View style={styles.insideBullets}>
-              {[
-                t('workoutsV1.programDetailInside1', {
-                  workouts: program.total_workouts,
-                  weeks: program.weeks_count,
-                }),
-                t('workoutsV1.programDetailInside2'),
-                t('workoutsV1.programDetailInside3'),
-              ].map((line) => (
-                <View key={line} style={styles.insideRow}>
-                  <View style={styles.checkCircle}>
-                    <CheckIcon size={12} color={colors.apricot} strokeWidth={2.4} />
-                  </View>
-                  <Text variant="body" color="textMid" style={styles.flexOne}>
-                    {line}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          </View>
-
-          {program.weekly_schedule && program.weekly_schedule.length > 0 ? (
-            <Card style={styles.sectionCard}>
-              <Text variant="eyebrow" color="textLo">
-                {t('workoutsV1.programScheduleTitle')}
-              </Text>
-              <View style={styles.scheduleList}>
-                {program.weekly_schedule.map((slot, idx) => (
-                  <View key={`${idx}-${slot}`} style={styles.scheduleRow}>
-                    <Text variant="label" color="textLo" style={styles.dayCol} tabular>
-                      {WEEKDAY_SHORT[idx] ?? `Day ${idx + 1}`}
-                    </Text>
-                    <Text
-                      variant="body"
-                      color={/^rest\b/i.test(slot) ? 'textLo' : 'textHi'}
-                      style={styles.flexOne}
-                    >
-                      {slot}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-            </Card>
-          ) : null}
-
-          {program.nutrition_note ? (
-            <Card style={styles.sectionCard}>
-              <Text variant="eyebrow" color="textLo">
-                {t('workoutsV1.programNutritionTitle')}
-              </Text>
-              <Text variant="body" color="textMid">
-                {program.nutrition_note}
-              </Text>
-            </Card>
           ) : null}
         </ScrollView>
 
@@ -362,6 +227,7 @@ const styles = StyleSheet.create({
     paddingBottom: space.xxl,
     gap: space.lg,
   },
+  flexOne: { flex: 1 },
   heroCard: {
     padding: space.lg,
     gap: space.md,
@@ -391,90 +257,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: space.sm,
-  },
-  sectionCard: {
-    padding: space.lg,
-    gap: space.md,
-  },
-  sectionBlock: {
-    gap: space.md,
-  },
-  phaseBarsRow: {
-    flexDirection: 'row',
-    gap: space.xs,
-  },
-  phaseBarCol: {
-    flex: 1,
-    gap: space.xs,
-  },
-  phaseBarSegment: {
-    height: 6,
-    borderRadius: radius.full,
-  },
-  phaseSeg1: {
-    backgroundColor: colors.hairlineLit,
-  },
-  phaseSeg2: {
-    backgroundColor: colors.apricotPressed,
-  },
-  phaseSeg3: {
-    backgroundColor: colors.apricot,
-  },
-  scheduleList: {
-    gap: space.sm,
-  },
-  scheduleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-  },
-  dayCol: {
-    width: 44,
-  },
-  flexOne: {
-    flex: 1,
-  },
-  phaseCard: {
-    padding: space.lg,
-    gap: space.sm,
-  },
-  phaseHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-  },
-  ruleBox: {
-    backgroundColor: colors.s2,
-    borderRadius: radius.control,
-    padding: space.md,
-    borderWidth: borders.width,
-    borderColor: colors.hairline,
-  },
-  templatesList: {
-    gap: space.xs,
-    marginTop: space.xs,
-  },
-  templateRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-  },
-  insideBullets: {
-    gap: space.sm,
-  },
-  insideRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-  },
-  checkCircle: {
-    width: 24,
-    height: 24,
-    borderRadius: radius.full,
-    borderWidth: borders.width,
-    borderColor: colors.apricot,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   footerDock: {
     paddingHorizontal: layout.screenPaddingX,

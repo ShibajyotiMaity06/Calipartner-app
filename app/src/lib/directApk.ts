@@ -6,3 +6,5 @@ export function isDirectApk(): boolean {
 }
 export const webPlansUrl = 'https://app.calipartner.site/paywall';
 export const webAccountUrl = 'https://app.calipartner.site/me';
+export const webProgramUrl = (id: string) =>
+  'https://app.calipartner.site/today?workoutProgram=' + encodeURIComponent(id);

@@ -1,6 +1,5 @@
 import type { CatalogExercise, GeneratedPlanDay } from './workoutRedesign.ts';
 import {
-  WORKOUT_PROGRAMS_DOCUMENT,
   accentGridForProgram,
   categoryForProgram,
   expandProgramCalendar,
@@ -78,8 +77,60 @@ export function toWorkoutProgramDefinition(p: StructuredWorkoutProgram): Workout
   };
 }
 
-export const WORKOUT_PROGRAMS_SEED: readonly WorkoutProgramDefinition[] =
-  WORKOUT_PROGRAMS_DOCUMENT.programs.map(toWorkoutProgramDefinition);
+// Only public storefront metadata may ship in web or native bundles.
+export const WORKOUT_PROGRAMS_SEED: readonly WorkoutProgramDefinition[] = [
+  {
+    id: 'abs-8-week',
+    version: 1,
+    slug: 'abs-8-week',
+    title: '6-Pack Abs in 8 Weeks',
+    subtitle: 'Core · 4 days a week',
+    category: 'Core',
+    weeks_count: 8,
+    days_per_week: 4,
+    total_workouts: 32,
+    price_inr: 19900,
+    price_usd: 400,
+    pro_discount_pct: 30,
+    store_product_id: 'program_abs_8_week',
+    accent_grid: [1, 1, 0, 1, 1, 1],
+    days: [],
+  },
+  {
+    id: 'boulder-shoulders-12-week',
+    version: 1,
+    slug: 'boulder-shoulders-12-week',
+    title: 'Boulder Shoulders & Full-Body Mass',
+    subtitle: 'Hypertrophy · 5 days a week',
+    category: 'Hypertrophy',
+    weeks_count: 12,
+    days_per_week: 5,
+    total_workouts: 60,
+    price_inr: 19900,
+    price_usd: 400,
+    pro_discount_pct: 30,
+    store_product_id: 'program_boulder_shoulders_12_week',
+    accent_grid: [1, 1, 1, 0, 1, 1],
+    days: [],
+  },
+  {
+    id: 'lean-16-week',
+    version: 1,
+    slug: 'lean-16-week',
+    title: '16 Weeks to Lean',
+    subtitle: 'Fat loss · 4 days a week',
+    category: 'Fat loss',
+    weeks_count: 16,
+    days_per_week: 4,
+    total_workouts: 80,
+    price_inr: 19900,
+    price_usd: 400,
+    pro_discount_pct: 30,
+    store_product_id: 'program_lean_16_week',
+    accent_grid: [1, 0, 1, 1, 0, 1],
+    days: [],
+  },
+];
 
 /** Compute authoritative minor-unit price for a program given viewer Pro status & free slot. */
 export function calculateProgramPriceMinor(
@@ -234,5 +285,47 @@ export function computeWorkoutCompleteStats(
     completedSets,
     exercisesCount: session.exercises.length,
     achievedPrs,
+  };
+}
+
+/** Custom entries start with one editable set per exercise. */
+export function customWorkoutDay(
+  exercises: CatalogExercise[],
+  weekday: number,
+  name: string,
+): GeneratedPlanDay {
+  return {
+    weekday,
+    name,
+    is_rest: false,
+    about_minutes: 0,
+    exercises: exercises.map(({ id, name, primary_muscle, equipment, is_compound }) => ({
+      id,
+      name,
+      primary_muscle,
+      equipment,
+      is_compound,
+      target_sets: 1,
+      target_reps: 10,
+      target_weight_kg: null,
+      rest_seconds: is_compound ? 90 : 60,
+    })),
+  };
+}
+
+export function suggestedWorkoutMinutes(start: string, now = Date.now()): number | null {
+  const minutes = Math.round((now - Date.parse(start)) / 60000);
+  return Number.isFinite(minutes) && minutes >= 0 && minutes <= 180 ? Math.max(1, minutes) : null;
+}
+
+// Keep a resumed draft on its original day, and avoid future end times for a retrospective log.
+export function workoutTimeRange(start: string, minutes: number, now = Date.now()) {
+  if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440)
+    throw new RangeError('INVALID_DURATION');
+  const duration = minutes * 60000;
+  const end = Math.min(now, Date.parse(start) + duration);
+  return {
+    started_at: new Date(end - duration).toISOString(),
+    ended_at: new Date(end).toISOString(),
   };
 }

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { calculateProgramPriceMinor, formatMinorCurrency } from '@calipartner/core';
 import {
   Badge,
@@ -17,6 +17,7 @@ import {
   radius,
   space,
 } from '@calipartner/ui/v1';
+import { isDirectApk, webProgramUrl } from '@/lib/directApk';
 import { t } from '@/i18n';
 import { generateClientUuid } from '@/services/foodService';
 import {
@@ -34,6 +35,7 @@ export interface UnlockProgramSheetV1Props {
   catalog: WorkoutCommerceCatalog | null;
   isPro: boolean;
   freeProgramAvailable: boolean;
+  onCheckAccess?: (id: string) => Promise<boolean>;
   onClose: () => void;
   onUnlocked: (programId: string) => void;
   onOpenPaywall: () => void;
@@ -47,6 +49,7 @@ export function UnlockProgramSheetV1({
   freeProgramAvailable,
   onClose,
   onUnlocked,
+  onCheckAccess,
   onOpenPaywall,
 }: UnlockProgramSheetV1Props): React.JSX.Element | null {
   const [busy, setBusy] = useState(false);
@@ -57,6 +60,7 @@ export function UnlockProgramSheetV1({
   useEffect(() => {
     if (visible && program) {
       setErrorMsg(null);
+      setBusy(false);
       setPendingOrderId(null);
       requestIdRef.current = generateClientUuid();
     }
@@ -106,6 +110,20 @@ export function UnlockProgramSheetV1({
     );
 
   const canClaimFree = isPro && (catalog?.free_program_available ?? freeProgramAvailable);
+  const useWebCheckout = isDirectApk() && !canClaimFree;
+  const checkPurchase = async () => {
+    if (busy || !onCheckAccess) return;
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      if (await onCheckAccess(program.id)) onUnlocked(program.id);
+      else setErrorMsg(t('workoutsV1.purchaseUnconfirmed'));
+    } catch {
+      setErrorMsg(t('workoutsV1.programLoadFailed'));
+    } finally {
+      setBusy(false);
+    }
+  };
   const formattedPrice = formatMinorCurrency(effectiveMinor, currency);
   const formattedBasePrice = formatMinorCurrency(baseMinor, currency);
   const discountedAfterFreeMinor = calculateProgramPriceMinor(
@@ -128,6 +146,11 @@ export function UnlockProgramSheetV1({
         return;
       }
 
+      if (useWebCheckout) {
+        await Linking.openURL(webProgramUrl(program.id));
+        setBusy(false);
+        return;
+      }
       const outcome = await startWorkoutCommerceCheckout({
         kind: 'program_unlock',
         targetId: program.id,
@@ -252,7 +275,7 @@ export function UnlockProgramSheetV1({
               })}
             </Text>
           </Card>
-        ) : !isPro ? (
+        ) : !isPro && !useWebCheckout ? (
           <Card variant="inner" style={styles.proPromoCard}>
             <SparkIcon size={16} color={colors.apricot} />
             <Text variant="meta" color="textMid" style={styles.flexOne}>
@@ -282,11 +305,18 @@ export function UnlockProgramSheetV1({
           </Text>
         ) : null}
 
+        {useWebCheckout ? (
+          <Text variant="body" color="textMid">
+            {t('workoutsV1.useSameAccount')}
+          </Text>
+        ) : null}
         <PrimaryButton
           title={
-            canClaimFree
-              ? t('workoutsV1.claimFreeWithPro')
-              : t('workoutsV1.unlockForPrice', { price: formattedPrice })
+            useWebCheckout
+              ? t('workoutsV1.openOnWeb')
+              : canClaimFree
+                ? t('workoutsV1.claimFreeWithPro')
+                : t('workoutsV1.unlockForPrice', { price: formattedPrice })
           }
           showArrow
           loading={busy}
@@ -295,6 +325,14 @@ export function UnlockProgramSheetV1({
           testID="unlock-program-cta"
         />
 
+        {useWebCheckout && onCheckAccess ? (
+          <LinkButton
+            title={t('workoutsV1.checkPurchase')}
+            onPress={() => void checkPurchase()}
+            disabled={busy}
+            testID="workout-check-purchase"
+          />
+        ) : null}
         <View style={styles.cancelWrap}>
           <LinkButton
             title={t('workoutsV1.notNow')}

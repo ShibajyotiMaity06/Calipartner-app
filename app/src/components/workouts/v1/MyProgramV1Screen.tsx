@@ -1,3 +1,4 @@
+import { weekdayLabel } from './workoutLabels';
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -15,9 +16,8 @@ import {
   CheckIcon,
   ChevronLeftIcon,
   CloseIcon,
-  MoreDotsIcon,
+  LinkButton,
   PrimaryButton,
-  SecondaryButton,
   Sheet,
   Text,
   borders,
@@ -27,16 +27,17 @@ import {
   space,
 } from '@calipartner/ui/v1';
 import { t } from '@/i18n';
-import { ProgramGridGraphic } from './ProgramGridGraphic';
-
-const WEEKDAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as const;
-const WEEKDAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
 
 export interface MyProgramV1ScreenProps {
   enrollment: ProgramEnrollment;
   completing?: boolean;
   initialScheduleOpen?: boolean;
-  onStartSession: (planDay: GeneratedPlanDay, session: ExpandedProgramSession) => void;
+  error?: string | null;
+  onStartSession: (
+    planDay: GeneratedPlanDay,
+    session: ExpandedProgramSession,
+    isFinal: boolean,
+  ) => void;
   onMarkComplete: (session: ExpandedProgramSession, allFinished: boolean) => Promise<void>;
   onBack: () => void;
 }
@@ -71,6 +72,7 @@ export function MyProgramV1Screen({
   enrollment,
   completing = false,
   initialScheduleOpen = false,
+  error,
   onStartSession,
   onMarkComplete,
   onBack,
@@ -103,7 +105,12 @@ export function MyProgramV1Screen({
   );
   const [selectedSessionKey, setSelectedSessionKey] = useState<string | null>(null);
   const [scheduleSheetOpen, setScheduleSheetOpen] = useState(initialScheduleOpen);
-
+  React.useEffect(() => {
+    if (nextPendingSession) {
+      setSelectedWeek(nextPendingSession.weekNumber);
+      setSelectedSessionKey(null);
+    }
+  }, [nextPendingSession]);
   const weekSessions = useMemo(
     () => calendar.sessions.filter((s) => s.weekNumber === selectedWeek),
     [calendar.sessions, selectedWeek],
@@ -161,26 +168,22 @@ export function MyProgramV1Screen({
           {t('workoutsV1.myProgramTitle')}
         </Text>
 
-        <Pressable
+        <LinkButton
+          title={t('workoutsV1.schedule')}
           onPress={() => setScheduleSheetOpen(true)}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel={t('workoutsV1.myProgramScheduleSheetTitle')}
-          style={({ pressed }) => [styles.circleBtn, pressed ? styles.pressedBg : null]}
           testID="my-program-options-btn"
-        >
-          <MoreDotsIcon size={18} color={colors.textHi} />
-        </Pressable>
+        />
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Hero Progress Card (50 · My program top card) */}
+        {error ? (
+          <Text variant="body" color="danger" accessibilityRole="alert">
+            {error}
+          </Text>
+        ) : null}
         <Card style={styles.progressCard}>
           <View style={styles.heroHeaderRow}>
             <View style={styles.flexOne}>
-              <Text variant="eyebrow" color="textLo">
-                {t('workoutsV1.myProgramYoursEyebrow')}
-              </Text>
               <Text
                 variant="title"
                 color="textHi"
@@ -195,36 +198,6 @@ export function MyProgramV1Screen({
                 ) : null}
               </Text>
             </View>
-            <ProgramGridGraphic
-              cells={
-                enrollment.program_snapshot.id === 'boulder-shoulders-12-week'
-                  ? [1, 1, 1, 0, 1, 1]
-                  : enrollment.program_snapshot.id === 'lean-16-week'
-                    ? [1, 0, 1, 1, 0, 1]
-                    : [1, 1, 0, 1, 1, 1]
-              }
-              size="sm"
-            />
-          </View>
-
-          <View style={styles.weekBarsRow}>
-            {Array.from({ length: calendar.totalWeeks }, (_, idx) => {
-              const wk = idx + 1;
-              const filled = wk <= selectedWeek;
-              return (
-                <Pressable
-                  key={wk}
-                  onPress={() => {
-                    setSelectedWeek(wk);
-                    setSelectedSessionKey(null);
-                  }}
-                  style={[styles.weekBarSeg, filled ? styles.weekBarSegFilled : null]}
-                  accessibilityRole="tab"
-                  accessibilityLabel={t('workoutsV1.myProgramWeekLabel', { week: wk })}
-                  testID={`my-program-week-${wk}`}
-                />
-              );
-            })}
           </View>
 
           <View style={styles.progressMetaRow}>
@@ -270,7 +243,9 @@ export function MyProgramV1Screen({
                   day: activeSession.dayOfWeek,
                 })}
               </Text>
-              {activeSession.isDeload ? <Badge variant="outlinePro" label="Deload" mini /> : null}
+              {activeSession.isDeload ? (
+                <Badge variant="outlinePro" label={t('workoutsV1.deload')} mini />
+              ) : null}
             </View>
 
             <View style={styles.sessionTitleRow}>
@@ -291,7 +266,7 @@ export function MyProgramV1Screen({
 
             {!activeSession.isRest ? (
               <Text variant="meta" color="textMid" tabular>
-                {`${activeSession.exercises.length} exercises · Home or gym version`}
+                {t('workoutsV1.workoutCount', { count: activeSession.exercises.length })}
               </Text>
             ) : (
               <Text variant="body" color="textMid">
@@ -301,14 +276,30 @@ export function MyProgramV1Screen({
 
             {!activeSession.isRest ? (
               <View style={styles.sessionActions}>
-                <PrimaryButton
-                  title={t('workoutsV1.myProgramStartWorkoutBtn')}
-                  showArrow
-                  onPress={() =>
-                    onStartSession(expandedSessionToPlanDay(activeSession), activeSession)
-                  }
-                  testID="my-program-start-session-btn"
-                />
+                {!isSelectedCompleted ? (
+                  <PrimaryButton
+                    title={t('workoutsV1.myProgramStartWorkoutBtn')}
+                    showArrow
+                    disabled={completing}
+                    onPress={() =>
+                      onStartSession(
+                        expandedSessionToPlanDay(activeSession),
+                        activeSession,
+                        remainingAfterSelected === 0,
+                      )
+                    }
+                    testID="my-program-start-session-btn"
+                  />
+                ) : nextPendingSession && completedCount < totalCount ? (
+                  <PrimaryButton
+                    title={t('workoutsV1.nextWorkout')}
+                    onPress={() => {
+                      setSelectedWeek(nextPendingSession.weekNumber);
+                      setSelectedSessionKey(null);
+                    }}
+                    testID="my-program-next-btn"
+                  />
+                ) : null}
 
                 {isSelectedCompleted ? (
                   <View style={styles.completedBadgeRow} testID="my-program-session-done-badge">
@@ -318,7 +309,7 @@ export function MyProgramV1Screen({
                     </Text>
                   </View>
                 ) : (
-                  <SecondaryButton
+                  <LinkButton
                     title={t('workoutsV1.myProgramMarkComplete')}
                     disabled={completing}
                     onPress={() => {
@@ -338,13 +329,14 @@ export function MyProgramV1Screen({
             {weekSessions.slice(0, 7).map((session, idx) => {
               const done = completedSet.has(session.sessionKey);
               const selected = activeSession?.sessionKey === session.sessionKey;
-              const letter = WEEKDAY_LETTERS[idx] ?? String(idx + 1);
+              const letter = weekdayLabel(idx + 1).slice(0, 1);
               return (
                 <Pressable
                   key={session.sessionKey}
                   onPress={() => setSelectedSessionKey(session.sessionKey)}
                   accessibilityRole="button"
-                  accessibilityLabel={`${WEEKDAY_NAMES[idx] ?? `Day ${idx + 1}`}: ${session.dayLabel}`}
+                  accessibilityLabel={weekdayLabel(idx + 1) + ' · ' + session.dayLabel}
+                  accessibilityState={{ selected }}
                   testID={`my-program-day-${session.sessionKey}`}
                   style={[
                     styles.dayDotCircle,
@@ -381,47 +373,6 @@ export function MyProgramV1Screen({
             {t('workoutsV1.myProgramWorkoutsLeft', { count: workoutsLeftInWeek })}
           </Text>
         </Card>
-
-        {/* THIS WEEK Checklist Rows */}
-        <View style={styles.thisWeekSection}>
-          <Text variant="eyebrow" color="textLo">
-            {t('workoutsV1.myProgramThisWeekHeading')}
-          </Text>
-          {weekWorkouts.map((session, idx) => {
-            const done = completedSet.has(session.sessionKey);
-            const isNext = nextPendingSession?.sessionKey === session.sessionKey;
-            const rightLabel = done
-              ? t('workoutsV1.myProgramDoneLabel')
-              : isNext
-                ? t('workoutsV1.myProgramTodayLabel')
-                : (WEEKDAY_NAMES[session.dayOfWeek - 1] ?? `Day ${session.dayOfWeek}`);
-
-            return (
-              <Pressable
-                key={session.sessionKey}
-                onPress={() => setSelectedSessionKey(session.sessionKey)}
-                accessibilityRole="button"
-                style={[
-                  styles.weekWorkoutRow,
-                  idx < weekWorkouts.length - 1 ? styles.weekWorkoutDivider : null,
-                ]}
-              >
-                <View style={[styles.rowCircle, done ? styles.rowCircleDone : null]}>
-                  {done ? <CheckIcon size={12} color={colors.onBrand} strokeWidth={2.6} /> : null}
-                </View>
-                <Text variant="rowTitle" color="textHi">
-                  {session.dayLabel}
-                </Text>
-                <Text variant="meta" color="textLo" style={styles.flexOne}>
-                  {`Day ${idx + 1}`}
-                </Text>
-                <Text variant="meta" color={isNext ? 'apricot' : 'textLo'}>
-                  {rightLabel}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
 
         {/* Selected Session Exercises & Phase Rule */}
         {activeSession && !activeSession.isRest ? (
@@ -500,6 +451,9 @@ export function MyProgramV1Screen({
               const active = wk === selectedWeek;
               return (
                 <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  testID={'my-program-week-' + wk}
                   key={wk}
                   onPress={() => {
                     setSelectedWeek(wk);
@@ -641,17 +595,18 @@ const styles = StyleSheet.create({
     paddingVertical: space.sm,
   },
   weekDotsCard: {
-    padding: space.lg,
+    padding: space.sm,
     gap: space.md,
   },
   weekDotsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
   dayDotCircle: {
-    width: 34,
-    height: 34,
+    width: layout.minTouchTarget,
+    height: layout.minTouchTarget,
     borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',

@@ -5,10 +5,14 @@ import { describe, expect, it } from 'vitest';
 import {
   EXERCISE_CATALOG,
   REBUILD_PACK_OFFER,
-  WORKOUT_PROGRAMS_DOCUMENT,
+  type WorkoutProgramsDocument,
+  toWorkoutProgramDefinition,
   WORKOUT_PROGRAMS_SEED,
   calculateProgramPriceMinor,
   computeWorkoutCompleteStats,
+  customWorkoutDay,
+  suggestedWorkoutMinutes,
+  workoutTimeRange,
   expandProgramCalendar,
   expandedSessionToPlanDay,
   formatMinorCurrency,
@@ -17,11 +21,31 @@ import {
   suggestExercisesForFocus,
 } from './index';
 
+const WORKOUT_PROGRAMS_DOCUMENT = JSON.parse(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'workout_programs.json'), 'utf8'),
+) as WorkoutProgramsDocument;
 describe('workoutPrograms pure helpers & calendar expansion', () => {
-  it('matches packages/core/src/workout_programs.json exactly', () => {
-    const dir = dirname(fileURLToPath(import.meta.url));
-    const diskJson = JSON.parse(readFileSync(join(dir, 'workout_programs.json'), 'utf8'));
-    expect(WORKOUT_PROGRAMS_DOCUMENT).toEqual(diskJson);
+  it('ships only matching storefront metadata, excluding all workout content', () => {
+    const catalog = WORKOUT_PROGRAMS_DOCUMENT.programs.map(toWorkoutProgramDefinition);
+    for (const item of WORKOUT_PROGRAMS_SEED) {
+      const full = catalog.find((p) => p.id === item.id)!;
+      expect(full).toMatchObject({
+        title: item.title,
+        version: item.version,
+        total_workouts: item.total_workouts,
+        price_usd: item.price_usd,
+        price_inr: item.price_inr,
+      });
+      expect(item.days).toEqual([]);
+      for (const key of [
+        'phases',
+        'weekly_schedule',
+        'nutrition_note',
+        'day_templates',
+        'progression_rule',
+      ])
+        expect(item).not.toHaveProperty(key);
+    }
     expect(WORKOUT_PROGRAMS_SEED).toHaveLength(3);
     expect(WORKOUT_PROGRAMS_SEED.map((p) => p.id)).toEqual([
       'abs-8-week',
@@ -99,6 +123,7 @@ describe('workoutPrograms pure helpers & calendar expansion', () => {
     expect(w16Cardio.exercises[0]!.duration_min).toBe(24); // round(40 * 0.6) = 24
 
     // Converts expanded session to active workout plan day
+    expect(expandedSessionToPlanDay(w16Cardio).exercises[0]?.target_reps).toBe(24);
     const planDay = expandedSessionToPlanDay(w3Push);
     expect(planDay.is_rest).toBe(false);
     expect(planDay.exercises.length).toBe(5);
@@ -192,4 +217,24 @@ describe('workoutPrograms pure helpers & calendar expansion', () => {
       },
     ]);
   });
+});
+
+it('starts a custom log with only the requested exercises and a single set each', () => {
+  const selected = EXERCISE_CATALOG.slice(0, 2);
+  const day = customWorkoutDay(selected, 3, 'Custom');
+  expect(day.exercises.map((x) => x.id)).toEqual(selected.map((x) => x.id));
+  expect(day.exercises.map((x) => x.target_sets)).toEqual([1, 1]);
+});
+it('keeps a manual duration on a resumed workout and never suggests an overnight timer', () => {
+  const start = '2026-12-02T01:00:00.000Z';
+  const now = Date.parse('2026-12-02T01:10:00.000Z');
+  expect(suggestedWorkoutMinutes(start, now)).toBe(10);
+  expect(suggestedWorkoutMinutes(start, now + 86400000)).toBeNull();
+  expect(workoutTimeRange(start, 30, now + 86400000)).toEqual({
+    started_at: start,
+    ended_at: '2026-12-02T01:30:00.000Z',
+  });
+  expect(workoutTimeRange(start, 30, now).ended_at).toBe(new Date(now).toISOString());
+  for (const invalid of [0, 1.5, 1441, NaN])
+    expect(() => workoutTimeRange(start, invalid, now)).toThrow();
 });

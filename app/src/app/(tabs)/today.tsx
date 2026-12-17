@@ -10,7 +10,7 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
-import { useFocusEffect, useRouter, type Href } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   evaluateTrialDayProgress,
@@ -97,6 +97,11 @@ function formatMealsDatePill(isoDate: string, isToday: boolean): string {
 
 export default function TodayScreen() {
   const router = useRouter();
+  const { workoutProgram } = useLocalSearchParams<{ workoutProgram?: string }>();
+  const linkedProgram =
+    typeof workoutProgram === 'string' && /^[a-z0-9-]{1,80}$/.test(workoutProgram)
+      ? workoutProgram
+      : undefined;
   const insets = useSafeAreaInsets();
   const tracking = useTrackingPreferences();
   const [editingTracking, setEditingTracking] = useState(false);
@@ -690,11 +695,13 @@ export default function TodayScreen() {
         onOpenFoodSearch={() => setActiveLogSection(currentSuggestedMeal)}
       />
 
-      {searchWorkoutOpen ? (
+      {searchWorkoutOpen || linkedProgram ? (
         <WorkoutHubModal
-          visible={searchWorkoutOpen}
+          visible
+          initialProgramId={linkedProgram}
           defaultDate={selectedDate}
           onClose={() => {
+            if (linkedProgram) router.setParams({ workoutProgram: '' });
             setSearchWorkoutOpen(false);
             void refreshWorkouts();
           }}

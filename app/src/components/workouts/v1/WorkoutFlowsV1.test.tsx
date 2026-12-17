@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('react-native', () => ({
+  Platform: { OS: 'web' },
   ActivityIndicator: 'ActivityIndicator',
   Modal: ({ visible, children, ...rest }: Record<string, unknown>) =>
     visible ? React.createElement('Modal', rest, children as React.ReactNode) : null,
@@ -395,7 +396,7 @@ describe('Workouts & Programs Design System v1 screens', () => {
     });
 
     expect(tree!.root.findByProps({ testID: 'workout-start-plan-card' })).toBeDefined();
-    expect(JSON.stringify(tree!.toJSON())).toContain('+1 more exercises');
+    expect(JSON.stringify(tree!.toJSON())).toContain('Today · ');
     await act(async () => {
       tree!.root.findByProps({ testID: 'workout-start-begin-btn' }).props.onPress();
     });
@@ -480,6 +481,42 @@ describe('Workouts & Programs Design System v1 screens', () => {
     expect(onOpenPaywall).toHaveBeenCalledOnce();
   });
 
+  it('only starts rest on request and allows reviewing duration before finishing', async () => {
+    const finish = vi.fn();
+    await act(async () => {
+      tree = create(
+        <ActiveWorkoutV1Screen
+          session={sampleSession}
+          weightUnit="kg"
+          autoRestTimer={false}
+          onMinimize={vi.fn()}
+          onFinish={finish}
+          onInspectExercise={vi.fn()}
+          onOpenAddExercise={vi.fn()}
+          onTickSet={vi.fn()}
+          onAddSet={vi.fn()}
+          onDeleteSet={vi.fn()}
+        />,
+      );
+    });
+    const press = async (testID: string) => {
+      await act(async () => {
+        tree!.root.findAllByProps({ testID })[0]!.props.onPress();
+      });
+    };
+    await press('set-check-btn-3');
+    expect(tree!.root.findAllByProps({ testID: 'active-workout-rest-banner' })).toHaveLength(0);
+    expect(tree!.root.findAllByProps({ testID: 'active-workout-elapsed' })).toHaveLength(0);
+    await press('workout-start-rest');
+    await press('rest-skip-btn');
+    await press('active-workout-finish-btn');
+    expect(finish).not.toHaveBeenCalled();
+    await act(async () =>
+      tree!.root.findByProps({ testID: 'workout-duration' }).props.onChangeText('32'),
+    );
+    await press('finish-early-confirm-btn');
+    expect(finish).toHaveBeenCalledWith(32);
+  });
   it('renders ActiveWorkoutV1Screen (44) with Set stepper sheet & Set type sheet (72/73)', async () => {
     const onTickSet = vi.fn();
     const onAddSet = vi.fn();
@@ -497,7 +534,6 @@ describe('Workouts & Programs Design System v1 screens', () => {
           onTickSet={onTickSet}
           onAddSet={onAddSet}
           onDeleteSet={vi.fn()}
-          onDiscardSession={vi.fn()}
         />,
       );
     });
@@ -672,6 +708,9 @@ describe('Workouts & Programs Design System v1 screens', () => {
           onBack={vi.fn()}
         />,
       );
+    });
+    await act(async () => {
+      tree!.root.findByProps({ testID: 'your-plan-menu-btn' }).props.onPress();
     });
     await act(async () => {
       tree!.root.findByProps({ testID: 'your-plan-retry-btn' }).props.onPress();

@@ -7,6 +7,7 @@ export interface WorkoutHubModalProps {
   onClose: () => void;
   testID?: string;
   defaultDate?: string;
+  initialProgramId?: string;
   initialScreen?: WorkoutV1InitialScreen;
   onSaved?: (workout: WorkoutWithDetails) => void;
 }
@@ -17,6 +18,7 @@ export function WorkoutHubModal(props: WorkoutHubModalProps) {
       onClose={props.onClose}
       defaultDate={props.defaultDate}
       initialScreen={props.initialScreen}
+      initialProgramId={props.initialProgramId}
       testID={props.testID}
       onSaved={props.onSaved}
     />

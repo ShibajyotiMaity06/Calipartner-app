@@ -1,8 +1,9 @@
 import React from 'react';
+import type * as DirectApk from '@/lib/directApk';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  WORKOUT_PROGRAMS_DOCUMENT,
+  type WorkoutProgramsDocument,
   WORKOUT_PROGRAMS_SEED,
   type ProgramEnrollment,
 } from '@calipartner/core';
@@ -10,6 +11,8 @@ import {
 const enrollmentStore: Record<string, ProgramEnrollment> = {};
 
 const mocks = vi.hoisted(() => ({
+  direct: vi.fn(() => false),
+  openURL: vi.fn().mockResolvedValue(undefined),
   claimProFreeProgram: vi.fn().mockResolvedValue({ unlocked: true, reason: 'pro_free' }),
   startWorkoutCommerceCheckout: vi.fn().mockResolvedValue('paid'),
   getWorkoutCommerceOrderStatus: vi.fn().mockResolvedValue('paid'),
@@ -20,7 +23,12 @@ const mocks = vi.hoisted(() => ({
   completeProgramSession: vi.fn(),
 }));
 
+vi.mock('@/lib/directApk', async (importOriginal) => ({
+  ...(await importOriginal<typeof DirectApk>()),
+  isDirectApk: mocks.direct,
+}));
 vi.mock('react-native', () => ({
+  Linking: { openURL: mocks.openURL },
   ActivityIndicator: 'ActivityIndicator',
   Modal: ({ visible, children, ...rest }: Record<string, unknown>) =>
     visible ? React.createElement('Modal', rest, children as React.ReactNode) : null,
@@ -216,6 +224,9 @@ vi.mock('@calipartner/ui/v1', async () => {
   };
 });
 
+import { workoutRedesignService } from '@/services/workoutRedesignService';
+import { AddExerciseModalV1 } from './AddExerciseModalV1';
+import { EXERCISE_CATALOG } from '@calipartner/core';
 import type { WorkoutProgramWithUnlock } from '@/services/workoutCommerceService';
 import { MyProgramV1Screen } from './MyProgramV1Screen';
 import { ProgramDetailV1Modal } from './ProgramDetailV1Modal';
@@ -227,13 +238,15 @@ const seedPrograms: WorkoutProgramWithUnlock[] = WORKOUT_PROGRAMS_SEED.map((p) =
   unlocked_source: null,
 }));
 
-const absStructured = WORKOUT_PROGRAMS_DOCUMENT.programs[0]!;
+import testPrograms from '../../../../../packages/core/src/workout_programs.json';
+const absStructured = (testPrograms as unknown as WorkoutProgramsDocument).programs[0]!;
 
 let tree: ReactTestRenderer | undefined;
 
 describe('Workout Programs browse -> detail -> unlock -> My Program flow (v1)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.direct.mockReturnValue(false);
     for (const k of Object.keys(enrollmentStore)) {
       delete enrollmentStore[k];
     }
@@ -310,7 +323,7 @@ describe('Workout Programs browse -> detail -> unlock -> My Program flow (v1)', 
     }
   });
 
-  it('renders ProgramDetailV1Modal with phases, weekly schedule, and standalone INR/USD price', async () => {
+  it('renders ProgramDetailV1Modal with price and no phase or schedule preview', async () => {
     const onUnlock = vi.fn();
 
     await act(async () => {
@@ -359,8 +372,9 @@ describe('Workout Programs browse -> detail -> unlock -> My Program flow (v1)', 
     expect(dump).toContain('6-Pack Abs in 8');
     expect(dump).toContain('Weeks');
     expect(dump).toContain('$4');
-    expect(dump).toContain(`Weeks ${absStructured.phases[0]!.weeks}`);
-    expect(dump).toContain(`Weeks ${absStructured.phases[absStructured.phases.length - 1]!.weeks}`);
+    expect(tree!.root.findByProps({ testID: 'program-detail-locked' })).toBeDefined();
+    expect(dump).not.toContain(absStructured.phases[0]!.name);
+    expect(dump).not.toContain(`Weeks ${absStructured.phases[0]!.weeks}`);
 
     await act(async () => {
       tree!.root.findByProps({ testID: 'program-detail-primary-cta' }).props.onPress();
@@ -431,6 +445,95 @@ describe('Workout Programs browse -> detail -> unlock -> My Program flow (v1)', 
     expect(tree!.root.findByProps({ testID: 'my-program-session-done-badge' })).toBeDefined();
   });
 
+  const openHub = async () => {
+    await act(async () => {
+      tree = create(<WorkoutV1Container visible onClose={vi.fn()} defaultDate="2026-12-07" />);
+    });
+  };
+  const tap = async (testID: string) =>
+    act(async () => {
+      await tree!.root.findAllByProps({ testID })[0]!.props.onPress();
+    });
+  it('does not create an empty draft on cancellation and starts with the selected exercise', async () => {
+    await openHub();
+    await tap('workout-start-empty-btn');
+    await tap('add-exercise-close-btn');
+    expect(workoutRedesignService.startSession).not.toHaveBeenCalled();
+    expect(workoutRedesignService.startEmptyWorkout).not.toHaveBeenCalled();
+    await tap('workout-start-empty-btn');
+    vi.mocked(workoutRedesignService.startSession).mockRejectedValueOnce(new Error('offline'));
+    await act(async () =>
+      tree!.root.findByType(AddExerciseModalV1).props.onAddExercises([EXERCISE_CATALOG[0]]),
+    );
+    expect(workoutRedesignService.startSession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        exercises: [expect.objectContaining({ id: EXERCISE_CATALOG[0]!.id, target_sets: 1 })],
+      }),
+      '2026-12-07',
+    );
+    expect(tree!.root.findAllByProps({ testID: 'workout-draft' })).toHaveLength(0);
+  });
+  it('keeps a draft after failed deletion and restores the log button only on confirmation', async () => {
+    vi.mocked(workoutRedesignService.fetchActiveSession).mockResolvedValueOnce({
+      id: 'draft',
+      name: 'Custom workout',
+      status: 'in_progress',
+      exercises: [],
+      started_at: new Date().toISOString(),
+      local_date: '2026-12-06',
+    });
+    vi.mocked(workoutRedesignService.discardSession)
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(undefined);
+    await openHub();
+    await tap('workout-discard-btn');
+    await tap('workout-cancel-discard');
+    expect(workoutRedesignService.discardSession).not.toHaveBeenCalled();
+    await tap('workout-discard-btn');
+    await tap('workout-confirm-discard');
+    expect(tree!.root.findByProps({ testID: 'workout-draft' })).toBeDefined();
+    await tap('workout-discard-btn');
+    await tap('workout-confirm-discard');
+    expect(tree!.root.findByProps({ testID: 'workout-start-empty-btn' })).toBeDefined();
+  });
+  it('opens a purchase directly and keeps progress unchanged when completion fails', async () => {
+    mocks.fetchWorkoutPrograms.mockResolvedValueOnce([{ ...seedPrograms[0], unlocked: true }]);
+    mocks.completeProgramSession.mockRejectedValueOnce(new Error('offline'));
+    await openHub();
+    await tap('workout-owned-abs-8-week');
+    await tap('my-program-mark-complete-btn');
+    expect(tree!.root.findByProps({ testID: 'my-program-pct' }).props.children).toBe('0%');
+    expect(tree!.root.findAllByProps({ testID: 'screen-program-detail-v1' })).toHaveLength(0);
+  });
+
+  it('opens only locked metadata from a website link and checks a direct APK purchase on return', async () => {
+    mocks.direct.mockReturnValue(true);
+    mocks.fetchWorkoutCommerceCatalog.mockResolvedValueOnce({
+      currency: 'USD',
+      programs: [],
+      rebuild_pack: { amount: 200 },
+      free_program_available: false,
+    });
+    await act(async () => {
+      tree = create(
+        <WorkoutV1Container visible initialProgramId={absStructured.id} onClose={vi.fn()} />,
+      );
+    });
+    expect(tree!.root.findByProps({ testID: 'program-detail-locked' })).toBeDefined();
+    await tap('program-detail-primary-cta');
+    await tap('unlock-program-cta');
+    expect(mocks.openURL).toHaveBeenCalledWith(
+      'https://app.calipartner.site/today?workoutProgram=abs-8-week',
+    );
+    expect(mocks.startWorkoutCommerceCheckout).not.toHaveBeenCalled();
+    await tap('workout-check-purchase');
+    expect(mocks.startProgramEnrollment).not.toHaveBeenCalled();
+    mocks.fetchWorkoutPrograms.mockResolvedValueOnce([{ ...seedPrograms[0], unlocked: true }]);
+    await tap('workout-check-purchase');
+    expect(mocks.startProgramEnrollment).toHaveBeenCalledOnce();
+    expect(tree!.root.findByProps({ testID: 'screen-my-program-v1' })).toBeDefined();
+  });
+
   it('connects browse -> detail -> unlock -> My Program -> mark complete inside WorkoutV1Container', async () => {
     const flushAsync = async () => {
       await act(async () => {
@@ -465,12 +568,6 @@ describe('Workout Programs browse -> detail -> unlock -> My Program flow (v1)', 
 
     expect(mocks.claimProFreeProgram).toHaveBeenCalledWith('abs-8-week');
     expect(mocks.startProgramEnrollment).toHaveBeenCalledTimes(1);
-    expect(tree!.root.findByProps({ testID: 'screen-program-unlocked-v1' })).toBeDefined();
-
-    await act(async () => {
-      tree!.root.findAllByProps({ testID: 'program-unlocked-start-btn' })[0]!.props.onPress();
-    });
-    await flushAsync();
 
     expect(tree!.root.findByProps({ testID: 'screen-my-program-v1' })).toBeDefined();
     expect(tree!.root.findByProps({ testID: 'my-program-pct' }).props.children).toBe('0%');

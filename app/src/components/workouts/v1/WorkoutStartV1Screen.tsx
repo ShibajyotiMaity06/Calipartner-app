@@ -1,13 +1,12 @@
 import React from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import type { GeneratedPlanDay, GeneratedWorkoutPlan } from '@calipartner/core';
+import type { ProgramEnrollment, GeneratedPlanDay, GeneratedWorkoutPlan } from '@calipartner/core';
 import {
   Badge,
   Card,
-  CheckIcon,
+  ChevronRightIcon,
   ChevronLeftIcon,
-  Chip,
   LinkButton,
   PrimaryButton,
   SecondaryButton,
@@ -34,6 +33,8 @@ export interface WorkoutStartV1ScreenProps {
   inProgressSession: ActiveWorkoutSession | null;
   isPro: boolean;
   currentWeek: number;
+  onDiscardDraft?: () => void;
+  enrollments?: Record<string, ProgramEnrollment>;
   goalType: GoalLabelKey;
   daysPerWeek: number;
   programs: WorkoutProgramWithUnlock[];
@@ -51,28 +52,6 @@ export interface WorkoutStartV1ScreenProps {
   onRetry: () => void;
   onClose: () => void;
 }
-
-function goalChipText(goalType: GoalLabelKey): string {
-  if (goalType === 'bulk') return t('workoutsV1.goalGainMuscle');
-  if (goalType === 'maintain') return t('workoutsV1.goalMaintain');
-  return t('workoutsV1.goalLoseFat');
-}
-
-function summarizeMuscles(day: GeneratedPlanDay): string {
-  const unique = Array.from(
-    new Set(day.exercises.map((e) => e.primary_muscle.trim()).filter((m) => m && m !== 'general')),
-  );
-  if (unique.length === 0)
-    return t('workoutsV1.exercisesMinutesMeta', {
-      exercises: day.exercises.length,
-      minutes: day.about_minutes || 45,
-    });
-  const capitalized = unique.map((m) => m.charAt(0).toUpperCase() + m.slice(1));
-  if (capitalized.length === 1) return capitalized[0]!;
-  if (capitalized.length === 2) return `${capitalized[0]} and ${capitalized[1]!.toLowerCase()}`;
-  return `${capitalized[0]}, ${capitalized.slice(1, -1).join(', ').toLowerCase()} and ${capitalized[capitalized.length - 1]!.toLowerCase()}`;
-}
-
 export function WorkoutStartV1Screen({
   loading,
   error,
@@ -82,8 +61,8 @@ export function WorkoutStartV1Screen({
   inProgressSession,
   isPro,
   currentWeek,
-  goalType,
-  daysPerWeek,
+  onDiscardDraft,
+  enrollments = {},
   programs,
   seeAllProgramsOpen,
   onSetSeeAllProgramsOpen,
@@ -104,6 +83,12 @@ export function WorkoutStartV1Screen({
       ? todayPlanDay
       : null;
 
+  const [confirmDiscard, setConfirmDiscard] = React.useState(false);
+  const draft = inProgressSession;
+  const owned = programs.filter((p) => p.unlocked);
+  const setCount =
+    draft?.exercises.flatMap((ex) => ex.sets).filter((set) => set.completed).length ?? 0;
+  const TodayButton = activePlan || owned.length > 0 ? SecondaryButton : PrimaryButton;
   return (
     <SafeAreaView style={styles.safeArea} testID="screen-workout-start-v1">
       <View style={styles.headerRow}>
@@ -139,236 +124,206 @@ export function WorkoutStartV1Screen({
           </Card>
         ) : null}
 
-        {loading && !activePlan && programs.length === 0 ? (
+        {loading && !draft && programs.length === 0 ? (
           <View style={styles.loadingBox}>
             <ActivityIndicator color={colors.apricot} />
           </View>
-        ) : activePlan ? (
-          /* 43 · Workout start (with plan) */
-          <Card variant="highlight" style={styles.planHeroCard} testID="workout-start-plan-card">
-            <View style={styles.cardTopRow}>
-              <Text variant="eyebrow" color="textLo">
-                {t('workoutsV1.todaysPlanEyebrow')}
-              </Text>
-              <Pressable
-                onPress={onOpenYourPlan}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel={t('workoutsV1.yourPlanTitle')}
-                testID="workout-start-open-your-plan"
-              >
-                <Text variant="meta" color="apricot">
-                  {activePlan.source === 'ai'
-                    ? t('workoutsV1.aiPlanWeekBadge', { week: currentWeek })
-                    : t('workoutsV1.customPlanBadge')}
+        ) : null}
+        {draft ? (
+          <Card variant="highlight" style={styles.planHeroCard} testID="workout-draft">
+            <Text variant="eyebrow" color="textLo">
+              {t('workoutsV1.unfinished')}
+            </Text>
+            <Text variant="titleS" color="textHi">
+              {draft.name}
+            </Text>
+            <Text variant="body" color="textMid" tabular>
+              {t('workoutsV1.draftInfo', { date: draft.local_date, done: setCount })}
+            </Text>
+            {confirmDiscard ? (
+              <>
+                <Text variant="body" color="textHi">
+                  {t('workoutsV1.discardQuestion')}
                 </Text>
-              </Pressable>
-            </View>
-
-            {inProgressSession ? (
-              <View style={styles.dayBody}>
-                <Text variant="titleM" color="textHi">
-                  {inProgressSession.name}
-                </Text>
-                <Text variant="meta" color="textMid" tabular>
-                  {t('workoutsV1.exerciseProgressMeta', {
-                    current: 1,
-                    total: inProgressSession.exercises.length,
-                    done: inProgressSession.exercises.reduce(
-                      (acc, ex) => acc + ex.sets.filter((s) => s.completed).length,
-                      0,
-                    ),
-                    sets: inProgressSession.exercises.reduce((acc, ex) => acc + ex.sets.length, 0),
-                  })}
-                </Text>
-                <View style={styles.ctaWrap}>
-                  <PrimaryButton
-                    title={t('workoutsV1.resumeWorkout')}
-                    showArrow
-                    onPress={onResumeWorkout}
-                    testID="workout-start-resume-btn"
-                  />
-                </View>
-              </View>
-            ) : displayDay ? (
-              <View style={styles.dayBody}>
-                <View style={styles.dayTitleRow}>
-                  <Text variant="titleM" color="textHi" style={styles.flexOne}>
-                    {displayDay.name}
-                  </Text>
-                  <Text variant="meta" color="textLo" tabular>
-                    {`${displayDay.about_minutes || 45} min`}
-                  </Text>
-                </View>
-                <Text variant="meta" color="textMid">
-                  {summarizeMuscles(displayDay)}
-                </Text>
-
-                <View style={styles.previewList}>
-                  {displayDay.exercises.slice(0, 3).map((ex, idx) => (
-                    <View key={`${ex.id}-${idx}`} style={styles.previewRow}>
-                      <Text variant="body" color="textHi" style={styles.flexOne}>
-                        {ex.name}
-                      </Text>
-                      <Text variant="meta" color="textLo" tabular>
-                        {`${ex.target_sets} × ${ex.target_reps}`}
-                      </Text>
-                    </View>
-                  ))}
-                  {displayDay.exercises.length > 3 ? (
-                    <Text variant="micro" color="textLo">
-                      {t('workoutsV1.moreExercisesCount', {
-                        count: displayDay.exercises.length - 3,
-                      })}
-                    </Text>
-                  ) : null}
-                </View>
-
-                <View style={styles.ctaWrap}>
-                  <PrimaryButton
-                    title={t('workoutsV1.startWorkout')}
-                    showArrow
-                    onPress={onStartPlanWorkout}
-                    testID="workout-start-begin-btn"
-                  />
-                </View>
-              </View>
+                <PrimaryButton
+                  disabled={loading}
+                  title={t('workoutsV1.discardDraft')}
+                  onPress={() => {
+                    setConfirmDiscard(false);
+                    onDiscardDraft?.();
+                  }}
+                  testID="workout-confirm-discard"
+                />
+                <LinkButton
+                  title={t('common.cancel')}
+                  onPress={() => setConfirmDiscard(false)}
+                  testID="workout-cancel-discard"
+                />
+              </>
             ) : (
-              <View style={styles.dayBody}>
-                <Text variant="titleM" color="textHi">
-                  {t('workoutsV1.restDayTitle')}
-                </Text>
-                <Text variant="body" color="textMid">
-                  {t('workoutsV1.restDayBody')}
-                </Text>
-                {upNextPlanDay ? (
-                  <View style={styles.ctaWrap}>
-                    <PrimaryButton
-                      title={`${t('workoutsV1.trainNextDay')} · ${upNextPlanDay.name}`}
-                      showArrow
-                      onPress={onTrainNextDay}
-                      testID="workout-start-next-day-btn"
-                    />
-                  </View>
+              <>
+                <PrimaryButton
+                  disabled={loading}
+                  title={t('workoutsV1.continueLogging')}
+                  onPress={onResumeWorkout}
+                  testID="workout-start-resume-btn"
+                />
+                {onDiscardDraft ? (
+                  <LinkButton
+                    title={t('workoutsV1.discardDraft')}
+                    onPress={() => setConfirmDiscard(true)}
+                    testID="workout-discard-btn"
+                  />
                 ) : null}
-              </View>
+              </>
             )}
           </Card>
         ) : (
-          /* 55 (Pro no plan) & 56 (Free locked AI plan) */
+          <>
+            {activePlan ? (
+              <Card
+                variant="highlight"
+                style={styles.planHeroCard}
+                testID="workout-start-plan-card"
+              >
+                <View style={styles.row}>
+                  <Text variant="eyebrow" color="textMid" style={styles.flexOne}>
+                    {activePlan.source === 'ai'
+                      ? t('workoutsV1.aiPlanWeekBadge', { week: currentWeek })
+                      : t('workoutsV1.customPlanBadge')}
+                  </Text>
+                  <LinkButton
+                    title={t('workoutsV1.viewWeek')}
+                    variant="accent"
+                    onPress={onOpenYourPlan}
+                    testID="workout-start-open-your-plan"
+                  />
+                </View>
+                <Text variant="titleM" color="textHi">
+                  {displayDay ? displayDay.name : t('workoutsV1.restDayTitle')}
+                </Text>
+                {displayDay ? (
+                  <>
+                    <Text variant="body" color="textMid">
+                      {t(
+                        displayDay.exercises.length === 1
+                          ? 'workoutsV1.todayOne'
+                          : 'workoutsV1.todayCount',
+                        { count: displayDay.exercises.length },
+                      )}
+                    </Text>
+                    <PrimaryButton
+                      disabled={loading}
+                      title={t('workoutsV1.startToday')}
+                      onPress={onStartPlanWorkout}
+                      testID="workout-start-begin-btn"
+                    />
+                  </>
+                ) : upNextPlanDay ? (
+                  <SecondaryButton
+                    disabled={loading}
+                    title={t('workoutsV1.nextTraining', { name: upNextPlanDay.name })}
+                    onPress={onTrainNextDay}
+                    testID="workout-start-next-day-btn"
+                  />
+                ) : null}
+              </Card>
+            ) : null}
+            {owned.length > 0 ? (
+              <View style={styles.group}>
+                <Text variant="eyebrow" color="textLo">
+                  {t('workoutsV1.myPrograms')}
+                </Text>
+                {owned.map((program) => {
+                  const entry = enrollments[program.id];
+                  return (
+                    <Pressable
+                      key={program.id}
+                      testID={'workout-owned-' + program.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={program.title}
+                      disabled={loading}
+                      onPress={() => onPressProgram(program)}
+                      style={({ pressed }) => [styles.item, pressed && styles.pressedBg]}
+                    >
+                      <ProgramGridGraphic cells={program.accent_grid} size="sm" />
+                      <View style={styles.flexOne}>
+                        <Text variant="rowTitle" color="textHi">
+                          {program.title}
+                        </Text>
+                        <Text variant="meta" color="textMid" tabular>
+                          {entry?.status === 'completed'
+                            ? t('workoutsV1.myProgramDoneLabel')
+                            : entry?.completed_session_keys.length
+                              ? t('workoutsV1.programProgress', {
+                                  count: entry.completed_session_keys.length,
+                                })
+                              : t('workoutsV1.startFirstDay')}
+                        </Text>
+                      </View>
+                      <ChevronRightIcon size={space.lg} color={colors.textMid} />
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
+            {!owned.length && !activePlan ? (
+              <View style={styles.group}>
+                <Text variant="titleM" color="textHi">
+                  {t('workoutsV1.logTitle')}
+                </Text>
+                <Text variant="body" color="textMid">
+                  {t('workoutsV1.logHint')}
+                </Text>
+              </View>
+            ) : null}
+            <TodayButton
+              disabled={loading}
+              title={t('workoutsV1.customWorkout')}
+              onPress={onStartEmptyWorkout}
+              testID="workout-start-empty-btn"
+            />
+          </>
+        )}
+        {!activePlan ? (
           <Card
-            variant="highlight"
-            style={[styles.planHeroCard, styles.aiPromoCard]}
+            style={styles.planHeroCard}
             testID={isPro ? 'workout-start-pro-no-plan' : 'workout-start-free-locked'}
           >
-            <View style={styles.cardTopRow}>
-              <Text variant="eyebrow" color="textLo">
-                {t('workoutsV1.aiWorkoutPlanEyebrow')}
+            <View style={styles.row}>
+              <Text variant="rowTitle" color="textHi" style={styles.flexOne}>
+                {t('workoutsV1.aiOption')}
               </Text>
-              {!isPro ? <Badge variant="pro" label={t('workoutsV1.proBadge')} /> : null}
+              {!isPro ? <Badge variant="pro" label={t('workoutsV1.proBadge')} mini /> : null}
             </View>
-
-            <Text variant="title" color="textHi">
-              {t('workoutsV1.buildYourHeadlineLead')}{' '}
-              <Text variant="title" italic color="apricot">
-                {t('workoutsV1.buildYourHeadlineAccent')}
-              </Text>
-            </Text>
-
             <Text variant="body" color="textMid">
-              {t('workoutsV1.buildPlanCardBody')}
-            </Text>
-
-            <View style={styles.chipsRow}>
-              <Chip small label={t('workoutsV1.goalChip', { goal: goalChipText(goalType) })} />
-              <Chip small label={t('workoutsV1.daysPerWeekChip', { count: daysPerWeek })} />
-            </View>
-
-            <View style={styles.ctaWrap}>
-              <PrimaryButton
-                title={isPro ? t('workoutsV1.buildMyPlan') : t('workoutsV1.unlockWithPro')}
-                showArrow
-                onPress={isPro ? onBuildPlan : onOpenPaywall}
-                testID={isPro ? 'workout-start-build-plan-btn' : 'workout-start-unlock-pro-btn'}
-              />
-            </View>
-          </Card>
-        )}
-
-        {inProgressSession ? (
-          !activePlan ? (
-            <PrimaryButton
-              title={t('workoutsV1.resumeWorkout')}
-              onPress={onResumeWorkout}
-              testID="workout-start-resume-btn"
-            />
-          ) : null
-        ) : (
-          <SecondaryButton
-            disabled={loading}
-            title={t('workoutsV1.startEmptyWorkout')}
-            onPress={onStartEmptyWorkout}
-            testID="workout-start-empty-btn"
-          />
-        )}
-
-        {/* PROGRAMS section */}
-        <View style={styles.programsSection}>
-          <View style={styles.sectionHeader}>
-            <Text variant="eyebrow" color="textLo">
-              {t('workoutsV1.programsEyebrow')}
+              {t('workoutsV1.aiHelp')}
             </Text>
             <LinkButton
-              title={t('workoutsV1.seeAll')}
+              title={isPro ? t('workoutsV1.buildMyPlan') : t('workoutsV1.unlockWithPro')}
               variant="accent"
-              onPress={() => onSetSeeAllProgramsOpen(true)}
-              testID="workout-programs-see-all"
+              onPress={isPro ? onBuildPlan : onOpenPaywall}
+              testID={isPro ? 'workout-start-build-plan-btn' : 'workout-start-unlock-pro-btn'}
             />
+          </Card>
+        ) : null}
+        <Pressable
+          style={({ pressed }) => [styles.item, pressed && styles.pressedBg]}
+          onPress={() => onSetSeeAllProgramsOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel={t('workoutsV1.browsePrograms')}
+          testID="workout-programs-see-all"
+        >
+          <View style={styles.flexOne}>
+            <Text variant="rowTitle" color="textHi">
+              {t('workoutsV1.browsePrograms')}
+            </Text>
+            <Text variant="meta" color="textMid">
+              {t('workoutsV1.browseHint')}
+            </Text>
           </View>
-
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.programsScroll}
-          >
-            {programs.map((prog) => (
-              <Pressable
-                key={prog.id}
-                onPress={() => onPressProgram(prog)}
-                accessibilityRole="button"
-                accessibilityLabel={prog.title}
-                style={({ pressed }) => [styles.programCard, pressed ? styles.pressedBg : null]}
-                testID={`workout-program-card-${prog.id}`}
-              >
-                <View style={styles.programCardTop}>
-                  <View style={styles.flexOne}>
-                    <Text variant="eyebrow" color="textLo">
-                      {t('workoutsV1.weeksBadge', { count: prog.weeks_count })}
-                    </Text>
-                    <Text variant="titleS" color="textHi" style={styles.programTitle}>
-                      {prog.title}
-                    </Text>
-                  </View>
-                  <ProgramGridGraphic cells={prog.accent_grid} size="sm" />
-                </View>
-
-                <View style={styles.programFooter}>
-                  <Text variant="meta" color="textLo" style={styles.flexOne}>
-                    {prog.subtitle}
-                  </Text>
-                  {prog.unlocked ? (
-                    <View style={styles.unlockedPill}>
-                      <CheckIcon size={11} color={colors.apricot} strokeWidth={2.4} />
-                      <Text variant="micro" color="apricot">
-                        {t('workoutsV1.unlockedLabel')}
-                      </Text>
-                    </View>
-                  ) : null}
-                </View>
-              </Pressable>
-            ))}
-          </ScrollView>
-        </View>
+          <ChevronRightIcon size={space.lg} color={colors.textMid} />
+        </Pressable>
       </ScrollView>
 
       {/* 47 · Programs full browse screen */}
@@ -428,82 +383,18 @@ const styles = StyleSheet.create({
   planHeroCard: {
     gap: space.md,
   },
-  aiPromoCard: {
-    borderColor: colors.hairlineLit,
-  },
-  cardTopRow: {
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  group: { gap: space.sm },
+  item: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  dayBody: {
-    gap: space.sm,
-  },
-  dayTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: space.sm,
-  },
-  flexOne: {
-    flex: 1,
-  },
-  previewList: {
-    marginTop: space.xs,
-    gap: space.sm,
-  },
-  previewRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
     gap: space.md,
-  },
-  chipsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: space.sm,
-  },
-  ctaWrap: {
-    marginTop: space.sm,
-  },
-  programsSection: {
-    marginTop: space.xs,
-    gap: space.md,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  programsScroll: {
-    gap: space.md,
-    paddingRight: space.md,
-  },
-  programCard: {
-    width: 248,
+    padding: space.lg,
+    minHeight: layout.minTouchTarget,
     backgroundColor: colors.s1,
+    borderRadius: radius.optionCard,
     borderWidth: borders.width,
     borderColor: colors.hairline,
-    borderRadius: radius.card,
-    padding: space.lg,
-    gap: space.md,
-    justifyContent: 'space-between',
   },
-  programCardTop: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: space.sm,
-  },
-  programTitle: {
-    marginTop: space.xs,
-  },
-  programFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-  },
-  unlockedPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.xs,
-  },
+  flexOne: { flex: 1, gap: space.xs },
 });

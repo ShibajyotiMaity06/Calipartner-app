@@ -1,9 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { EXERCISE_CATALOG, type WorkoutSetType } from '@calipartner/core';
+import {
+  EXERCISE_CATALOG,
+  suggestedWorkoutMinutes,
+  type ExpandedProgramExercise,
+  type WorkoutSetType,
+} from '@calipartner/core';
 import {
   Card,
+  Input,
   CheckIcon,
   ChevronDownIcon,
   ChevronRightIcon,
@@ -31,12 +37,13 @@ import type {
 
 export interface ActiveWorkoutV1ScreenProps {
   session: ActiveWorkoutSession;
+  programExercises?: readonly ExpandedProgramExercise[];
   weightUnit: 'kg' | 'lbs';
   autoRestTimer: boolean;
   saving?: boolean;
   saveError?: string | null;
   onMinimize: () => void;
-  onFinish: (early?: boolean) => void;
+  onFinish: (minutes: number) => void;
   onInspectExercise: (ex: { id: string; name: string }) => void;
   onOpenAddExercise: () => void;
   onTickSet: (
@@ -48,7 +55,6 @@ export interface ActiveWorkoutV1ScreenProps {
   ) => void;
   onAddSet: (workoutExerciseId: string) => void;
   onDeleteSet: (setId: string) => void;
-  onDiscardSession: () => void;
 }
 
 const LB_PER_KG = 2.20462;
@@ -104,6 +110,7 @@ function previousText(set: SessionSet, unit: 'kg' | 'lbs'): string {
 
 export function ActiveWorkoutV1Screen({
   session,
+  programExercises,
   weightUnit,
   autoRestTimer,
   saving = false,
@@ -115,15 +122,13 @@ export function ActiveWorkoutV1Screen({
   onTickSet,
   onAddSet,
   onDeleteSet,
-  onDiscardSession,
 }: ActiveWorkoutV1ScreenProps): React.JSX.Element {
   const [activeExerciseId, setActiveExerciseId] = useState<string>(
     () => session.exercises[0]?.id ?? '',
   );
-  const [elapsedSeconds, setElapsedSeconds] = useState<number>(() => {
-    const startMs = Date.parse(session.started_at);
-    return Number.isFinite(startMs) ? Math.max(0, Math.floor((Date.now() - startMs) / 1000)) : 0;
-  });
+  const [duration, setDuration] = useState('');
+  const minutes = Number(duration);
+  const validDuration = Number.isInteger(minutes) && minutes > 0 && minutes <= 1440;
   const [restSecondsLeft, setRestSecondsLeft] = useState<number>(0);
 
   // Set stepper sheet state (44 bottom sheet)
@@ -140,8 +145,7 @@ export function ActiveWorkoutV1Screen({
     set: SessionSet;
   } | null>(null);
 
-  // Finish early confirmation sheet
-  const [finishEarlyOpen, setFinishEarlyOpen] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
 
   // Keep activeExerciseId synced if exercises list changes
   useEffect(() => {
@@ -149,17 +153,6 @@ export function ActiveWorkoutV1Screen({
       setActiveExerciseId(session.exercises[0]?.id ?? '');
     }
   }, [session.exercises, activeExerciseId]);
-
-  // Live elapsed timer
-  useEffect(() => {
-    const timer = setInterval(() => {
-      const startMs = Date.parse(session.started_at);
-      if (Number.isFinite(startMs)) {
-        setElapsedSeconds(Math.max(0, Math.floor((Date.now() - startMs) / 1000)));
-      }
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [session.started_at]);
 
   // Live rest timer countdown
   useEffect(() => {
@@ -185,6 +178,14 @@ export function ActiveWorkoutV1Screen({
     session.exercises.findIndex((ex) => ex.id === activeExerciseId),
   );
   const activeExercise = session.exercises[activeIdx] ?? null;
+  const planned = programExercises?.[activeIdx];
+  const target = planned?.name === activeExercise?.exercise_name ? planned : undefined;
+  const timedUnit =
+    target?.duration_min != null
+      ? t('workoutsV1.minutesUnit')
+      : target?.duration_sec != null || target?.work_sec != null
+        ? t('workoutsV1.secondsUnit')
+        : null;
   const upNextExercises = useMemo(
     () => session.exercises.filter((ex) => ex.id !== activeExercise?.id),
     [session.exercises, activeExercise?.id],
@@ -199,7 +200,9 @@ export function ActiveWorkoutV1Screen({
 
   const handleToggleSetCheck = (exercise: SessionExercise, set: SessionSet) => {
     const nextDone = !set.completed;
-    const weightKg = set.weight_kg ?? set.previous_weight_kg ?? exercise.target_weight_kg ?? null;
+    const weightKg = timedUnit
+      ? null
+      : (set.weight_kg ?? set.previous_weight_kg ?? exercise.target_weight_kg ?? null);
     onTickSet(set.id, nextDone, set.reps, weightKg, set.set_type);
     if (nextDone && autoRestTimer && exercise.rest_seconds > 0) {
       setRestSecondsLeft(exercise.rest_seconds);
@@ -209,7 +212,8 @@ export function ActiveWorkoutV1Screen({
   const handleSaveStepper = () => {
     if (!stepperTarget) return;
     const { exercise, set } = stepperTarget;
-    const weightKg = editWeightDisplay > 0 ? toKgFromDisplay(editWeightDisplay, weightUnit) : null;
+    const weightKg =
+      !timedUnit && editWeightDisplay > 0 ? toKgFromDisplay(editWeightDisplay, weightUnit) : null;
     onTickSet(set.id, true, editReps, weightKg, set.set_type);
     setStepperTarget(null);
     if (autoRestTimer && exercise.rest_seconds > 0) {
@@ -218,11 +222,9 @@ export function ActiveWorkoutV1Screen({
   };
 
   const handleFinishPress = () => {
-    if (totalSets > 0 && doneSets === totalSets) {
-      onFinish(false);
-    } else {
-      setFinishEarlyOpen(true);
-    }
+    if (!doneSets || saving) return;
+    setDuration(String(suggestedWorkoutMinutes(session.started_at) ?? ''));
+    setReviewOpen(true);
   };
 
   const weightStep = weightUnit === 'lbs' ? 5 : 2.5;
@@ -251,8 +253,8 @@ export function ActiveWorkoutV1Screen({
           <Text variant="rowTitle" color="textHi">
             {session.name}
           </Text>
-          <Text variant="meta" color="textLo" tabular testID="active-workout-elapsed">
-            {formatMmSs(elapsedSeconds)}
+          <Text variant="meta" color="textMid">
+            {session.local_date}
           </Text>
         </View>
 
@@ -261,7 +263,7 @@ export function ActiveWorkoutV1Screen({
           compact
           fullWidth={false}
           onPress={handleFinishPress}
-          disabled={saving}
+          disabled={saving || !doneSets}
           loading={saving}
           testID="active-workout-finish-btn"
         />
@@ -301,6 +303,11 @@ export function ActiveWorkoutV1Screen({
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Rest timer banner */}
+        {!doneSets ? (
+          <Text variant="body" color="textMid">
+            {t('workoutsV1.workoutGuide')}
+          </Text>
+        ) : null}
         {restSecondsLeft > 0 ? (
           <Card style={styles.restBanner} testID="active-workout-rest-banner">
             <View style={styles.restLeft}>
@@ -358,17 +365,24 @@ export function ActiveWorkoutV1Screen({
                   {activeExercise.exercise_name}
                 </Text>
                 <Text variant="meta" color="textLo">
-                  {formatMuscleSubtitle(activeExercise.exercise_name)}
+                  {typeof target?.reps === 'string'
+                    ? target.reps
+                    : formatMuscleSubtitle(activeExercise.exercise_name)}
                 </Text>
               </Pressable>
 
-              <View style={styles.restTargetPill}>
+              <Pressable
+                accessibilityRole="button"
+                testID="workout-start-rest"
+                onPress={() => setRestSecondsLeft(activeExercise.rest_seconds)}
+                style={styles.restTargetPill}
+              >
                 <Text variant="meta" color="textMid" tabular>
-                  {t('workoutsV1.restDurationChip', {
+                  {t('workoutsV1.manualRest', {
                     time: formatMmSs(activeExercise.rest_seconds),
                   })}
                 </Text>
-              </View>
+              </Pressable>
             </View>
 
             {/* Columns header */}
@@ -379,11 +393,13 @@ export function ActiveWorkoutV1Screen({
               <Text variant="eyebrow" color="textLo" style={styles.colPrev}>
                 {t('workoutsV1.prevHeader')}
               </Text>
+              {timedUnit ? null : (
+                <Text variant="eyebrow" color="textLo" style={styles.colInput}>
+                  {weightHeaderUnit}
+                </Text>
+              )}
               <Text variant="eyebrow" color="textLo" style={styles.colInput}>
-                {weightHeaderUnit}
-              </Text>
-              <Text variant="eyebrow" color="textLo" style={styles.colInput}>
-                {t('workoutsV1.repsHeader')}
+                {timedUnit ?? t('workoutsV1.repsHeader')}
               </Text>
               <View style={styles.colCheck} />
             </View>
@@ -415,28 +431,33 @@ export function ActiveWorkoutV1Screen({
                     </Text>
                   </View>
 
-                  <Pressable
-                    onPress={() => openStepper(activeExercise, set)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Edit weight for set ${set.set_number}`}
-                    style={[
-                      styles.colInput,
-                      styles.valuePill,
-                      isHighlighted ? styles.valuePillHighlighted : null,
-                    ]}
-                    testID={`set-weight-btn-${set.set_number}`}
-                  >
-                    <Text variant="rowTitle" color="textHi" tabular>
-                      {set.weight_kg != null
-                        ? String(toDisplayWeight(set.weight_kg, weightUnit))
-                        : '0'}
-                    </Text>
-                  </Pressable>
+                  {timedUnit ? null : (
+                    <Pressable
+                      onPress={() => openStepper(activeExercise, set)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Edit weight for set ${set.set_number}`}
+                      style={[
+                        styles.colInput,
+                        styles.valuePill,
+                        isHighlighted ? styles.valuePillHighlighted : null,
+                      ]}
+                      testID={`set-weight-btn-${set.set_number}`}
+                    >
+                      <Text variant="rowTitle" color="textHi" tabular>
+                        {set.weight_kg != null
+                          ? String(toDisplayWeight(set.weight_kg, weightUnit))
+                          : '0'}
+                      </Text>
+                    </Pressable>
+                  )}
 
                   <Pressable
                     onPress={() => openStepper(activeExercise, set)}
                     accessibilityRole="button"
-                    accessibilityLabel={`Edit reps for set ${set.set_number}`}
+                    accessibilityLabel={t('workoutsV1.editAmount', {
+                      unit: timedUnit ?? t('workoutsV1.repsTitle'),
+                      set: set.set_number,
+                    })}
                     style={[
                       styles.colInput,
                       styles.valuePill,
@@ -485,10 +506,7 @@ export function ActiveWorkoutV1Screen({
         {upNextExercises.length > 0 ? (
           <View style={styles.upNextSection}>
             <Text variant="eyebrow" color="textLo">
-              {t('workoutsV1.upNextMeta', {
-                current: Math.min(session.exercises.length, activeIdx + 2),
-                total: session.exercises.length,
-              })}
+              {t('workoutsV1.otherExercises')}
             </Text>
 
             {upNextExercises.map((ex) => {
@@ -578,56 +596,60 @@ export function ActiveWorkoutV1Screen({
             </View>
 
             <View style={styles.stepperGrid}>
-              <View style={styles.stepperBox}>
-                <Text variant="meta" color="textLo">
-                  {t('workoutsV1.weightUnitTitle', { unit: weightUnit })}
-                </Text>
-                <View style={styles.stepperControls}>
-                  <Pressable
-                    onPress={() =>
-                      setEditWeightDisplay((w) =>
-                        Math.max(0, Math.round((w - weightStep) * 10) / 10),
-                      )
-                    }
-                    hitSlop={6}
-                    accessibilityRole="button"
-                    accessibilityLabel="Decrease weight"
-                    style={styles.stepCircleBtn}
-                    testID="stepper-weight-minus"
-                  >
-                    <MinusIcon size={18} color={colors.textHi} />
-                  </Pressable>
-                  <Text variant="numM" color="textHi" tabular testID="stepper-weight-value">
-                    {String(editWeightDisplay)}
+              {timedUnit ? null : (
+                <View style={styles.stepperBox}>
+                  <Text variant="meta" color="textLo">
+                    {t('workoutsV1.weightUnitTitle', { unit: weightUnit })}
                   </Text>
-                  <Pressable
-                    onPress={() =>
-                      setEditWeightDisplay((w) => Math.round((w + weightStep) * 10) / 10)
-                    }
-                    hitSlop={6}
-                    accessibilityRole="button"
-                    accessibilityLabel="Increase weight"
-                    style={styles.stepCircleBtn}
-                    testID="stepper-weight-plus"
-                  >
-                    <PlusIcon size={18} color={colors.textHi} />
-                  </Pressable>
+                  <View style={styles.stepperControls}>
+                    <Pressable
+                      onPress={() =>
+                        setEditWeightDisplay((w) =>
+                          Math.max(0, Math.round((w - weightStep) * 10) / 10),
+                        )
+                      }
+                      hitSlop={6}
+                      accessibilityRole="button"
+                      accessibilityLabel="Decrease weight"
+                      style={styles.stepCircleBtn}
+                      testID="stepper-weight-minus"
+                    >
+                      <MinusIcon size={18} color={colors.textHi} />
+                    </Pressable>
+                    <Text variant="numM" color="textHi" tabular testID="stepper-weight-value">
+                      {String(editWeightDisplay)}
+                    </Text>
+                    <Pressable
+                      onPress={() =>
+                        setEditWeightDisplay((w) => Math.round((w + weightStep) * 10) / 10)
+                      }
+                      hitSlop={6}
+                      accessibilityRole="button"
+                      accessibilityLabel="Increase weight"
+                      style={styles.stepCircleBtn}
+                      testID="stepper-weight-plus"
+                    >
+                      <PlusIcon size={18} color={colors.textHi} />
+                    </Pressable>
+                  </View>
+                  <Text variant="micro" color="textLo">
+                    {t('workoutsV1.stepsOf25', { unit: weightUnit })}
+                  </Text>
                 </View>
-                <Text variant="micro" color="textLo">
-                  {t('workoutsV1.stepsOf25', { unit: weightUnit })}
-                </Text>
-              </View>
+              )}
 
               <View style={styles.stepperBox}>
                 <Text variant="meta" color="textLo">
-                  {t('workoutsV1.repsTitle')}
+                  {timedUnit ?? t('workoutsV1.repsTitle')}
                 </Text>
                 <View style={styles.stepperControls}>
                   <Pressable
                     onPress={() => setEditReps((r) => Math.max(1, r - 1))}
                     hitSlop={6}
                     accessibilityRole="button"
-                    accessibilityLabel="Decrease reps"
+                    accessibilityLabel={t('workoutsV1.decreaseAmount', {
+                      unit: timedUnit ?? t('workoutsV1.repsTitle'),
+                    })}
                     style={styles.stepCircleBtn}
                     testID="stepper-reps-minus"
                   >
@@ -640,7 +662,9 @@ export function ActiveWorkoutV1Screen({
                     onPress={() => setEditReps((r) => r + 1)}
                     hitSlop={6}
                     accessibilityRole="button"
-                    accessibilityLabel="Increase reps"
+                    accessibilityLabel={t('workoutsV1.increaseAmount', {
+                      unit: timedUnit ?? t('workoutsV1.repsTitle'),
+                    })}
                     style={styles.stepCircleBtn}
                     testID="stepper-reps-plus"
                   >
@@ -756,39 +780,40 @@ export function ActiveWorkoutV1Screen({
         ) : null}
       </Sheet>
 
-      {/* Finish early confirmation sheet */}
       <Sheet
-        visible={finishEarlyOpen}
-        onClose={() => setFinishEarlyOpen(false)}
+        visible={reviewOpen}
+        onClose={() => setReviewOpen(false)}
         accessibilityLabel={t('workoutsV1.finishAction')}
         testID="sheet-finish-early-v1"
       >
         <View style={styles.sheetRoot}>
           <Text variant="titleS" color="textHi">
-            Finish workout now?
+            {t('workoutsV1.saveLog')}
           </Text>
           <Text variant="body" color="textMid">
-            {`${doneSets} of ${totalSets} sets are logged so far.`}
+            {t('workoutsV1.logReview', { done: doneSets, total: totalSets })}
           </Text>
-
+          <Input
+            label={t('workoutsV1.workoutDuration')}
+            accessibilityLabel={t('workoutsV1.workoutDuration')}
+            testID="workout-duration"
+            keyboardType="number-pad"
+            selectTextOnFocus
+            maxLength={4}
+            value={duration}
+            onChangeText={(value) => setDuration(value.replace(/\D/g, ''))}
+          />
           <PrimaryButton
-            title={t('workoutsV1.finishAction')}
+            title={t('workoutsV1.saveLog')}
+            disabled={saving || !validDuration}
             onPress={() => {
-              setFinishEarlyOpen(false);
-              onFinish(true);
+              setReviewOpen(false);
+              if (validDuration) onFinish(minutes);
             }}
             testID="finish-early-confirm-btn"
           />
 
-          <LinkButton
-            title="Discard workout"
-            variant="danger"
-            onPress={() => {
-              setFinishEarlyOpen(false);
-              onDiscardSession();
-            }}
-            testID="finish-early-discard-btn"
-          />
+          <LinkButton title={t('common.cancel')} onPress={() => setReviewOpen(false)} />
         </View>
       </Sheet>
     </SafeAreaView>
@@ -899,6 +924,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   restTargetPill: {
+    minHeight: layout.minTouchTarget,
+    justifyContent: 'center',
     paddingHorizontal: space.md,
     paddingVertical: space.xs,
     borderRadius: radius.full,

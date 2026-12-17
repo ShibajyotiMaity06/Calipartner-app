@@ -57,7 +57,7 @@ export async function runWorkoutProgramsTests(db) {
     await test('Seeded catalog matches workout_programs.json with versioning & $4 / ₹199 pricing', async () => {
       await asUser(1);
       const { rows: progs } = await db.query(
-        'select id, title, weeks_count, days_per_week, price_inr, price_usd, version, program_payload from public.workout_programs where is_active = true order by sort_order',
+        'select id, title, weeks_count, days_per_week, price_inr, price_usd, version from public.workout_programs where is_active = true order by sort_order',
       );
       assert.equal(progs.length, 3);
       assert.deepEqual(
@@ -68,9 +68,20 @@ export async function runWorkoutProgramsTests(db) {
         assert.equal(p.price_inr, 19900);
         assert.equal(p.price_usd, 400);
         assert.equal(p.version, 1);
-        assert.ok(Array.isArray(p.program_payload?.phases));
-        assert.ok(p.program_payload.phases.length === 3);
       }
+      for (const column of ['program_payload', 'days_payload', '*']) {
+        await reject(
+          'select ' + column + ' from public.workout_programs',
+          [],
+          /permission denied/i,
+        );
+      }
+      await admin();
+      const raw = await db.query(
+        'select program_payload from public.workout_programs where is_active',
+      );
+      assert.ok(raw.rows.every((p) => p.program_payload.phases.length === 3));
+      await asUser(1);
     });
 
     await test('Pro free program claim unlocks 1st program free and denies 2nd claim', async () => {
@@ -138,6 +149,15 @@ export async function runWorkoutProgramsTests(db) {
       assert.equal(unlocks.rows.length, 1);
       assert.equal(unlocks.rows[0].amount_minor, 280);
 
+      await asUser(1);
+      const purchased = (
+        await db.query(
+          "select public.start_program_enrollment($1,'boulder-shoulders-12-week',$2) as enrollment",
+          [randomUUID(), '2026-12-17'],
+        )
+      ).rows[0].enrollment;
+      assert.ok(purchased.program_snapshot.phases[0].day_templates.length > 0);
+      await admin();
       // Refund revokes access cleanly
       await db.query(
         "select public.apply_workout_commerce_event($1, 'dodo', 'sess_boulder_1', 'pay_boulder_1', true)",
@@ -148,6 +168,25 @@ export async function runWorkoutProgramsTests(db) {
         [uid(1)],
       );
       assert.equal(afterRefund.rows.length, 0);
+      await asUser(1);
+      assert.equal(
+        (
+          await db.query(
+            "select program_snapshot from public.user_program_enrollments where program_id='boulder-shoulders-12-week'",
+          )
+        ).rows.length,
+        0,
+      );
+      await reject(
+        "select public.complete_program_session('boulder-shoulders-12-week','w1-d1',1,false)",
+        [],
+        /PROGRAM_LOCKED/,
+      );
+      await reject(
+        "select public.start_program_enrollment($1,'boulder-shoulders-12-week')",
+        [randomUUID()],
+        /PROGRAM_LOCKED/,
+      );
     });
 
     await test('Version-pinned enrollment isolates mid-program users from catalog edits & tracks progress idempotently', async () => {

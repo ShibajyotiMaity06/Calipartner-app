@@ -1,3 +1,4 @@
+import { weekdayLabel, exerciseSummary } from './workoutLabels';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,7 +10,6 @@ import {
   LinkButton,
   MoreDotsIcon,
   PrimaryButton,
-  SecondaryButton,
   Sheet,
   Text,
   borders,
@@ -28,6 +28,9 @@ export interface YourPlanV1ScreenProps {
   retriesRemaining: number;
   rebuildCredits: number;
   cooldownActive: boolean;
+  error?: string | null;
+  todayWeekday?: number;
+  saving?: boolean;
   onStartPlan: () => void;
   onOpenDay: (day: GeneratedPlanDay) => void;
   onRetryOrRebuild: () => void;
@@ -73,6 +76,9 @@ export function YourPlanV1Screen({
   retriesRemaining,
   rebuildCredits,
   cooldownActive,
+  error,
+  todayWeekday,
+  saving,
   onStartPlan,
   onOpenDay,
   onRetryOrRebuild,
@@ -82,7 +88,9 @@ export function YourPlanV1Screen({
 }: YourPlanV1ScreenProps): React.JSX.Element {
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const trainingDays = plan.days.filter((d) => !d.is_rest);
+  const trainingDays = plan.days
+    .filter((d) => !d.is_rest && d.exercises.length)
+    .sort((a, b) => a.weekday - b.weekday);
   const titleParts = splitTitleParts(plan);
   const daysPerWeek = plan.ai_inputs?.days_per_week ?? trainingDays.length;
 
@@ -95,7 +103,7 @@ export function YourPlanV1Screen({
 
   const metaSummary =
     plan.source === 'ai'
-      ? `${t('workoutsV1.daysPerWeekShort', { count: daysPerWeek })} · ${locationLabel(plan)} · ${goalMetaText(goalType)}`
+      ? `${t('workoutsV1.daysPerWeekShort', { count: daysPerWeek })}${plan.ai_inputs?.location ? ' · ' + locationLabel(plan) : ''} · ${goalMetaText(goalType)}`
       : `${t('workoutsV1.daysPerWeekShort', { count: daysPerWeek })} · ${goalMetaText(goalType)}`;
 
   return (
@@ -130,6 +138,11 @@ export function YourPlanV1Screen({
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <Card variant="highlight" style={styles.heroCard} testID="your-plan-hero-card">
+          {error ? (
+            <Text variant="body" color="danger" accessibilityRole="alert">
+              {error}
+            </Text>
+          ) : null}
           <Text variant="eyebrow" color="textLo">
             {plan.source === 'ai'
               ? t('workoutsV1.aiPlanWeeksEyebrow', { weeks: totalWeeks })
@@ -144,26 +157,6 @@ export function YourPlanV1Screen({
           <Text variant="meta" color="textMid">
             {metaSummary}
           </Text>
-
-          {/* 3-segment progression bar */}
-          <View style={styles.phaseBlock}>
-            <View style={styles.phaseBarRow}>
-              <View style={[styles.phaseSeg, styles.phaseSegFoundation]} />
-              <View style={[styles.phaseSeg, styles.phaseSegBuild]} />
-              <View style={[styles.phaseSeg, styles.phaseSegPeak]} />
-            </View>
-            <View style={styles.phaseLabelsRow}>
-              <Text variant="micro" color="textLo">
-                {t('workoutsV1.phaseFoundation')}
-              </Text>
-              <Text variant="micro" color="textLo">
-                {t('workoutsV1.phaseBuild')}
-              </Text>
-              <Text variant="micro" color="textLo">
-                {t('workoutsV1.phasePeak')}
-              </Text>
-            </View>
-          </View>
         </Card>
 
         <View style={styles.weekSection}>
@@ -171,18 +164,20 @@ export function YourPlanV1Screen({
             {t('workoutsV1.yourWeekEyebrow')}
           </Text>
           <View style={styles.daysList}>
-            {trainingDays.map((day, idx) => (
+            {trainingDays.map((day) => (
               <Pressable
                 key={`${day.weekday}-${day.name}`}
                 onPress={() => onOpenDay(day)}
                 accessibilityRole="button"
-                accessibilityLabel={`${day.name}, ${day.exercises.length} exercises`}
+                accessibilityLabel={
+                  day.name + ' · ' + exerciseSummary(day.exercises.length, day.about_minutes)
+                }
                 style={({ pressed }) => [styles.dayRowCard, pressed ? styles.pressedBg : null]}
                 testID={`your-plan-day-${day.weekday}`}
               >
                 <View style={styles.dayNumBadge}>
                   <Text variant="label" color="textHi" tabular>
-                    {String(idx + 1)}
+                    {weekdayLabel(day.weekday)}
                   </Text>
                 </View>
                 <View style={styles.flexOne}>
@@ -190,10 +185,7 @@ export function YourPlanV1Screen({
                     {day.name}
                   </Text>
                   <Text variant="meta" color="textLo" tabular>
-                    {t('workoutsV1.exercisesMinutesMeta', {
-                      exercises: day.exercises.length,
-                      minutes: day.about_minutes || 45,
-                    })}
+                    {exerciseSummary(day.exercises.length, day.about_minutes)}
                   </Text>
                 </View>
                 <ChevronRightIcon size={18} color={colors.textLo} />
@@ -205,21 +197,16 @@ export function YourPlanV1Screen({
 
       <View style={styles.footer}>
         <PrimaryButton
-          title={t('workoutsV1.startPlan')}
+          disabled={saving}
+          title={
+            trainingDays.some((d) => d.weekday === todayWeekday)
+              ? t('workoutsV1.startToday')
+              : t('workoutsV1.startNext')
+          }
           showArrow
           onPress={onStartPlan}
           testID="your-plan-start-btn"
         />
-        <SecondaryButton
-          title={secondaryLabel}
-          onPress={onRetryOrRebuild}
-          testID="your-plan-retry-btn"
-        />
-        <Text variant="micro" color="textLo" style={styles.cooldownNote}>
-          {cooldownActive || retriesRemaining > 0
-            ? t('workoutsV1.fullRebuildCooldownNote')
-            : t('workoutsV1.builderFooterNote')}
-        </Text>
       </View>
 
       <Sheet
@@ -248,10 +235,10 @@ export function YourPlanV1Screen({
               onRetryOrRebuild();
             }}
             style={styles.menuItem}
-            testID="plan-menu-rebuild"
+            testID="your-plan-retry-btn"
           >
             <Text variant="rowTitle" color="textHi">
-              {t('workoutsV1.planActionMenuBuildNew')}
+              {secondaryLabel}
             </Text>
             <ChevronRightIcon size={18} color={colors.textLo} />
           </Pressable>
@@ -268,6 +255,11 @@ export function YourPlanV1Screen({
             </Text>
             <ChevronRightIcon size={18} color={colors.textLo} />
           </Pressable>
+          {cooldownActive ? (
+            <Text variant="meta" color="textLo">
+              {t('workoutsV1.fullRebuildCooldownNote')}
+            </Text>
+          ) : null}
           <View style={styles.menuCancel}>
             <LinkButton title={t('common.cancel')} onPress={() => setMenuOpen(false)} />
           </View>
@@ -359,8 +351,8 @@ const styles = StyleSheet.create({
     minHeight: 68,
   },
   dayNumBadge: {
-    width: 34,
-    height: 34,
+    minWidth: layout.minTouchTarget,
+    minHeight: layout.minTouchTarget,
     borderRadius: radius.control,
     backgroundColor: colors.s2,
     borderWidth: borders.width,

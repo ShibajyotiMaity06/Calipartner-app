@@ -20,6 +20,7 @@ export interface WorkoutCompleteV1ScreenProps {
   workoutName: string;
   userFirstName: string;
   weightUnit: 'kg' | 'lbs';
+  programPending?: boolean;
   stats: SessionCompletionStats;
   onDone: () => void;
 }
@@ -28,6 +29,7 @@ export function WorkoutCompleteV1Screen({
   workoutName,
   userFirstName,
   weightUnit,
+  programPending,
   stats,
   onDone,
 }: WorkoutCompleteV1ScreenProps): React.JSX.Element {
@@ -38,6 +40,11 @@ export function WorkoutCompleteV1Screen({
   return (
     <SafeAreaView style={styles.safeArea} testID="screen-workout-complete">
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        {programPending ? (
+          <Text variant="body" color="textHi" accessibilityRole="alert">
+            {t('workoutsV1.programRetry')}
+          </Text>
+        ) : null}
         <View style={styles.confettiStage}>
           <View style={[styles.dotApricot, styles.dotPos1]} />
           <View style={[styles.dotLight, styles.dotPos2]} />
