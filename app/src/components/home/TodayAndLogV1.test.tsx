@@ -578,19 +578,34 @@ describe('Screens 26–28 Design System v1 Today & Log sheet', () => {
     expect(photoModal.props.initialTab).toBe('photo');
     expect(photoModal.props.defaultSection).toBe('breakfast');
 
+    // Logging from photo notifies listeners without closing the entire Log sheet
+    await act(async () => photoModal.props.onLogged());
+    expect(mocks.emitDiaryChange).toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+
     // Return to picker and open Describe flow
     await act(async () => photoModal.props.onClose());
+    const describeModal = tree.root.findAllByType('DescribeMealModal' as React.ElementType);
+    expect(describeModal).toHaveLength(0);
     await act(async () => byId('log-tile-describe').props.onPress());
-    expect(tree.root.findByType('DescribeMealModal' as React.ElementType)).toBeTruthy();
+    const activeDescribe = tree.root.findByType('DescribeMealModal' as React.ElementType);
+    expect(activeDescribe).toBeTruthy();
+
+    // Logging from describe notifies listeners without closing the entire Log sheet
+    await act(async () => activeDescribe.props.onLogged());
+    expect(onClose).not.toHaveBeenCalled();
 
     // Return to picker and open Saved -> mounts FoodLogModal with initialTab="favorites" (never Recipes)
-    await act(async () =>
-      tree.root.findByType('DescribeMealModal' as React.ElementType).props.onClose(),
-    );
+    await act(async () => activeDescribe.props.onClose());
     await act(async () => byId('log-tile-saved').props.onPress());
     const savedModal = tree.root.findByType('FoodLogModal' as React.ElementType);
     expect(savedModal.props.initialTab).toBe('favorites');
     expect(tree.root.findAllByType('RecipeBrowseView' as React.ElementType)).toHaveLength(0);
+
+    // Logging from saved keeps the modal open (only QuantityModal closes) and does not close Log sheet
+    await act(async () => savedModal.props.onLogged());
+    expect(onClose).not.toHaveBeenCalled();
+    expect(tree.root.findByType('FoodLogModal' as React.ElementType)).toBeTruthy();
 
     await act(async () => savedModal.props.onClose());
     expect(mocks.routerPush).not.toHaveBeenCalled();

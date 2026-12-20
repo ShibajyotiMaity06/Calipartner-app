@@ -498,10 +498,7 @@ export function LogSheetModalV1({
           section={currentSection}
           localDate={todayDate}
           onClose={closeFlow}
-          onLogged={() => {
-            diaryEvents.emitChange();
-            handleCloseAll();
-          }}
+          onLogged={() => diaryEvents.emitChange()}
         />
       ) : null}
 
@@ -592,10 +589,7 @@ export function LogSheetModalV1({
           localDate={todayDate}
           initialTab="scan"
           onClose={closeFlow}
-          onLogged={() => {
-            diaryEvents.emitChange();
-            handleCloseAll();
-          }}
+          onLogged={() => diaryEvents.emitChange()}
         />
       ) : null}
 
@@ -607,10 +601,7 @@ export function LogSheetModalV1({
           initialTab="photo"
           autoStartPhoto
           onClose={closeFlow}
-          onLogged={() => {
-            diaryEvents.emitChange();
-            handleCloseAll();
-          }}
+          onLogged={() => diaryEvents.emitChange()}
         />
       ) : null}
 
@@ -621,10 +612,7 @@ export function LogSheetModalV1({
           localDate={todayDate}
           initialTab="favorites"
           onClose={closeFlow}
-          onLogged={() => {
-            diaryEvents.emitChange();
-            handleCloseAll();
-          }}
+          onLogged={() => diaryEvents.emitChange()}
         />
       ) : null}
 
@@ -641,10 +629,7 @@ export function LogSheetModalV1({
               onBackOrClose={closeFlow}
               initialMealSection={currentSection}
               localDate={todayDate}
-              onRecipeLogged={() => {
-                diaryEvents.emitChange();
-                handleCloseAll();
-              }}
+              onRecipeLogged={() => diaryEvents.emitChange()}
             />
           </View>
         </Modal>
@@ -666,7 +651,8 @@ export function LogSheetModalV1({
               source: 'history',
             });
             if (!saved) throw new Error('SAVE_UNCONFIRMED');
-            handleCloseAll();
+            diaryEvents.emitChange();
+            closeFlow();
           }}
         />
       ) : null}
