@@ -407,67 +407,70 @@ Deno.test('OpenRouter configuration cannot enable any weekly-plan route', async 
   }
 });
 
-Deno.test('Weekly plans use Claude Haiku 5.5, then Groq, backup Groq and Gemini', async () => {
-  for (const successAt of [0, 1, 2, 3, -1]) {
-    const urls: string[] = [];
-    const run = () =>
-      generateWeeklyPlan(
-        'synthetic preferences',
-        async (url, init) => {
-          urls.push(String(url));
-          const index = urls.length - 1;
-          const body = JSON.parse(String(init?.body));
-          const headers = new Headers(init?.headers);
-          if (index === 0) {
-            assert.equal(String(url), 'https://api.anthropic.com/v1/messages');
-            assert.equal(headers.get('x-api-key'), 'claude');
-            assert.equal(headers.get('anthropic-workspace-id'), 'wrkspc_fixture');
-            assert.equal(body.model, 'claude-haiku-5-5');
-          } else if (index < 3) {
-            assert.equal(new URL(String(url)).hostname, 'api.groq.com');
-            assert.equal(
-              headers.get('authorization'),
-              index === 1 ? 'Bearer primary' : 'Bearer backup',
+Deno.test(
+  'Weekly plans use Groq, backup Groq, Gemini, then Claude Haiku 5.5 fallback',
+  async () => {
+    for (const successAt of [0, 1, 2, 3, -1]) {
+      const urls: string[] = [];
+      const run = () =>
+        generateWeeklyPlan(
+          'synthetic preferences',
+          async (url, init) => {
+            urls.push(String(url));
+            const index = urls.length - 1;
+            const body = JSON.parse(String(init?.body));
+            const headers = new Headers(init?.headers);
+            if (index < 2) {
+              assert.equal(new URL(String(url)).hostname, 'api.groq.com');
+              assert.equal(
+                headers.get('authorization'),
+                index === 0 ? 'Bearer primary' : 'Bearer backup',
+              );
+            } else if (index === 2) {
+              assert.match(String(url), /gemini-3\.5-flash-lite:generateContent$/);
+              assert.equal(headers.get('x-goog-api-key'), 'gemini');
+            } else {
+              assert.equal(String(url), 'https://api.anthropic.com/v1/messages');
+              assert.equal(headers.get('x-api-key'), 'claude');
+              assert.equal(headers.get('anthropic-workspace-id'), 'wrkspc_fixture');
+              assert.equal(body.model, 'claude-haiku-5-5');
+            }
+            if (index !== successAt) return Response.json({}, { status: 503 });
+            return Response.json(
+              index < 2
+                ? { choices: [{ message: { content: JSON.stringify(content()) } }] }
+                : index === 2
+                  ? {
+                      candidates: [
+                        {
+                          finishReason: 'STOP',
+                          content: { parts: [{ text: JSON.stringify(content()) }] },
+                        },
+                      ],
+                    }
+                  : {
+                      stop_reason: 'end_turn',
+                      content: [{ type: 'text', text: JSON.stringify(content()) }],
+                    },
             );
-          } else {
-            assert.match(String(url), /gemini-3\.5-flash-lite:generateContent$/);
-            assert.equal(headers.get('x-goog-api-key'), 'gemini');
-          }
-          if (index !== successAt) return Response.json({}, { status: 503 });
-          return Response.json(
-            index > 0 && index < 3
-              ? { choices: [{ message: { content: JSON.stringify(content()) } }] }
-              : index === 3
-                ? {
-                    candidates: [
-                      {
-                        finishReason: 'STOP',
-                        content: { parts: [{ text: JSON.stringify(content()) }] },
-                      },
-                    ],
-                  }
-                : {
-                    stop_reason: 'end_turn',
-                    content: [{ type: 'text', text: JSON.stringify(content()) }],
-                  },
-          );
-        },
-        (key) =>
-          ({
-            GROQ_API_KEY: 'primary',
-            GROQ_API_KEY_FALLBACK: 'backup',
-            GEMINI_API_KEY: 'gemini',
-            ANTHROPIC_API_KEY: 'claude',
-            ANTHROPIC_WORKSPACE_ID: 'wrkspc_fixture',
-            OPENROUTER_API_KEY: 'ignored',
-            CLAUDE_MODEL: 'must-not-override',
-          })[key],
-      );
-    if (successAt === -1) await assert.rejects(run, /PLAN_UNAVAILABLE/);
-    else assert.deepEqual(await run(), content());
-    assert.equal(urls.length, successAt === -1 ? 4 : successAt + 1);
-  }
-});
+          },
+          (key) =>
+            ({
+              GROQ_API_KEY: 'primary',
+              GROQ_API_KEY_FALLBACK: 'backup',
+              GEMINI_API_KEY: 'gemini',
+              ANTHROPIC_API_KEY: 'claude',
+              ANTHROPIC_WORKSPACE_ID: 'wrkspc_fixture',
+              OPENROUTER_API_KEY: 'ignored',
+              CLAUDE_MODEL: 'must-not-override',
+            })[key],
+        );
+      if (successAt === -1) await assert.rejects(run, /PLAN_UNAVAILABLE/);
+      else assert.deepEqual(await run(), content());
+      assert.equal(urls.length, successAt === -1 ? 4 : successAt + 1);
+    }
+  },
+);
 
 Deno.test('Gemini 3.5 Flash-Lite fallback uses JSON output and excludes reasoning', async () => {
   let calls = 0;

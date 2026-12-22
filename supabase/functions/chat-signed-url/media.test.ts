@@ -299,7 +299,7 @@ Deno.test(
 );
 
 Deno.test(
-  'Moderation uses Claude Haiku 5.5 first, rejects unsafe media without fallback and uses the existing fallback on provider failure',
+  'Moderation uses Gemini first, rejects unsafe media without fallback and falls back to Claude Haiku 5.5 on failure',
   async () => {
     const old = Deno.env.get('ANTHROPIC_API_KEY'),
       oldGemini = Deno.env.get('GEMINI_API_KEY');
@@ -308,30 +308,29 @@ Deno.test(
     try {
       for (const safe of [true, false]) {
         let calls = 0;
-        const result = await checkMediaSafety(
-          new Uint8Array([1]),
-          'image/jpeg',
-          async (url, init) => {
-            calls++;
-            assert.equal(String(url), 'https://api.anthropic.com/v1/messages');
-            assert.equal(JSON.parse(String(init?.body)).model, 'claude-haiku-5-5');
-            return Response.json({ content: [{ type: 'text', text: JSON.stringify({ safe }) }] });
-          },
-        );
+        const result = await checkMediaSafety(new Uint8Array([1]), 'image/jpeg', async (url) => {
+          calls++;
+          assert.match(String(url), /gemini-3\.5-flash-lite/);
+          return Response.json({
+            candidates: [{ content: { parts: [{ text: JSON.stringify({ safe }) }] } }],
+          });
+        });
         assert.equal(result, safe);
         assert.equal(calls, 1);
       }
       const urls: string[] = [];
       assert.equal(
-        await checkMediaSafety(new Uint8Array([1]), 'image/jpeg', async (url) => {
+        await checkMediaSafety(new Uint8Array([1]), 'image/jpeg', async (url, init) => {
           urls.push(String(url));
-          return urls.length === 1
-            ? Response.json({}, { status: 402 })
-            : Response.json({ candidates: [{ content: { parts: [{ text: '{"safe":true}' }] } }] });
+          if (urls.length === 1) return Response.json({}, { status: 429 });
+          assert.equal(String(url), 'https://api.anthropic.com/v1/messages');
+          assert.equal(JSON.parse(String(init?.body)).model, 'claude-haiku-5-5');
+          return Response.json({ content: [{ type: 'text', text: '{"safe":true}' }] });
         }),
         true,
       );
-      assert.match(urls[1], /gemini-3\.5-flash-lite/);
+      assert.match(urls[0], /gemini-3\.5-flash-lite/);
+      assert.equal(urls[1], 'https://api.anthropic.com/v1/messages');
     } finally {
       if (old === undefined) Deno.env.delete('ANTHROPIC_API_KEY');
       else Deno.env.set('ANTHROPIC_API_KEY', old);

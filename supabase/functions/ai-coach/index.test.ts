@@ -72,7 +72,7 @@ Deno.test(
 );
 
 Deno.test(
-  'Coach uses Claude Haiku 5.5 first, then only existing Groq and Gemini fallbacks',
+  'Coach uses Groq primary and backup, then Gemini, falling back to Claude Haiku 5.5',
   async () => {
     const configured = {
       GROQ_API_KEY: 'primary',
@@ -92,19 +92,21 @@ Deno.test(
         globalThis.fetch = async (url, init) => {
           urls.push(String(url));
           const headers = new Headers(init?.headers);
-          if (urls.length === 1) {
+          if (urls.length < 3) {
+            assert.equal(new URL(String(url)).hostname, 'api.groq.com');
+            assert.equal(
+              headers.get('authorization'),
+              urls.length === 1 ? 'Bearer primary' : 'Bearer backup',
+            );
+          } else if (urls.length === 3) {
+            assert.match(String(url), /gemini-3\.5-flash-lite:generateContent$/);
+          } else {
             assert.equal(String(url), 'https://api.anthropic.com/v1/messages');
             assert.equal(JSON.parse(String(init?.body)).model, 'claude-haiku-5-5');
             assert.equal(headers.get('x-api-key'), 'claude');
             if (succeed)
               return Response.json({ content: [{ type: 'text', text: 'Train consistently.' }] });
-          } else if (urls.length < 4) {
-            assert.equal(new URL(String(url)).hostname, 'api.groq.com');
-            assert.equal(
-              headers.get('authorization'),
-              urls.length === 2 ? 'Bearer primary' : 'Bearer backup',
-            );
-          } else assert.match(String(url), /gemini-3\.5-flash-lite:generateContent$/);
+          }
           return Response.json({}, { status: 503 });
         };
         const result = await handleAiCoach(request(), {
@@ -113,7 +115,7 @@ Deno.test(
         });
         assert.equal(result.status, succeed ? 200 : 503);
         if (succeed) assert.equal((await result.json()).model, 'calipartner-coach');
-        assert.equal(urls.length, succeed ? 1 : 4);
+        assert.equal(urls.length, 4);
       }
     } finally {
       globalThis.fetch = previousFetch;

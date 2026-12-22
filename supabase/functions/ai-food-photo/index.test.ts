@@ -3,13 +3,13 @@ import { callVisionModel, handleAiFoodPhoto } from './index.ts';
 import type { SupabaseClient } from 'jsr:@supabase/supabase-js@2';
 
 Deno.test(
-  'Photo analysis uses existing fallbacks after Claude is unavailable and preserves image bytes',
+  'Photo analysis uses Groq then Gemini and preserves image bytes before Claude fallback',
   async () => {
     const previous = globalThis.fetch;
-    let calls = 0;
+    const hosts: string[] = [];
     globalThis.fetch = async (url, init) => {
-      calls++;
-      if (['api.anthropic.com', 'api.groq.com'].includes(new URL(String(url)).hostname))
+      hosts.push(new URL(String(url)).hostname);
+      if (new URL(String(url)).hostname === 'api.groq.com')
         return Response.json({}, { status: 429 });
       assert.equal(
         String(url),
@@ -41,7 +41,11 @@ Deno.test(
         'claude-fixture',
       );
       assert.equal(result.rawText, '{"items":[]}');
-      assert.equal(calls, 4);
+      assert.deepEqual(hosts, [
+        'api.groq.com',
+        'api.groq.com',
+        'generativelanguage.googleapis.com',
+      ]);
     } finally {
       globalThis.fetch = previous;
     }
@@ -49,12 +53,14 @@ Deno.test(
 );
 
 Deno.test(
-  'Photo analysis uses Claude Haiku 5.5 first without invoking fallbacks on success',
+  'Photo analysis falls back to Claude Haiku 5.5 only after Groq and Gemini fail',
   async () => {
     const previous = globalThis.fetch;
     const urls: string[] = [];
     globalThis.fetch = async (url, init) => {
       urls.push(String(url));
+      if (new URL(String(url)).hostname !== 'api.anthropic.com')
+        return Response.json({}, { status: 429 });
       assert.equal(String(url), 'https://api.anthropic.com/v1/messages');
       const body = JSON.parse(String(init?.body));
       assert.equal(body.model, 'claude-haiku-5-5');
@@ -72,7 +78,7 @@ Deno.test(
       );
       assert.deepEqual(
         urls.map((url) => new URL(url).hostname),
-        ['api.anthropic.com'],
+        ['api.groq.com', 'api.groq.com', 'generativelanguage.googleapis.com', 'api.anthropic.com'],
       );
       assert.equal(result.rawText, '{"items":[]}');
     } finally {

@@ -70,12 +70,6 @@ export async function generateWeeklyPlan(
   // A week of measured meals needs the planning model, rather than inheriting a general chat model.
   const groqModel = environment('WEEKLY_PLAN_MODEL') ?? 'openai/gpt-oss-120b';
   const candidates = [
-    {
-      name: 'claude',
-      key: environment('ANTHROPIC_API_KEY') ?? environment('CLAUDE_API_KEY'),
-      url: 'https://api.anthropic.com/v1/messages',
-      model: CLAUDE_MODEL,
-    },
     ...[...new Set([groqModel, 'openai/gpt-oss-120b', environment('GROQ_MODEL')])]
       .filter((model): model is string => Boolean(model))
       .flatMap((model) =>
@@ -92,25 +86,31 @@ export async function generateWeeklyPlan(
       url: GEMINI_ENDPOINT,
       model: GEMINI_MODEL,
     },
+    {
+      name: 'claude',
+      key: environment('ANTHROPIC_API_KEY') ?? environment('CLAUDE_API_KEY'),
+      url: 'https://api.anthropic.com/v1/messages',
+      model: CLAUDE_MODEL,
+    },
   ];
   const startedAt = Date.now();
   const deadline = startedAt + (singleDay ? 80000 : 140000);
   let waitedForRateLimit = false;
   for (const provider of candidates) {
-    // Reserve time for both fallbacks instead of exhausting the request on the primary.
+    // Reserve time for Gemini and Claude fallbacks instead of exhausting the request on Groq.
     const providerDeadline = Math.min(
       deadline,
       startedAt +
         (singleDay
-          ? provider.name === 'claude'
-            ? 40000
-            : provider.name === 'groq'
-              ? 60000
+          ? provider.name === 'groq'
+            ? 35000
+            : provider.name === 'gemini'
+              ? 55000
               : 80000
-          : provider.name === 'claude'
-            ? 80000
-            : provider.name === 'groq'
-              ? 110000
+          : provider.name === 'groq'
+            ? 70000
+            : provider.name === 'gemini'
+              ? 105000
               : 140000),
     );
     if (!provider.key || Date.now() >= providerDeadline) continue;

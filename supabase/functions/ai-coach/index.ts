@@ -195,11 +195,6 @@ async function callClaudeChat(
 }
 
 async function classifyCoachScope(messages: CoachMessageInput[]) {
-  const claude = Deno.env.get('ANTHROPIC_API_KEY') || Deno.env.get('CLAUDE_API_KEY');
-  const result = claude?.trim()
-    ? await callClaudeChat(claude.trim(), CLAUDE_MODEL, COACH_SCOPE_PROMPT, messages)
-    : null;
-  if (result && scopeDecision(result.text)) return result;
   const model = Deno.env.get('GROQ_MODEL') || 'qwen/qwen3.8-27b';
   for (const key of [Deno.env.get('GROQ_API_KEY'), Deno.env.get('GROQ_API_KEY_FALLBACK')]) {
     if (!key?.trim()) continue;
@@ -212,6 +207,11 @@ async function classifyCoachScope(messages: CoachMessageInput[]) {
     if (result && scopeDecision(result.text))
       return { ...result, cost: DEFAULT_ESTIMATED_COST_USD };
   }
+  const claude = Deno.env.get('ANTHROPIC_API_KEY') || Deno.env.get('CLAUDE_API_KEY');
+  const result = claude?.trim()
+    ? await callClaudeChat(claude.trim(), CLAUDE_MODEL, COACH_SCOPE_PROMPT, messages)
+    : null;
+  if (result && scopeDecision(result.text)) return result;
 
   return null;
 }
@@ -494,22 +494,7 @@ Use the verified profile, goals and diary context below. Missing values are unkn
       costUsd = 0;
     }
 
-    // Primary: Claude Haiku 5.5.
-    if (!assistantResponseText && anthropicKey && anthropicKey.trim().length > 0) {
-      const claudeRes = await callClaudeChat(
-        anthropicKey.trim(),
-        claudeModel,
-        systemPrompt,
-        incomingMessages,
-      );
-      if (claudeRes) {
-        assistantResponseText = claudeRes.text;
-        tokensUsed = claudeRes.tokens;
-        costUsd = claudeRes.cost ?? DEFAULT_ESTIMATED_COST_USD;
-      }
-    }
-
-    // Fallbacks: Groq with both existing credentials, then Gemini.
+    // Primary: Groq with primary and fallback credentials.
     if (!assistantResponseText && groqKey && groqKey.trim().length > 0) {
       const groqRes = await callGroqChat(groqKey.trim(), groqModel, systemPrompt, incomingMessages);
       if (groqRes) {
@@ -519,7 +504,7 @@ Use the verified profile, goals and diary context below. Missing values are unkn
       }
     }
 
-    // 2. Fallback 1: Groq with fallback key
+    // Fallback 1: Groq with fallback key.
     if (!assistantResponseText && groqFallbackKey && groqFallbackKey.trim().length > 0) {
       console.warn('Groq primary key unavailable or rate limited. Trying Groq fallback key...');
       const groqRes = await callGroqChat(
@@ -535,13 +520,28 @@ Use the verified profile, goals and diary context below. Missing values are unkn
       }
     }
 
-    // Fallback: Gemini after both Groq credentials fail.
+    // Fallback 2: Gemini after both Groq credentials fail.
     if (!assistantResponseText && geminiKey?.trim()) {
       const result = await callGeminiChat(geminiKey.trim(), systemPrompt, incomingMessages);
       if (result) {
         assistantResponseText = result.text;
         tokensUsed = result.tokens;
         costUsd = DEFAULT_ESTIMATED_COST_USD;
+      }
+    }
+
+    // Final fallback: Claude Haiku 5.5 once Groq and Gemini hit limits or fail.
+    if (!assistantResponseText && anthropicKey && anthropicKey.trim().length > 0) {
+      const claudeRes = await callClaudeChat(
+        anthropicKey.trim(),
+        claudeModel,
+        systemPrompt,
+        incomingMessages,
+      );
+      if (claudeRes) {
+        assistantResponseText = claudeRes.text;
+        tokensUsed = claudeRes.tokens;
+        costUsd = claudeRes.cost ?? DEFAULT_ESTIMATED_COST_USD;
       }
     }
 
