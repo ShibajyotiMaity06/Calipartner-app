@@ -402,6 +402,7 @@ export default function TodayScreen() {
             loading: water.loading,
             error: water.error,
           }}
+          trackingEnabled={tracking.enabled}
           loading={diaryLoading || targetsLoading || tracking.loading}
           error={Boolean(diaryError || targetsError || tracking.error)}
           errorMessage={

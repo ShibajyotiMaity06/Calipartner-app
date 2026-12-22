@@ -7,6 +7,7 @@ import {
   type DiarySectionSummary,
   type MealSection,
   type RankedSquadMember,
+  type TrackingPreferences,
   type WorkoutPlanView,
 } from '@calipartner/core';
 import {
@@ -207,6 +208,7 @@ export interface TodayDayCardV1Props {
   steps: { value: number; target: number | null; loading?: boolean; error?: boolean };
   stepsLocked?: boolean;
   water: { valueMl: number; targetMl: number | null; loading?: boolean; error?: boolean };
+  trackingEnabled?: TrackingPreferences;
   loading: boolean;
   error: boolean;
   errorMessage?: string;
@@ -226,6 +228,7 @@ export function TodayDayCardV1({
   steps,
   stepsLocked = false,
   water,
+  trackingEnabled,
   loading,
   error,
   errorMessage,
@@ -260,6 +263,10 @@ export function TodayDayCardV1({
   const heroValue = remaining != null ? Math.abs(Math.round(remaining)) : Math.round(eatenCalories);
   const calProgress = hasTarget ? Math.min(1, Math.max(0, eatenCalories / targetCalories)) : 0;
 
+  const showCalories = trackingEnabled?.calories ?? true;
+  const showSteps = trackingEnabled?.steps ?? true;
+  const showWater = trackingEnabled?.water ?? true;
+
   const macroRows = [
     {
       key: 'protein',
@@ -283,6 +290,7 @@ export function TodayDayCardV1({
       color: macroColors.fat,
     },
   ] as const;
+  const visibleMacroRows = macroRows.filter((row) => trackingEnabled?.[row.key] ?? true);
 
   const stepsProgress =
     steps.target != null && steps.target > 0
@@ -332,171 +340,183 @@ export function TodayDayCardV1({
         </Pressable>
       ) : (
         <>
-          <Pressable
-            onPress={onOpenDetail}
-            accessibilityRole="button"
-            accessibilityLabel={`${heroValue} ${t(isOver ? 'homeV1.kcalOver' : 'homeV1.kcalLeft')}`}
-            style={styles.heroSummaryRow}
-            testID="personal-day-open"
-          >
-            <Ring
-              progress={calProgress}
-              size={132}
-              strokeWidth={12}
-              color={colors.apricot}
-              trackColor={colors.s2}
-              testID="today-calorie-ring"
+          {showCalories || visibleMacroRows.length > 0 ? (
+            <Pressable
+              onPress={onOpenDetail}
+              accessibilityRole="button"
+              accessibilityLabel={`${heroValue} ${t(isOver ? 'homeV1.kcalOver' : 'homeV1.kcalLeft')}`}
+              style={styles.heroSummaryRow}
+              testID="personal-day-open"
             >
-              <Text variant="numM" color="textHi" tabular style={styles.ringValue}>
-                {heroValue.toLocaleString(getLocale())}
-              </Text>
-              <Text variant="micro" color="textLo">
-                {t(isOver ? 'homeV1.kcalOver' : 'homeV1.kcalLeft')}
-              </Text>
-            </Ring>
+              {showCalories ? (
+                <Ring
+                  progress={calProgress}
+                  size={132}
+                  strokeWidth={12}
+                  color={colors.apricot}
+                  trackColor={colors.s2}
+                  testID="today-calorie-ring"
+                >
+                  <Text variant="numM" color="textHi" tabular style={styles.ringValue}>
+                    {heroValue.toLocaleString(getLocale())}
+                  </Text>
+                  <Text variant="micro" color="textLo">
+                    {t(isOver ? 'homeV1.kcalOver' : 'homeV1.kcalLeft')}
+                  </Text>
+                </Ring>
+              ) : null}
 
-            <View style={styles.macroCol}>
-              {macroRows.map((row) => {
-                const ratio =
-                  row.target != null && row.target > 0
-                    ? Math.min(1, Math.max(0, row.value / row.target))
-                    : 0;
-                return (
-                  <View key={row.key} style={styles.macroItem}>
-                    <View style={styles.macroLabelRow}>
-                      <Text variant="meta" color="textMid">
-                        {row.label}
-                      </Text>
-                      <Text variant="meta" color="textLo" tabular>
-                        <Text variant="meta" color="textHi" style={styles.boldInline} tabular>
-                          {String(row.value)}
-                        </Text>
-                        {row.target != null ? ` / ${row.target} g` : ' g'}
-                      </Text>
-                    </View>
-                    <View style={styles.linearTrack}>
-                      <View
-                        style={[
-                          styles.linearFill,
-                          { width: `${Math.round(ratio * 100)}%`, backgroundColor: row.color },
-                        ]}
-                      />
-                    </View>
-                  </View>
-                );
-              })}
-            </View>
-          </Pressable>
+              {visibleMacroRows.length > 0 ? (
+                <View style={styles.macroCol}>
+                  {visibleMacroRows.map((row) => {
+                    const ratio =
+                      row.target != null && row.target > 0
+                        ? Math.min(1, Math.max(0, row.value / row.target))
+                        : 0;
+                    return (
+                      <View key={row.key} style={styles.macroItem}>
+                        <View style={styles.macroLabelRow}>
+                          <Text variant="meta" color="textMid">
+                            {row.label}
+                          </Text>
+                          <Text variant="meta" color="textLo" tabular>
+                            <Text variant="meta" color="textHi" style={styles.boldInline} tabular>
+                              {String(row.value)}
+                            </Text>
+                            {row.target != null ? ` / ${row.target} g` : ' g'}
+                          </Text>
+                        </View>
+                        <View style={styles.linearTrack}>
+                          <View
+                            style={[
+                              styles.linearFill,
+                              { width: `${Math.round(ratio * 100)}%`, backgroundColor: row.color },
+                            ]}
+                          />
+                        </View>
+                      </View>
+                    );
+                  })}
+                </View>
+              ) : null}
+            </Pressable>
+          ) : null}
 
-          <View style={styles.miniTilesRow}>
-            {(() => {
-              const stepsInner = (
-                <>
+          {showSteps || showWater ? (
+            <View style={styles.miniTilesRow}>
+              {showSteps
+                ? (() => {
+                    const stepsInner = (
+                      <>
+                        <View style={styles.waterTopRow}>
+                          <Text variant="meta" color="textMid">
+                            {t('homeV1.steps')}
+                          </Text>
+                          {stepsLocked ? <LockIcon size={13} color={colors.textLo} /> : null}
+                        </View>
+                        <View style={styles.miniValueRow}>
+                          <Text variant="numS" color="textHi" tabular>
+                            {steps.value.toLocaleString(getLocale())}
+                          </Text>
+                          {steps.target != null ? (
+                            <Text variant="meta" color="textLo" tabular>
+                              {` / ${steps.target.toLocaleString(getLocale())}`}
+                            </Text>
+                          ) : null}
+                        </View>
+                        <View style={styles.linearTrack}>
+                          <View
+                            style={[
+                              styles.linearFill,
+                              {
+                                width: `${Math.round(stepsProgress * 100)}%`,
+                                backgroundColor: colors.apricot,
+                              },
+                            ]}
+                          />
+                        </View>
+                      </>
+                    );
+
+                    if (stepsLocked) {
+                      return (
+                        <Pressable
+                          onPress={() => setStepsLockOpen(true)}
+                          accessibilityRole="button"
+                          accessibilityLabel={t('homeV1.stepsLockedTitle')}
+                          style={[styles.miniTile, styles.innerTileCard]}
+                          testID="today-steps-tile"
+                        >
+                          {stepsInner}
+                        </Pressable>
+                      );
+                    }
+
+                    return (
+                      <Card variant="inner" style={styles.miniTile} testID="today-steps-tile">
+                        {stepsInner}
+                      </Card>
+                    );
+                  })()
+                : null}
+
+              {showWater ? (
+                <Pressable
+                  onPress={() => {
+                    setWaterSaveFailed(false);
+                    onOpenWater();
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('homeV1.water')}
+                  style={[styles.miniTile, styles.innerTileCard]}
+                  testID="today-water-tile"
+                >
                   <View style={styles.waterTopRow}>
                     <Text variant="meta" color="textMid">
-                      {t('homeV1.steps')}
+                      {t('homeV1.water')}
                     </Text>
-                    {stepsLocked ? <LockIcon size={13} color={colors.textLo} /> : null}
+                    <Pressable
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        void addWater();
+                      }}
+                      disabled={waterSaving}
+                      accessibilityState={{ busy: waterSaving, disabled: waterSaving }}
+                      hitSlop={10}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('homeV1.addWaterLabel')}
+                      style={({ pressed }) => [
+                        styles.waterQuickAdd,
+                        pressed ? styles.apricotPressedBg : null,
+                      ]}
+                      testID="today-water-quick-add"
+                    >
+                      <PlusIcon size={14} color={colors.onBrand} strokeWidth={2.5} />
+                    </Pressable>
                   </View>
                   <View style={styles.miniValueRow}>
                     <Text variant="numS" color="textHi" tabular>
-                      {steps.value.toLocaleString(getLocale())}
+                      {waterFormatted.current}
                     </Text>
-                    {steps.target != null ? (
-                      <Text variant="meta" color="textLo" tabular>
-                        {` / ${steps.target.toLocaleString(getLocale())}`}
-                      </Text>
-                    ) : null}
+                    <Text variant="meta" color="textLo" tabular>
+                      {waterFormatted.target}
+                    </Text>
                   </View>
                   <View style={styles.linearTrack}>
                     <View
                       style={[
                         styles.linearFill,
                         {
-                          width: `${Math.round(stepsProgress * 100)}%`,
+                          width: `${Math.round(waterProgress * 100)}%`,
                           backgroundColor: colors.apricot,
                         },
                       ]}
                     />
                   </View>
-                </>
-              );
-
-              if (stepsLocked) {
-                return (
-                  <Pressable
-                    onPress={() => setStepsLockOpen(true)}
-                    accessibilityRole="button"
-                    accessibilityLabel={t('homeV1.stepsLockedTitle')}
-                    style={[styles.miniTile, styles.innerTileCard]}
-                    testID="today-steps-tile"
-                  >
-                    {stepsInner}
-                  </Pressable>
-                );
-              }
-
-              return (
-                <Card variant="inner" style={styles.miniTile} testID="today-steps-tile">
-                  {stepsInner}
-                </Card>
-              );
-            })()}
-
-            <Pressable
-              onPress={() => {
-                setWaterSaveFailed(false);
-                onOpenWater();
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={t('homeV1.water')}
-              style={[styles.miniTile, styles.innerTileCard]}
-              testID="today-water-tile"
-            >
-              <View style={styles.waterTopRow}>
-                <Text variant="meta" color="textMid">
-                  {t('homeV1.water')}
-                </Text>
-                <Pressable
-                  onPress={(e) => {
-                    e.stopPropagation();
-                    void addWater();
-                  }}
-                  disabled={waterSaving}
-                  accessibilityState={{ busy: waterSaving, disabled: waterSaving }}
-                  hitSlop={10}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('homeV1.addWaterLabel')}
-                  style={({ pressed }) => [
-                    styles.waterQuickAdd,
-                    pressed ? styles.apricotPressedBg : null,
-                  ]}
-                  testID="today-water-quick-add"
-                >
-                  <PlusIcon size={14} color={colors.onBrand} strokeWidth={2.5} />
                 </Pressable>
-              </View>
-              <View style={styles.miniValueRow}>
-                <Text variant="numS" color="textHi" tabular>
-                  {waterFormatted.current}
-                </Text>
-                <Text variant="meta" color="textLo" tabular>
-                  {waterFormatted.target}
-                </Text>
-              </View>
-              <View style={styles.linearTrack}>
-                <View
-                  style={[
-                    styles.linearFill,
-                    {
-                      width: `${Math.round(waterProgress * 100)}%`,
-                      backgroundColor: colors.apricot,
-                    },
-                  ]}
-                />
-              </View>
-            </Pressable>
-          </View>
+              ) : null}
+            </View>
+          ) : null}
           {waterSaveFailed ? (
             <Text
               variant="meta"

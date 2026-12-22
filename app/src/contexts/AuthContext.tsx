@@ -30,6 +30,8 @@ interface AuthContextValue {
     email: string,
     password: string,
   ) => Promise<{ error: Error | null; needsEmailConfirmation?: boolean }>;
+  verifySignupEmailCode?: (email: string, code: string) => Promise<{ error: Error | null }>;
+  resendSignupEmailCode?: (email: string) => Promise<{ error: Error | null }>;
   signInWithPassword: (email: string, password: string) => Promise<{ error: Error | null }>;
   resetPassword: (email: string) => Promise<{ error: Error | null }>;
   verifyPasswordResetCode: (
@@ -244,6 +246,49 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     },
     [fetchProfile],
   );
+
+  const verifySignupEmailCode = useCallback(
+    async (email: string, code: string) => {
+      try {
+        const supabase = getSupabase();
+        const { data, error } = await supabase.auth.verifyOtp({
+          email: email.trim(),
+          token: code.trim(),
+          type: 'signup',
+        });
+        if (error) {
+          return { error: formatAuthError(error.message || '') };
+        }
+        const verifiedUserId = data.session?.user?.id ?? data.user?.id;
+        if (verifiedUserId) {
+          setIsGuest(false);
+          await fetchProfile(verifiedUserId);
+        }
+        return { error: null };
+      } catch (e: unknown) {
+        return { error: e instanceof Error ? e : new Error(String(e)) };
+      }
+    },
+    [fetchProfile],
+  );
+
+  const resendSignupEmailCode = useCallback(async (email: string) => {
+    try {
+      const supabase = getSupabase();
+      const redirectTo = getAuthRedirectUrl();
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email: email.trim(),
+        options: redirectTo ? { emailRedirectTo: redirectTo } : undefined,
+      });
+      if (error) {
+        return { error: formatAuthError(error.message || '') };
+      }
+      return { error: null };
+    } catch (e: unknown) {
+      return { error: e instanceof Error ? e : new Error(String(e)) };
+    }
+  }, []);
 
   const signInWithPassword = useCallback(
     async (email: string, password: string) => {
@@ -534,6 +579,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         needsProfileSetup,
         profileError,
         signUpWithPassword,
+        verifySignupEmailCode,
+        resendSignupEmailCode,
         signInWithPassword,
         resetPassword,
         verifyPasswordResetCode,

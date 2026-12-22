@@ -1015,6 +1015,13 @@ export const en = {
     authPasswordShortError: 'Use at least 6 characters for your password.',
     authPasswordMissingError: 'Enter your password to sign in.',
     authCheckInbox: 'Check your email to confirm your account, then sign in.',
+    authSignupCodeSent: 'Enter the 6-digit code we sent to {email} to verify your account.',
+    authSignupCodePlaceholder: '6-digit verification code',
+    authSignupCodeMissingError: 'Enter the 6-digit code from your email.',
+    authSignupCodeCta: 'Verify email and continue',
+    authSignupResendCode: 'Resend code',
+    authSignupCodeResent: 'Sent a new 6-digit code to {email}.',
+    authSignupChangeEmail: 'Change email',
     authResetSent:
       'We sent a reset code to {email}. Enter it below with your new password, or open the email link.',
     authResetCodePlaceholder: '6-digit reset code',

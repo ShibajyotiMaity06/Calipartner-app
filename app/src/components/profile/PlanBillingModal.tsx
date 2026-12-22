@@ -233,8 +233,17 @@ export function PlanBillingModal({
       }
       return;
     }
+    if (
+      Platform.OS === 'web' &&
+      entitlement?.source !== 'apple' &&
+      entitlement?.source !== 'google'
+    ) {
+      setStatusMessage(t('fixes.nativeManagement'));
+      return;
+    }
     const url =
-      entitlement?.source === 'google'
+      entitlement?.source === 'google' ||
+      (entitlement?.source !== 'apple' && Platform.OS === 'android')
         ? 'https://play.google.com/store/account/subscriptions'
         : 'https://apps.apple.com/account/subscriptions';
     try {

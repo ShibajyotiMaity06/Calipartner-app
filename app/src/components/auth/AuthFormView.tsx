@@ -54,6 +54,8 @@ export function AuthFormView({
   const {
     user,
     signUpWithPassword,
+    verifySignupEmailCode,
+    resendSignupEmailCode,
     signInWithPassword,
     resetPassword,
     verifyPasswordResetCode,
@@ -63,6 +65,8 @@ export function AuthFormView({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [showSignupCodeEntry, setShowSignupCodeEntry] = useState(false);
+  const [signupCode, setSignupCode] = useState('');
   const [showResetCodeEntry, setShowResetCodeEntry] = useState(false);
   const [resetCode, setResetCode] = useState('');
   const [resetNewPassword, setResetNewPassword] = useState('');
@@ -175,7 +179,9 @@ export function AuthFormView({
         () => signUpWithPassword(cleanEmail, password),
         (res) => {
           if (res.needsEmailConfirmation) {
-            setInfoMessage(t('onboardingV1.authCheckInbox'));
+            setShowSignupCodeEntry(true);
+            setSignupCode('');
+            setInfoMessage(t('onboardingV1.authSignupCodeSent', { email: cleanEmail }));
           } else {
             onAuthenticated?.();
           }
@@ -187,6 +193,41 @@ export function AuthFormView({
     void authenticate(
       () => signInWithPassword(cleanEmail, password),
       () => onAuthenticated?.(),
+    );
+  };
+
+  const handleConfirmSignupCode = () => {
+    if (!verifySignupEmailCode) return;
+    const cleanEmail = email.trim();
+    const cleanCode = signupCode.trim();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      setErrorMessage(t('auth.invalidEmailError'));
+      return;
+    }
+    if (cleanCode.length < 6) {
+      setErrorMessage(t('onboardingV1.authSignupCodeMissingError'));
+      return;
+    }
+    void authenticate(
+      () => verifySignupEmailCode(cleanEmail, cleanCode),
+      () => {
+        setShowSignupCodeEntry(false);
+        setSignupCode('');
+        onAuthenticated?.();
+      },
+    );
+  };
+
+  const handleResendSignupCode = () => {
+    if (!resendSignupEmailCode) return;
+    const cleanEmail = email.trim();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      setErrorMessage(t('auth.invalidEmailError'));
+      return;
+    }
+    void authenticate(
+      () => resendSignupEmailCode(cleanEmail),
+      () => setInfoMessage(t('onboardingV1.authSignupCodeResent', { email: cleanEmail })),
     );
   };
 
@@ -236,6 +277,8 @@ export function AuthFormView({
     setErrorMessage(null);
     setInfoMessage(null);
     setPassword('');
+    setShowSignupCodeEntry(false);
+    setSignupCode('');
     setShowResetCodeEntry(false);
     setResetCode('');
     setResetNewPassword('');
@@ -306,170 +349,221 @@ export function AuthFormView({
               </View>
             ) : null}
 
-            <View style={styles.socialStack}>
-              {process.env.EXPO_PUBLIC_APPLE_SIGN_IN_ENABLED === 'true' && (
-                <SocialButton
-                  provider="apple"
-                  title={t('onboardingV1.continueApple')}
-                  icon={<AppleIcon size={18} color={colors.onBrand} />}
-                  disabled={loading}
-                  onPress={() => void authenticate(signInWithApple, () => onAuthenticated?.())}
-                  testID="btn-apple-signin"
-                />
-              )}
-              <SocialButton
-                provider="google"
-                title={t('onboardingV1.continueGoogle')}
-                icon={<GoogleIcon size={18} />}
-                loading={googleWaiting}
-                disabled={loading || googleWaiting}
-                onPress={() => void handleGoogle()}
-                testID="btn-google-signin"
-              />
-            </View>
-
-            {Platform.OS === 'web' ? (
-              <Text
-                variant="micro"
-                color="textLo"
-                style={styles.browserHelp}
-                testID="auth-browser-help"
-                accessibilityLiveRegion="polite"
-              >
-                {t('publicSite.browserHelp')}
-              </Text>
-            ) : null}
-
-            <View style={styles.divider}>
-              <View style={styles.dividerLine} />
-              <Text variant="meta" color="textLo">
-                {t('onboardingV1.authDivider')}
-              </Text>
-              <View style={styles.dividerLine} />
-            </View>
-
-            <View style={styles.inputStack}>
-              <Input
-                value={email}
-                onChangeText={(value) => {
-                  setEmail(value);
-                  setErrorMessage(null);
-                  setInfoMessage(null);
-                }}
-                placeholder={t('onboardingV1.authEmailPlaceholder')}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                autoCorrect={false}
-                autoComplete="email"
-                textContentType="emailAddress"
-                editable={!loading}
-                returnKeyType="next"
-                testID="input-email"
-              />
-              <Input
-                value={password}
-                onChangeText={(value) => {
-                  setPassword(value);
-                  setErrorMessage(null);
-                  setInfoMessage(null);
-                }}
-                placeholder={t(
-                  isSignUp
-                    ? 'onboardingV1.authPasswordPlaceholderCreate'
-                    : 'onboardingV1.authPasswordPlaceholderSignIn',
-                )}
-                secureTextEntry={!showPassword}
-                autoCapitalize="none"
-                autoCorrect={false}
-                autoComplete={isSignUp ? 'new-password' : 'current-password'}
-                textContentType={isSignUp ? 'newPassword' : 'password'}
-                editable={!loading}
-                returnKeyType="done"
-                onSubmitEditing={handleEmailSubmit}
-                trailingIcon={
-                  <Pressable
-                    onPress={() => setShowPassword((prev) => !prev)}
-                    accessibilityRole="button"
-                    accessibilityLabel={t(
-                      showPassword
-                        ? 'onboardingV1.authHidePassword'
-                        : 'onboardingV1.authShowPassword',
-                    )}
-                    hitSlop={10}
-                    style={styles.eyeButton}
-                    testID="btn-toggle-password"
-                  >
-                    {showPassword ? (
-                      <EyeOffIcon size={18} color={colors.textLo} />
-                    ) : (
-                      <EyeIcon size={18} color={colors.textLo} />
-                    )}
-                  </Pressable>
-                }
-                testID="input-password"
-              />
-            </View>
-
-            {!isSignUp ? (
-              <View style={styles.forgotRow}>
-                <LinkButton
-                  title={t('onboardingV1.authForgotPassword')}
-                  variant="accent"
-                  disabled={loading}
-                  onPress={handleForgotPassword}
-                  style={styles.forgotBtn}
-                  testID="btn-forgot-password"
-                />
-              </View>
-            ) : null}
-
-            {!isSignUp && showResetCodeEntry ? (
-              <View style={styles.resetCodePanel} testID="auth-reset-code-panel">
+            {isSignUp && showSignupCodeEntry ? (
+              <View style={styles.resetCodePanel} testID="auth-signup-code-panel">
                 <Input
-                  value={resetCode}
+                  value={signupCode}
                   onChangeText={(value) => {
-                    setResetCode(value);
+                    setSignupCode(value.replace(/[^0-9]/g, ''));
                     setErrorMessage(null);
                   }}
-                  placeholder={t('onboardingV1.authResetCodePlaceholder')}
+                  placeholder={t('onboardingV1.authSignupCodePlaceholder')}
                   keyboardType="number-pad"
+                  autoComplete="one-time-code"
+                  textContentType="oneTimeCode"
                   maxLength={6}
                   editable={!loading}
-                  testID="input-reset-code"
-                />
-                <Input
-                  value={resetNewPassword}
-                  onChangeText={(value) => {
-                    setResetNewPassword(value);
-                    setErrorMessage(null);
-                  }}
-                  placeholder={t('onboardingV1.authResetNewPasswordPlaceholder')}
-                  secureTextEntry
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  editable={!loading}
-                  testID="input-reset-new-password"
+                  returnKeyType="done"
+                  onSubmitEditing={handleConfirmSignupCode}
+                  testID="input-signup-code"
                 />
                 <PrimaryButton
-                  title={t('onboardingV1.authResetCodeCta')}
+                  title={t('onboardingV1.authSignupCodeCta')}
                   showArrow={false}
                   loading={loading}
                   disabled={loading}
-                  onPress={handleConfirmResetCode}
-                  testID="btn-submit-reset-code"
+                  onPress={handleConfirmSignupCode}
+                  testID="btn-submit-signup-code"
                 />
+                <View style={styles.forgotRow}>
+                  <LinkButton
+                    title={t('onboardingV1.authSignupChangeEmail')}
+                    disabled={loading}
+                    onPress={() => {
+                      setShowSignupCodeEntry(false);
+                      setSignupCode('');
+                      setInfoMessage(null);
+                      setErrorMessage(null);
+                    }}
+                    testID="btn-signup-change-email"
+                  />
+                  <LinkButton
+                    title={t('onboardingV1.authSignupResendCode')}
+                    variant="accent"
+                    disabled={loading}
+                    onPress={handleResendSignupCode}
+                    testID="btn-signup-resend-code"
+                  />
+                </View>
               </View>
-            ) : null}
+            ) : (
+              <>
+                <View style={styles.socialStack}>
+                  {process.env.EXPO_PUBLIC_APPLE_SIGN_IN_ENABLED === 'true' && (
+                    <SocialButton
+                      provider="apple"
+                      title={t('onboardingV1.continueApple')}
+                      icon={<AppleIcon size={18} color={colors.onBrand} />}
+                      disabled={loading}
+                      onPress={() => void authenticate(signInWithApple, () => onAuthenticated?.())}
+                      testID="btn-apple-signin"
+                    />
+                  )}
+                  <SocialButton
+                    provider="google"
+                    title={t('onboardingV1.continueGoogle')}
+                    icon={<GoogleIcon size={18} />}
+                    loading={googleWaiting}
+                    disabled={loading || googleWaiting}
+                    onPress={() => void handleGoogle()}
+                    testID="btn-google-signin"
+                  />
+                </View>
 
-            <PrimaryButton
-              title={t(isSignUp ? 'onboardingV1.authCreateCta' : 'onboardingV1.authSignInCta')}
-              showArrow={false}
-              loading={loading}
-              disabled={loading}
-              onPress={handleEmailSubmit}
-              style={styles.submitBtn}
-              testID="btn-submit-email-auth"
-            />
+                {Platform.OS === 'web' ? (
+                  <Text
+                    variant="micro"
+                    color="textLo"
+                    style={styles.browserHelp}
+                    testID="auth-browser-help"
+                    accessibilityLiveRegion="polite"
+                  >
+                    {t('publicSite.browserHelp')}
+                  </Text>
+                ) : null}
+
+                <View style={styles.divider}>
+                  <View style={styles.dividerLine} />
+                  <Text variant="meta" color="textLo">
+                    {t('onboardingV1.authDivider')}
+                  </Text>
+                  <View style={styles.dividerLine} />
+                </View>
+
+                <View style={styles.inputStack}>
+                  <Input
+                    value={email}
+                    onChangeText={(value) => {
+                      setEmail(value);
+                      setErrorMessage(null);
+                      setInfoMessage(null);
+                    }}
+                    placeholder={t('onboardingV1.authEmailPlaceholder')}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    autoComplete="email"
+                    textContentType="emailAddress"
+                    editable={!loading}
+                    returnKeyType="next"
+                    testID="input-email"
+                  />
+                  <Input
+                    value={password}
+                    onChangeText={(value) => {
+                      setPassword(value);
+                      setErrorMessage(null);
+                      setInfoMessage(null);
+                    }}
+                    placeholder={t(
+                      isSignUp
+                        ? 'onboardingV1.authPasswordPlaceholderCreate'
+                        : 'onboardingV1.authPasswordPlaceholderSignIn',
+                    )}
+                    secureTextEntry={!showPassword}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    autoComplete={isSignUp ? 'new-password' : 'current-password'}
+                    textContentType={isSignUp ? 'newPassword' : 'password'}
+                    editable={!loading}
+                    returnKeyType="done"
+                    onSubmitEditing={handleEmailSubmit}
+                    trailingIcon={
+                      <Pressable
+                        onPress={() => setShowPassword((prev) => !prev)}
+                        accessibilityRole="button"
+                        accessibilityLabel={t(
+                          showPassword
+                            ? 'onboardingV1.authHidePassword'
+                            : 'onboardingV1.authShowPassword',
+                        )}
+                        hitSlop={10}
+                        style={styles.eyeButton}
+                        testID="btn-toggle-password"
+                      >
+                        {showPassword ? (
+                          <EyeOffIcon size={18} color={colors.textLo} />
+                        ) : (
+                          <EyeIcon size={18} color={colors.textLo} />
+                        )}
+                      </Pressable>
+                    }
+                    testID="input-password"
+                  />
+                </View>
+
+                {!isSignUp ? (
+                  <View style={styles.forgotRow}>
+                    <LinkButton
+                      title={t('onboardingV1.authForgotPassword')}
+                      variant="accent"
+                      disabled={loading}
+                      onPress={handleForgotPassword}
+                      style={styles.forgotBtn}
+                      testID="btn-forgot-password"
+                    />
+                  </View>
+                ) : null}
+
+                {!isSignUp && showResetCodeEntry ? (
+                  <View style={styles.resetCodePanel} testID="auth-reset-code-panel">
+                    <Input
+                      value={resetCode}
+                      onChangeText={(value) => {
+                        setResetCode(value);
+                        setErrorMessage(null);
+                      }}
+                      placeholder={t('onboardingV1.authResetCodePlaceholder')}
+                      keyboardType="number-pad"
+                      maxLength={6}
+                      editable={!loading}
+                      testID="input-reset-code"
+                    />
+                    <Input
+                      value={resetNewPassword}
+                      onChangeText={(value) => {
+                        setResetNewPassword(value);
+                        setErrorMessage(null);
+                      }}
+                      placeholder={t('onboardingV1.authResetNewPasswordPlaceholder')}
+                      secureTextEntry
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      editable={!loading}
+                      testID="input-reset-new-password"
+                    />
+                    <PrimaryButton
+                      title={t('onboardingV1.authResetCodeCta')}
+                      showArrow={false}
+                      loading={loading}
+                      disabled={loading}
+                      onPress={handleConfirmResetCode}
+                      testID="btn-submit-reset-code"
+                    />
+                  </View>
+                ) : null}
+
+                <PrimaryButton
+                  title={t(isSignUp ? 'onboardingV1.authCreateCta' : 'onboardingV1.authSignInCta')}
+                  showArrow={false}
+                  loading={loading}
+                  disabled={loading}
+                  onPress={handleEmailSubmit}
+                  style={styles.submitBtn}
+                  testID="btn-submit-email-auth"
+                />
+              </>
+            )}
 
             <View style={styles.bottomSpacer} />
 
