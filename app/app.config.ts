@@ -8,6 +8,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: 'CaliPartner',
   slug: 'calipartner',
+  owner: 'maity0602',
   version: '0.1.0',
   scheme: 'calipartner',
   orientation: 'portrait',
@@ -130,6 +131,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ],
   experiments: { typedRoutes: true },
   extra: {
+    eas: {
+      projectId: '2907e65f-0494-4bcb-99b1-4322f2f816b0',
+    },
     appEnv: process.env.EXPO_PUBLIC_APP_ENV ?? 'development',
     supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL ?? '',
     supabaseAnonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '',

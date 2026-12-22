@@ -1,0 +1,95 @@
+node_modules/
+.expo/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# env / secrets
+.env
+.env.*
+!.env.example
+
+# native generated
+app/ios/
+app/android/
+app/modules/progress-reel/android/.gradle/
+
+# keys & binaries
+*.jks
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist
+*.exe
+*.dll
+*.dmg
+*.iso
+
+# Vercel & IDE
+.vercel/
+.idea/
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+ehthumbs.db
+[Nn]ew [Ff]older/
+
+# Supabase local
+supabase/.temp/
+supabase/.branches/
+supabase/functions/.env
+
+# AI agent skills reference docs (Apple HIG, etc.)
+.agents/skills/
+
+# Brag video outputs & hyperframes
+brag-output/
+brag-output-*/
+.hyperframes/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log.*
+*.trace
+*.har
+
+# Cache
+.cache/
+.turbo/
+web-build/
+/app/dist-native/
+
+# Local documentation and reference material
+/docs/
+*.mp4
+!app/assets/companions/ember_*.mp4
+*.mov
+*.webm
+*.apk
+*.aab
+*.ipa
+*.zip
+*.tar
+*.gz
+/playwright-report/
+/test-results/
+/.artifacts/
+/avatar/
+/notes/
+/reports/
+/tmp/
+/temp/
+*.local.md
+
+# Local marketing & store assets (skip during EAS builds)
+/marketing/
+/store-assets/
