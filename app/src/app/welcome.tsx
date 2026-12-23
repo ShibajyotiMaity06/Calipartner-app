@@ -62,13 +62,15 @@ export default function WelcomeScreen() {
       <Text variant="meta" color="textLo" style={styles.footerNote} testID="welcome-setup-note">
         {t('onboardingV1.welcomeNote')}
       </Text>
-      <LinkButton
-        title={t('onboardingV1.welcomeExistingUser')}
-        variant="accent"
-        onPress={() => router.push('/auth/sign-in?mode=signin')}
-        style={styles.existingUserBtn}
-        testID="btn-welcome-existing-user"
-      />
+      <View style={styles.existingUserWrap}>
+        <LinkButton
+          title={t('onboardingV1.welcomeExistingUser')}
+          variant="accent"
+          onPress={() => router.push('/auth/sign-in?mode=signin')}
+          style={styles.existingUserBtn}
+          testID="btn-welcome-existing-user"
+        />
+      </View>
     </View>
   );
 
@@ -294,7 +296,12 @@ const styles = StyleSheet.create({
     marginTop: space.md,
     textAlign: 'center',
   },
-  existingUserBtn: {
+  existingUserWrap: {
+    width: '100%',
+    alignItems: 'center',
     marginTop: space.xs,
+  },
+  existingUserBtn: {
+    alignSelf: 'center',
   },
 });
