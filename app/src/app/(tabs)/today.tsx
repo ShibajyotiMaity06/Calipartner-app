@@ -64,6 +64,7 @@ import {
 import { MonthlyPlanCheckIn } from '@/components/profile/MonthlyPlanCheckIn';
 import { TrackingPreferencesSheet } from '@/components/rooms/TrackingPreferencesSheet';
 import { CustomWaterModal } from '@/components/trackers/CustomWaterModal';
+import { TrackerTargetsPromptModal } from '@/components/trackers/TrackerTargetsPromptModal';
 import { WaterAlarmModal } from '@/components/trackers/WaterAlarmModal';
 import { useAuth } from '@/contexts/AuthContext';
 import { getDb } from '@/db';
@@ -104,6 +105,7 @@ export default function TodayScreen() {
   const insets = useSafeAreaInsets();
   const tracking = useTrackingPreferences();
   const [editingTracking, setEditingTracking] = useState(false);
+  const [targetPrompt, setTargetPrompt] = useState<{ steps: boolean; water: boolean } | null>(null);
   const { user, profile } = useAuth();
   // CaliCash hidden from UI for now (keep code commented out)
   // const { totalBalance: coinBalance } = useCaliCash();
@@ -113,6 +115,7 @@ export default function TodayScreen() {
     loading: targetsLoading,
     error: targetsError,
     refresh: refreshTargets,
+    updateDailyGoals,
   } = useTargets();
   const { rooms, loading: roomsLoading, error: roomsError, refresh: refreshRooms } = useRooms();
 
@@ -303,9 +306,34 @@ export default function TodayScreen() {
         <TrackingPreferencesSheet
           enabled={tracking.enabled}
           onClose={() => setEditingTracking(false)}
-          onSave={tracking.save}
+          onSave={async (nextEnabled) => {
+            const addedSteps = !tracking.enabled.steps && nextEnabled.steps;
+            const addedWater = !tracking.enabled.water && nextEnabled.water;
+            await tracking.save(nextEnabled);
+            if (addedSteps || addedWater) {
+              setTargetPrompt({ steps: addedSteps, water: addedWater });
+            }
+          }}
         />
       )}
+
+      {targetPrompt ? (
+        <TrackerTargetsPromptModal
+          visible
+          showSteps={targetPrompt.steps}
+          showWater={targetPrompt.water}
+          initialStepGoal={currentGoalProfile?.step_goal ?? 8000}
+          initialWaterMlGoal={currentGoalProfile?.water_ml_goal ?? 2500}
+          onSave={async (nextSteps, nextWater) => {
+            await updateDailyGoals(
+              targetPrompt.steps ? nextSteps : (currentGoalProfile?.step_goal ?? 8000),
+              targetPrompt.water ? nextWater : (currentGoalProfile?.water_ml_goal ?? 2500),
+            );
+            await refreshTargets();
+          }}
+          onClose={() => setTargetPrompt(null)}
+        />
+      ) : null}
 
       {scrolledPastHero ? (
         <View style={[styles.stickyOverlay, { paddingTop: insets.top }]}>

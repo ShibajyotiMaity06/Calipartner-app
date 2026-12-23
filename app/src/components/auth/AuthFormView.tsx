@@ -133,12 +133,15 @@ export function AuthFormView({
     setErrorMessage(null);
     setInfoMessage(null);
     // OAuth redirects can stall in embedded browsers; keep email + password usable throughout.
-    googleTimer.current = setTimeout(() => {
-      if (attempt !== googleAttempt.current) return;
-      googleAttempt.current += 1;
-      setGoogleWaiting(false);
-      setErrorMessage(t('publicSite.googlePending'));
-    }, 12000);
+    googleTimer.current = setTimeout(
+      () => {
+        if (attempt !== googleAttempt.current) return;
+        googleAttempt.current += 1;
+        setGoogleWaiting(false);
+        setErrorMessage(t('publicSite.googlePending'));
+      },
+      Platform.OS === 'web' ? 12000 : 45000,
+    );
     try {
       const result = await signInWithGoogle();
       if (attempt !== googleAttempt.current) return;

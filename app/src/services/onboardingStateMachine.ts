@@ -509,7 +509,14 @@ export class OnboardingStateMachine {
     this.state.errors = {};
     const currentIndex = ONBOARDING_FLOW.indexOf(this.state.currentStep);
     if (currentIndex < ONBOARDING_FLOW.length - 1) {
-      const nextStep = ONBOARDING_FLOW[currentIndex + 1];
+      let nextStep = ONBOARDING_FLOW[currentIndex + 1];
+      if (
+        nextStep === 'daily_targets' &&
+        !this.state.enabledTrackers.steps &&
+        !this.state.enabledTrackers.water
+      ) {
+        nextStep = ONBOARDING_FLOW[currentIndex + 2];
+      }
       if (nextStep) {
         this.state.currentStep = nextStep;
         this.recalculateTargets();
@@ -531,7 +538,14 @@ export class OnboardingStateMachine {
     this.state.errors = {};
     const currentIndex = ONBOARDING_FLOW.indexOf(this.state.currentStep);
     if (currentIndex > 0) {
-      const prevStep = ONBOARDING_FLOW[currentIndex - 1];
+      let prevStep = ONBOARDING_FLOW[currentIndex - 1];
+      if (
+        prevStep === 'daily_targets' &&
+        !this.state.enabledTrackers.steps &&
+        !this.state.enabledTrackers.water
+      ) {
+        prevStep = ONBOARDING_FLOW[currentIndex - 2];
+      }
       if (prevStep) {
         this.state.currentStep = prevStep;
         return true;

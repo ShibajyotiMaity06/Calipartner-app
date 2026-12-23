@@ -4,6 +4,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { useRouter } from 'expo-router';
 import {
   BrandRingMark,
+  LinkButton,
   PrimaryButton,
   ScreenTitle,
   ScreenWrapper,
@@ -61,6 +62,13 @@ export default function WelcomeScreen() {
       <Text variant="meta" color="textLo" style={styles.footerNote} testID="welcome-setup-note">
         {t('onboardingV1.welcomeNote')}
       </Text>
+      <LinkButton
+        title={t('onboardingV1.welcomeExistingUser')}
+        variant="accent"
+        onPress={() => router.push('/auth/sign-in?mode=signin')}
+        style={styles.existingUserBtn}
+        testID="btn-welcome-existing-user"
+      />
     </View>
   );
 
@@ -285,5 +293,8 @@ const styles = StyleSheet.create({
   footerNote: {
     marginTop: space.md,
     textAlign: 'center',
+  },
+  existingUserBtn: {
+    marginTop: space.xs,
   },
 });

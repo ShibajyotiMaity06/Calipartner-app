@@ -19,6 +19,8 @@ const WATER_PRESETS = [2500, 3000, 3500] as const;
 interface DailyTargetsStepProps {
   stepGoal: number;
   waterMlGoal: number;
+  showSteps?: boolean;
+  showWater?: boolean;
   onChangeSteps: (steps: number) => void;
   onChangeWater: (waterMl: number) => void;
 }
@@ -130,33 +132,39 @@ function TargetStepperCard({
 export function DailyTargetsStep({
   stepGoal,
   waterMlGoal,
+  showSteps = true,
+  showWater = true,
   onChangeSteps,
   onChangeWater,
 }: DailyTargetsStepProps) {
   return (
     <View style={styles.stack} testID="daily-targets-step">
-      <TargetStepperCard
-        label={t('onboardingV1.dailyStepsLabel')}
-        value={stepGoal}
-        unit={t('onboardingV1.dailyStepsUnit')}
-        presets={STEP_PRESETS}
-        stepDelta={500}
-        min={1000}
-        max={100000}
-        onChange={onChangeSteps}
-        testIDPrefix="input-step-goal"
-      />
-      <TargetStepperCard
-        label={t('onboardingV1.dailyWaterLabel')}
-        value={waterMlGoal}
-        unit={t('onboardingV1.dailyWaterUnit')}
-        presets={WATER_PRESETS}
-        stepDelta={250}
-        min={250}
-        max={20000}
-        onChange={onChangeWater}
-        testIDPrefix="input-water-goal"
-      />
+      {showSteps ? (
+        <TargetStepperCard
+          label={t('onboardingV1.dailyStepsLabel')}
+          value={stepGoal}
+          unit={t('onboardingV1.dailyStepsUnit')}
+          presets={STEP_PRESETS}
+          stepDelta={500}
+          min={1000}
+          max={100000}
+          onChange={onChangeSteps}
+          testIDPrefix="input-step-goal"
+        />
+      ) : null}
+      {showWater ? (
+        <TargetStepperCard
+          label={t('onboardingV1.dailyWaterLabel')}
+          value={waterMlGoal}
+          unit={t('onboardingV1.dailyWaterUnit')}
+          presets={WATER_PRESETS}
+          stepDelta={250}
+          min={250}
+          max={20000}
+          onChange={onChangeWater}
+          testIDPrefix="input-water-goal"
+        />
+      ) : null}
     </View>
   );
 }

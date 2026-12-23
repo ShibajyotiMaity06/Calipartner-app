@@ -436,6 +436,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   tileCard: {
+    flex: 1,
     minHeight: 112,
     borderRadius: radius.optionCard,
     padding: space.lg,

@@ -28,6 +28,11 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock('react-native', () => ({
   Platform: { OS: 'android' },
+  Linking: {
+    addEventListener: () => ({ remove: vi.fn() }),
+    getInitialURL: async () => null,
+    openURL: vi.fn(async () => true),
+  },
   AppState: {
     currentState: 'active',
     addEventListener: (_event: string, handler: (status: string) => void) => {

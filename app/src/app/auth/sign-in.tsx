@@ -31,7 +31,13 @@ export default function SignInScreen() {
   return (
     <AuthFormView
       mode={resolvedMode}
-      onModeChange={(nextMode) => router.setParams({ mode: nextMode })}
+      onModeChange={(nextMode) => {
+        if (nextMode === 'signup' && resolvedMode === 'signin') {
+          router.replace('/welcome');
+          return;
+        }
+        router.setParams({ mode: nextMode });
+      }}
       onBack={() => router.replace('/welcome')}
       testID="auth-sign-in-screen"
     />

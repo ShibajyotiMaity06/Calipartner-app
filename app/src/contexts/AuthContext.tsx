@@ -1,6 +1,6 @@
 import { invalidateReadCache } from '@/services/readCache';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { AppState, Platform } from 'react-native';
+import { AppState, Linking, Platform } from 'react-native';
 import { isAuthRetryableFetchError, type Session, type User } from '@supabase/supabase-js';
 import {
   isDisposableEmail,
@@ -50,6 +50,27 @@ interface AuthContextValue {
   updateEmail: (newEmail: string) => Promise<{ error: Error | null }>;
   updatePassword: (newPassword: string) => Promise<{ error: Error | null }>;
   refreshProfile: () => Promise<void>;
+}
+
+function parseOAuthParams(url: string): Record<string, string> {
+  const params: Record<string, string> = {};
+  const parts = url.split(/[?#]/).slice(1);
+  for (const part of parts) {
+    if (!part) continue;
+    for (const pair of part.split('&')) {
+      if (!pair) continue;
+      const eq = pair.indexOf('=');
+      if (eq <= 0) continue;
+      const key = decodeURIComponent(pair.slice(0, eq));
+      const value = decodeURIComponent(pair.slice(eq + 1).replace(/\+/g, ' '));
+      params[key] = value;
+    }
+  }
+  return params;
+}
+
+function isOAuthCallbackUrl(url: string): boolean {
+  return url.startsWith('calipartner://auth/callback') || url.includes('auth/callback');
 }
 
 function getAuthRedirectUrl(): string | undefined {
@@ -186,6 +207,51 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
     void restoreSession();
 
+    const completeOAuthUrl = async (url: string | null | undefined) => {
+      if (!url || !isOAuthCallbackUrl(url)) return;
+      try {
+        const params = parseOAuthParams(url);
+        if (params.error) {
+          log.warn('OAuth callback error', params.error_description || params.error);
+          return;
+        }
+        if (params.code) {
+          const { data, error } = await supabase.auth.exchangeCodeForSession(params.code);
+          if (error) {
+            log.warn('OAuth code exchange failed', error.message);
+            return;
+          }
+          if (data.session) applySession(data.session);
+          return;
+        }
+        if (params.access_token && params.refresh_token) {
+          const { data, error } = await supabase.auth.setSession({
+            access_token: params.access_token,
+            refresh_token: params.refresh_token,
+          });
+          if (error) {
+            log.warn('OAuth setSession failed', error.message);
+            return;
+          }
+          if (data.session) applySession(data.session);
+        }
+      } catch (e: unknown) {
+        log.warn('OAuth callback handling error', e instanceof Error ? e.message : String(e));
+      }
+    };
+
+    const urlSub =
+      Platform.OS !== 'web'
+        ? Linking.addEventListener('url', ({ url }) => {
+            void completeOAuthUrl(url);
+          })
+        : null;
+    if (Platform.OS !== 'web') {
+      void Linking.getInitialURL()
+        .then((initialUrl) => completeOAuthUrl(initialUrl))
+        .catch(() => {});
+    }
+
     const handleAppState = (state: string) => {
       if (state === 'active') {
         // Checking storage also enforces the inactivity window after a long background period.
@@ -206,6 +272,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       mounted = false;
       authListener.subscription.unsubscribe();
       appStateListener?.remove();
+      urlSub?.remove();
       if (Platform.OS !== 'web') supabase.auth.stopAutoRefresh();
     };
   }, [isOnline, fetchProfile]);
@@ -365,6 +432,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const supabase = getSupabase();
       const redirectTo = getAuthRedirectUrl();
+      if (Platform.OS !== 'web') {
+        const { data, error } = await supabase.auth.signInWithOAuth({
+          provider: 'google',
+          options: {
+            redirectTo,
+            skipBrowserRedirect: true,
+          },
+        });
+        if (error) return { error: new Error(error.message) };
+        if (!data?.url) return { error: new Error('GOOGLE_OAUTH_URL_MISSING') };
+        await Linking.openURL(data.url);
+        return { error: null };
+      }
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
@@ -381,6 +461,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const supabase = getSupabase();
       const redirectTo = getAuthRedirectUrl();
+      if (Platform.OS !== 'web') {
+        const { data, error } = await supabase.auth.signInWithOAuth({
+          provider: 'apple',
+          options: {
+            redirectTo,
+            skipBrowserRedirect: true,
+          },
+        });
+        if (error) return { error: new Error(error.message) };
+        if (!data?.url) return { error: new Error('APPLE_OAUTH_URL_MISSING') };
+        await Linking.openURL(data.url);
+        return { error: null };
+      }
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'apple',
         options: {

@@ -837,6 +837,8 @@ export function OnboardingQuestion({
           <DailyTargetsStep
             stepGoal={state.stepGoal}
             waterMlGoal={state.waterMlGoal}
+            showSteps={state.enabledTrackers.steps}
+            showWater={state.enabledTrackers.water}
             onChangeSteps={(value) => change((draft) => draft.setStepAndWaterGoals(value))}
             onChangeWater={(value) =>
               change((draft) => draft.setStepAndWaterGoals(undefined, value))

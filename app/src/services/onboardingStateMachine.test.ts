@@ -240,4 +240,22 @@ describe('daily water and step goals', () => {
     machine.setStepAndWaterGoals(8500, 20001);
     expect(machine.validateStep('daily_goals').isValid).toBe(false);
   });
+
+  it('skips daily_targets when both steps and water trackers are turned off', () => {
+    const machine = new OnboardingStateMachine({
+      currentStep: 'trackers',
+      enabledTrackers: {
+        calories: true,
+        steps: false,
+        water: false,
+        workouts: true,
+        weight: true,
+        fasting: false,
+      },
+    });
+    expect(machine.next()).toBe(true);
+    expect(machine.getState().currentStep).toBe('health_sync');
+    expect(machine.back()).toBe(true);
+    expect(machine.getState().currentStep).toBe('trackers');
+  });
 });

@@ -88,6 +88,7 @@ export function TrackersStep({ enabledTrackers, onToggleTracker }: TrackersStepP
                 />
               );
             })}
+            {pair.length === 1 ? <View style={styles.emptySlot} /> : null}
           </View>
         ))}
       </View>
@@ -108,7 +109,11 @@ const styles = StyleSheet.create({
   },
   row: {
     flexDirection: 'row',
+    alignItems: 'stretch',
     gap: space.md,
+  },
+  emptySlot: {
+    flex: 1,
   },
   caption: {
     marginTop: space.xs,
