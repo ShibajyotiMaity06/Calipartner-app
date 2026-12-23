@@ -87,7 +87,7 @@ export function customMacroTargets(macros: CustomMacros, goal: GoalProfile, sex:
   if (
     calories < getCalorieFloor(sex) ||
     calories > 10000 ||
-    Math.abs(change) / 1100 > goal.current_weight_kg * 0.01 ||
+    Math.abs(change) / 1100 > Math.max(1.0, goal.current_weight_kg * 0.01) ||
     (goal.goal === 'cut' &&
       goal.input_height_cm != null &&
       goal.current_weight_kg / (goal.input_height_cm / 100) ** 2 < 18.5) ||

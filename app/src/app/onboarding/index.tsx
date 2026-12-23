@@ -40,6 +40,11 @@ import {
   OnboardingSquadTrialStep,
 } from '@/components/onboarding/OnboardingRoomSteps';
 import { PaywallV1Step } from '@/components/onboarding/PaywallV1Step';
+import {
+  describePlanIssue,
+  PlanIssueSheet,
+  type PlanIssueDetail,
+} from '@/components/onboarding/PlanIssueSheet';
 import { PlanReviewStep } from '@/components/onboarding/PlanReviewStep';
 import { ProfileSetupStep } from '@/components/onboarding/ProfileSetupStep';
 import { ProTeaserStep } from '@/components/onboarding/ProTeaserStep';
@@ -142,6 +147,7 @@ function Questionnaire({ ownerId }: { ownerId: string }) {
     profile?.avatar_url ?? null,
   );
   const [finishingNav, setFinishingNav] = useState(false);
+  const [planIssue, setPlanIssue] = useState<PlanIssueDetail | null>(null);
 
   const savingRef = useRef(false);
   const completed = useRef(false);
@@ -292,10 +298,17 @@ function Questionnaire({ ownerId }: { ownerId: string }) {
           update();
         }
       } catch (e) {
-        setSaveError(macroErrorMessage(e));
+        setPlanIssue(
+          describePlanIssue(
+            e,
+            baseGoal,
+            snapshot.sex ?? identity?.sex ?? 'male',
+            overrides.calories ?? baseGoal.daily_calorie_target,
+          ),
+        );
       }
     } catch (e) {
-      setSaveError(macroErrorMessage(e));
+      setPlanIssue(describePlanIssue(e));
     }
   };
 
@@ -865,6 +878,16 @@ function Questionnaire({ ownerId }: { ownerId: string }) {
         )}
       </ScreenWrapper>
       {calculationModal}
+      <PlanIssueSheet
+        visible={Boolean(planIssue)}
+        issue={planIssue}
+        onFix={() => {
+          setPlanIssue(null);
+          machine.goToStep('rate_selection');
+          update();
+        }}
+        onClose={() => setPlanIssue(null)}
+      />
     </>
   );
 }

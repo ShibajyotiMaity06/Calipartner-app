@@ -39,6 +39,28 @@ describe('custom macro goals', () => {
     ] as const)
       expect(() => customMacroTargets(macros, plan, 'male')).toThrow('UNSAFE_MACROS');
   });
+  it('accepts CaliPartner preset +0.75 kg/week bulk for a 51.5 kg user (2900 kcal / 113g protein)', () => {
+    const bulkGoal = {
+      daily_calorie_target: 2900,
+      goal: 'bulk',
+      gym_days: 3,
+      tdee: 2075,
+      macro_reference_adjustment_kcal: 825,
+      current_weight_kg: 51.5,
+      input_height_cm: 157.48,
+    } as GoalProfile;
+    expect(
+      customMacroTargets({ calories: 2900, protein: 113, carbs: 472, fat: 62 }, bulkGoal, 'male'),
+    ).toMatchObject({
+      daily_calorie_target: 2900,
+      protein_grams: 113,
+      weekly_rate_kg: 0.75,
+      custom_macros: true,
+    });
+    expect(() =>
+      customMacroTargets({ calories: 3575, protein: 113, carbs: 641, fat: 62 }, bulkGoal, 'male'),
+    ).toThrow('UNSAFE_MACROS');
+  });
   it('supports maintenance with redistributed grams and an unchanged calorie goal', () => {
     expect(
       customMacroTargets(

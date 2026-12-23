@@ -23,7 +23,11 @@ import { LoadingState } from '@/components/LoadingState';
 import { useSubscription } from '@/hooks/useSubscription';
 import { useTargets } from '@/hooks/useTargets';
 import { t } from '@/i18n';
-import { macroErrorMessage } from '@/i18n/macroErrors';
+import {
+  describePlanIssue,
+  PlanIssueSheet,
+  type PlanIssueDetail,
+} from '@/components/onboarding/PlanIssueSheet';
 import { TrackSlider } from './TrackSlider';
 
 export interface CustomMacrosModalProps {
@@ -58,6 +62,7 @@ export function CustomMacrosModal({ goal, sex, onClose }: CustomMacrosModalProps
   const [lockInGrams, setLockInGrams] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
+  const [issueModalOpen, setIssueModalOpen] = useState(false);
 
   useEffect(() => {
     setProtein(Math.round(goal.protein_grams));
@@ -72,7 +77,7 @@ export function CustomMacrosModal({ goal, sex, onClose }: CustomMacrosModalProps
   const totalPct = pPct + cPct + fPct;
 
   let preview: GoalProfile | null = null;
-  let validationError: string | null = null;
+  let validationIssue: PlanIssueDetail | null = null;
   try {
     preview = applyOnboardingTargetOverrides(goal, sex, {
       calories,
@@ -83,7 +88,7 @@ export function CustomMacrosModal({ goal, sex, onClose }: CustomMacrosModalProps
       water: goal.water_ml_goal ?? 2500,
     });
   } catch (err) {
-    validationError = macroErrorMessage(err);
+    validationIssue = describePlanIssue(err, goal, sex, calories);
   }
 
   const updateByMacro = (target: 'protein' | 'carbs' | 'fat', nextGrams: number) => {
@@ -393,10 +398,23 @@ export function CustomMacrosModal({ goal, sex, onClose }: CustomMacrosModalProps
                   style={styles.resetLink}
                 />
 
-                {validationError ? (
-                  <Text variant="meta" color="danger" accessibilityRole="alert">
-                    {validationError}
-                  </Text>
+                {validationIssue ? (
+                  <View style={styles.lockCard}>
+                    <View style={styles.lockTextCol}>
+                      <Text variant="label" color="textHi">
+                        {validationIssue.title}
+                      </Text>
+                      <Text variant="meta" color="textLo">
+                        {validationIssue.howToFix}
+                      </Text>
+                    </View>
+                    <LinkButton
+                      title="Fix it"
+                      variant="accent"
+                      onPress={() => setIssueModalOpen(true)}
+                      testID="btn-open-macro-issue"
+                    />
+                  </View>
                 ) : null}
 
                 {saveError ? (
@@ -428,6 +446,12 @@ export function CustomMacrosModal({ goal, sex, onClose }: CustomMacrosModalProps
           </View>
         ) : null}
       </View>
+      <PlanIssueSheet
+        visible={issueModalOpen && Boolean(validationIssue)}
+        issue={validationIssue}
+        onFix={() => setIssueModalOpen(false)}
+        onClose={() => setIssueModalOpen(false)}
+      />
     </Modal>
   );
 }
