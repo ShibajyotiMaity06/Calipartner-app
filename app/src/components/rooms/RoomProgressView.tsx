@@ -844,8 +844,10 @@ const styles = StyleSheet.create({
   },
   chartHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: spacing.xs,
     marginBottom: spacing.xs,
   },
   chartTitle: {
@@ -940,8 +942,10 @@ const styles = StyleSheet.create({
   },
   tableHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: spacing.xs,
     marginBottom: spacing.sm,
   },
   tableTitle: {

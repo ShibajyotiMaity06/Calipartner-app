@@ -3,9 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { setStringAsync } from 'expo-clipboard';
 import { Avatar, Button, Sheet, Text, homeLayout } from '@calipartner/ui';
 import {
-  Badge,
   BellIcon,
-  ChatBubbleIcon,
   ChevronDownIcon,
   ChevronLeftIcon,
   CloseIcon,
@@ -21,6 +19,14 @@ import {
   radius,
   space,
 } from '@calipartner/ui/v1';
+
+function formatSquadDisplayName(name: string): string {
+  const cleaned = name
+    .replace(/['’]s\s+room$/i, '')
+    .replace(/\s+room$/i, '')
+    .trim();
+  return cleaned || name;
+}
 import { closeBrowserModalsThen, useBrowserModalBack } from '@/hooks/useBrowserModalBack';
 import { t } from '@/i18n';
 import type { RoomSummary } from '@/types/rooms';
@@ -66,11 +72,8 @@ export function RoomHeader({
   collapsed = false,
   onSelectSegment,
   onOpenInbox,
-  onOpenMessages,
   onOpenSettings,
   onOpenPrivacy,
-  onOpenProfile,
-  profileInitial,
   onOpenSwitcher,
   onBack,
   onSwitchRoom,
@@ -128,8 +131,8 @@ export function RoomHeader({
         <AvatarCluster size={24} />
 
         <View style={localStyles.chatTitleCol}>
-          <V1Text variant="titleS" color="textHi" style={localStyles.boldText}>
-            {currentRoom?.name ?? t('tabs.room')}
+          <V1Text variant="titleS" color="textHi" numberOfLines={1} style={localStyles.boldText}>
+            {currentRoom ? formatSquadDisplayName(currentRoom.name) : t('tabs.room')}
           </V1Text>
           <V1Text variant="meta" color="textLo">
             {subLine}
@@ -171,8 +174,8 @@ export function RoomHeader({
             style={localStyles.stickyTitleBtn}
             testID="btn-room-title-switcher"
           >
-            <V1Text variant="titleM" color="textHi">
-              {currentRoom.name}
+            <V1Text variant="titleM" color="textHi" numberOfLines={1}>
+              {formatSquadDisplayName(currentRoom.name)}
             </V1Text>
           </Pressable>
 
@@ -204,10 +207,11 @@ export function RoomHeader({
                   <V1Text
                     variant="titleS"
                     color="textHi"
-                    numberOfLines={2}
+                    numberOfLines={1}
+                    ellipsizeMode="tail"
                     style={localStyles.flexShrink}
                   >
-                    {currentRoom?.name ?? t('tabs.room')}
+                    {currentRoom ? formatSquadDisplayName(currentRoom.name) : t('tabs.room')}
                   </V1Text>
                   <ChevronDownIcon size={18} color={colors.textMid} />
                 </Pressable>
@@ -241,14 +245,6 @@ export function RoomHeader({
             </View>
 
             <View style={localStyles.iconGroup}>
-              {onOpenMessages && (
-                <IconButton
-                  icon={<ChatBubbleIcon size={18} color={colors.textHi} />}
-                  accessibilityLabel={t('messagesV1.title')}
-                  onPress={onOpenMessages}
-                  testID="btn-squad-messages"
-                />
-              )}
               {currentRoom?.state !== 'locked' || pendingRequestsCount > 0 ? (
                 <View style={localStyles.badgeAnchor}>
                   <IconButton
@@ -267,23 +263,6 @@ export function RoomHeader({
                 onPress={() => setPanel('actions')}
                 testID="btn-room-options"
               />
-
-              {onOpenProfile ? (
-                <Pressable
-                  onPress={onOpenProfile}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('tabs.me')}
-                  style={({ pressed }) => [
-                    localStyles.profileAvatarBtn,
-                    pressed ? localStyles.pressedOpacity : null,
-                  ]}
-                  testID="room-profile-avatar"
-                >
-                  <V1Text variant="buttonS" color="onBrand">
-                    {(profileInitial?.trim().slice(0, 1) || 'Y').toUpperCase()}
-                  </V1Text>
-                </Pressable>
-              ) : null}
             </View>
           </View>
 

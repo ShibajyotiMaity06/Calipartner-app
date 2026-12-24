@@ -429,22 +429,17 @@ function Inbox({ owner, profileInitial }: { owner?: string; profileInitial: stri
                 color={colors.apricot}
                 accessibilityLabel={t('common.loading')}
               />
-            ) : !directError && !searchError && !filteredDirect.length && !unstarted.length ? (
+            ) : !directError &&
+              !searchError &&
+              !filteredDirect.length &&
+              !unstarted.length &&
+              normalizedQuery ? (
               <Card>
                 <Text variant="body" color={colors.textMid}>
-                  {t(
-                    normalizedQuery
-                      ? handle.length < 3
-                        ? 'rooms.inviteModal.searchMinHint'
-                        : 'community.noMatches'
-                      : 'messagesV1.emptyDirect',
-                  )}
+                  {t(handle.length < 3 ? 'rooms.inviteModal.searchMinHint' : 'community.noMatches')}
                 </Text>
               </Card>
             ) : null}
-            <Text variant="micro" color={colors.textLo} style={styles.helperText}>
-              {t('messagesV1.directHelper')}
-            </Text>
           </>
         ) : roomsLoading && rooms.length === 0 ? (
           <View style={styles.centerState}>

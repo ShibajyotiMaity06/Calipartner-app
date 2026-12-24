@@ -27,6 +27,7 @@ export interface ProgressOverviewProps {
     weeklyPaceKg: number | null;
     projectedDate: string | null;
   };
+  onboardingWeightKg?: number | null;
   targetWeightKg?: number | null;
   useLb?: boolean;
   onLogWeight?: () => void;
@@ -40,6 +41,7 @@ export function ProgressOverview({
   onSelectDay,
   category = 'weight',
   weight,
+  onboardingWeightKg = null,
   targetWeightKg = null,
   useLb = false,
   onLogWeight,
@@ -73,6 +75,7 @@ export function ProgressOverview({
         <ProgressWeightTabV1
           data={data}
           weight={safeWeight}
+          onboardingWeightKg={onboardingWeightKg}
           targetWeightKg={targetWeightKg ?? data.weight.target_weight_kg}
           useLb={useLb}
           onLogWeight={onLogWeight ?? noop}

@@ -226,7 +226,7 @@ export function OnboardingQuestion({
     }
     case 'squad_name': {
       const ownerDisplay = state.nickname.trim() || t('onboardingV1.previewFallbackName');
-      const suggestedRoom = `${ownerDisplay}'s Room`;
+      const suggestedRoom = ownerDisplay;
       const trimmedRoom = state.squadName.trim();
       const displayRoom = trimmedRoom || suggestedRoom;
       input = (

@@ -237,6 +237,7 @@ export default function ProgressScreen() {
               category={category}
               loading={loading}
               weight={weight}
+              onboardingWeightKg={currentGoalProfile?.current_weight_kg ?? null}
               targetWeightKg={currentGoalProfile?.target_weight_kg ?? null}
               useLb={useLb}
               onSelectDay={setSelectedDay}

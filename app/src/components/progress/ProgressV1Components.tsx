@@ -136,6 +136,7 @@ export interface ProgressWeightTabV1Props {
     weeklyPaceKg: number | null;
     projectedDate: string | null;
   };
+  onboardingWeightKg?: number | null;
   targetWeightKg: number | null;
   useLb: boolean;
   onLogWeight: () => void;
@@ -145,6 +146,7 @@ export interface ProgressWeightTabV1Props {
 export function ProgressWeightTabV1({
   data,
   weight,
+  onboardingWeightKg = null,
   targetWeightKg,
   useLb,
   onLogWeight,
@@ -153,8 +155,9 @@ export function ProgressWeightTabV1({
   const [chartWidth, setChartWidth] = useState(300);
   const unitLabel = useLb ? 'lb' : 'kg';
 
-  const currentKg = weight.latestLog?.weight_kg ?? data.weight.current_weight_kg;
-  const startKg = data.weight.start_weight_kg ?? weight.startingWeightKg;
+  const currentKg =
+    weight.latestLog?.weight_kg ?? data.weight.current_weight_kg ?? onboardingWeightKg;
+  const startKg = data.weight.start_weight_kg ?? weight.startingWeightKg ?? onboardingWeightKg;
   const effectiveTargetKg = targetWeightKg ?? data.weight.target_weight_kg;
   const summary = useMemo(() => summarizeProgress(data), [data]);
   const milestone = useMemo(

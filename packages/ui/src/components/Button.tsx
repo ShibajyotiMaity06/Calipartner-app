@@ -293,7 +293,7 @@ export function Button({
       {navigationAction ? (
         <NavigationIcon action={navigationAction} />
       ) : (
-        <View style={[styles.contentRow, { width: '100%', flexShrink: 1 }]}>
+        <View style={[styles.contentRow, fullWidth ? { width: '100%' } : null, { flexShrink: 1 }]}>
           {loading ? (
             <ActivityIndicator
               size="small"

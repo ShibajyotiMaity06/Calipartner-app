@@ -411,7 +411,7 @@ function Questionnaire({ ownerId }: { ownerId: string }) {
 
       await requireOnboardingReview(targetUserId, Platform.OS);
 
-      const resolvedRoomName = snapshot.squadName?.trim() || `${displayName}'s Room`;
+      const resolvedRoomName = snapshot.squadName?.trim() || displayName;
       try {
         const supabaseClient = getSupabase();
         await createFreeSoloRoom(
@@ -862,7 +862,8 @@ function Questionnaire({ ownerId }: { ownerId: string }) {
           <OnboardingEmberMovedInStep
             roomName={
               snapshot.squadName?.trim() ||
-              `${snapshot.nickname.trim() || t('onboardingV1.previewFallbackName')}'s Room`
+              snapshot.nickname.trim() ||
+              t('onboardingV1.previewFallbackName')
             }
           />
         ) : step === 'squad_trial' ? (
