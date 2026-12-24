@@ -186,8 +186,8 @@ describe('Onboarding Screens 16–25 Design System v1 components', () => {
     });
     expect(byId('reminders-header').props).toMatchObject({
       eyebrow: 'STAY ON TRACK',
-      title: 'Gentle nudges, never noise',
-      accentWord: 'never noise',
+      title: 'Enable notifications',
+      accentWord: 'notifications',
     });
     expect(byId('reminders-notification-preview').props).toMatchObject({
       appName: 'CALIPARTNER',
@@ -234,7 +234,8 @@ describe('Onboarding Screens 16–25 Design System v1 components', () => {
 
     expect(byId('onboarding-screen-paywall')).toBeTruthy();
     expect(byId('paywall-header').props.title).toBe('CaliPartner Pro');
-    expect(tree.root.findAllByProps({ testID: 'paywall-trial-timeline' })).toHaveLength(0);
+    expect(byId('paywall-trial-timeline')).toBeTruthy();
+    expect(byId('paywall-team-note')).toBeTruthy();
     expect(byId('link-paywall-terms')).toBeTruthy();
     expect(byId('link-paywall-privacy')).toBeTruthy();
     expect(byId('paywall-features-list')).toBeTruthy();
@@ -289,7 +290,7 @@ describe('Onboarding Screens 16–25 Design System v1 components', () => {
 
     expect(byId('profile-setup-header').props).toMatchObject({
       eyebrow: 'ALMOST THERE',
-      title: 'Make it yours',
+      title: 'Enter username',
     });
     expect(byId('profile-squad-preview')).toBeTruthy();
 

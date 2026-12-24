@@ -723,7 +723,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.s1,
     paddingHorizontal: layout.screenPaddingX,
     paddingTop: space.sm,
-    paddingBottom: space.sm,
+    paddingBottom: space.md,
     gap: space.xs,
   },
   summaryOfferRow: {

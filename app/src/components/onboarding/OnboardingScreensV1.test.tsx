@@ -165,7 +165,7 @@ it('renders Screen 3 (Name) with BigNameField and live partner room preview card
   expect(tree.root.findByProps({ testID: 'nickname-preview-name' }).props.children).toBe('Priya');
 });
 
-it('renders Screen 4 (About you) with Female left, Male right, and 5-row AgeWheelPicker', async () => {
+it('renders Screen 4 (Your age) with Male left, Female right, and 5-row AgeWheelPicker', async () => {
   const machine = new OnboardingStateMachine().setGoal('cut').setNickname('Priya');
   await act(async () => {
     tree = create(
@@ -182,8 +182,8 @@ it('renders Screen 4 (About you) with Female left, Male right, and 5-row AgeWhee
     .findByProps({ testID: 'onboarding-gender' })
     .findAllByType('Pressable' as React.ElementType);
   expect(genderButtons.map((node) => node.props.testID)).toEqual([
-    'onboarding-gender-female',
     'onboarding-gender-male',
+    'onboarding-gender-female',
   ]);
   const wheel = tree.root
     .findAllByProps({ testID: 'age-wheel' })

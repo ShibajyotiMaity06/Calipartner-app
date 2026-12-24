@@ -232,7 +232,8 @@ it('carries a finished guest questionnaire through Reminders (16), Auth (17), Pr
     tree.root.findByProps({ testID: 'btn-onboarding-squad-intro' }).props.onPress(),
   );
   expect(find('Question').props.step).toBe('squad_name');
-  await next();
+  expect(tree.root.findByProps({ testID: 'btn-onboarding-next' }).props.disabled).toBe(true);
+  await act(async () => tree.root.findByProps({ testID: 'btn-skip-squad-name' }).props.onPress());
   expect(find('OnboardingEmberMovedInStep')).toBeTruthy();
   await act(async () =>
     tree.root.findByProps({ testID: 'btn-onboarding-go-room' }).props.onPress(),

@@ -493,14 +493,16 @@ function Questionnaire({ ownerId }: { ownerId: string }) {
     >
       <SafeAreaView style={v1Styles.safe}>
         <ScrollView contentContainerStyle={v1Styles.modalScroll}>
+          <GymCalculationStep result={snapshot.calculatedTargets} />
+        </ScrollView>
+        <View style={v1Styles.modalFooter}>
           <PrimaryButton
             title={t('setup.close')}
             showArrow={false}
             onPress={() => showCalculation(false)}
             testID="btn-close-details"
           />
-          <GymCalculationStep result={snapshot.calculatedTargets} />
-        </ScrollView>
+        </View>
       </SafeAreaView>
     </Modal>
   );
@@ -575,6 +577,7 @@ function Questionnaire({ ownerId }: { ownerId: string }) {
     healthConnecting ||
     reminderBusy ||
     (step === 'nickname' && !snapshot.nickname.trim()) ||
+    (step === 'squad_name' && !snapshot.squadName.trim()) ||
     (step === 'trackers' && !hasAnyTracker) ||
     (step === 'plan_summary' &&
       (!snapshot.calculatedTargets || !isGymPlanValid(snapshot.calculatedTargets))) ||
@@ -760,11 +763,22 @@ function Questionnaire({ ownerId }: { ownerId: string }) {
               }}
               testID={primaryTestID}
             />
+            {step === 'squad_name' ? (
+              <View style={v1Styles.footerSecondary}>
+                <LinkButton
+                  title={t('squadTrialV1.onboardingRoom.roomSkip')}
+                  onPress={next}
+                  style={v1Styles.centeredLink}
+                  testID="btn-skip-squad-name"
+                />
+              </View>
+            ) : null}
             {step === 'squad_mascot' ? (
               <View style={v1Styles.footerSecondary}>
                 <LinkButton
                   title={t('squadTrialV1.onboardingRoom.inviteFriendFirst')}
                   onPress={next}
+                  style={v1Styles.centeredLink}
                   testID="btn-onboarding-invite-first"
                 />
               </View>
@@ -779,6 +793,7 @@ function Questionnaire({ ownerId }: { ownerId: string }) {
                 <LinkButton
                   title={t('onboardingV1.skipForNow')}
                   onPress={handleTargetSkip}
+                  style={v1Styles.centeredLink}
                   testID="btn-skip-target-weight"
                 />
               </View>
@@ -789,6 +804,7 @@ function Questionnaire({ ownerId }: { ownerId: string }) {
                   title={t('onboardingV1.healthNotNow')}
                   disabled={healthConnecting}
                   onPress={next}
+                  style={v1Styles.centeredLink}
                   testID="btn-skip-health-sync"
                 />
               </View>
@@ -799,6 +815,7 @@ function Questionnaire({ ownerId }: { ownerId: string }) {
                   title={t('onboardingV1.remindersNotNow')}
                   disabled={reminderBusy}
                   onPress={handleSkipReminders}
+                  style={v1Styles.centeredLink}
                   testID="btn-skip-reminders"
                 />
               </View>
@@ -818,7 +835,12 @@ function Questionnaire({ ownerId }: { ownerId: string }) {
         ) : null}
         {draftError ? (
           <View style={v1Styles.footerSecondary}>
-            <LinkButton title={t('setup.draftError')} onPress={update} testID="retry-draft" />
+            <LinkButton
+              title={t('setup.draftError')}
+              onPress={update}
+              style={v1Styles.centeredLink}
+              testID="retry-draft"
+            />
           </View>
         ) : null}
 
@@ -907,7 +929,16 @@ const v1Styles = StyleSheet.create({
   modalScroll: {
     flexGrow: 1,
     padding: v1Space.xl,
+    paddingBottom: v1Space.xxl,
     gap: v1Space.lg,
+  },
+  modalFooter: {
+    paddingHorizontal: v1Layout.screenPaddingX,
+    paddingTop: v1Space.md,
+    paddingBottom: v1Layout.ctaBottomMin,
+    borderTopWidth: 1,
+    borderTopColor: v1Colors.hairline,
+    backgroundColor: v1Colors.bg0,
   },
   navRow: {
     flex: 1,
@@ -942,8 +973,12 @@ const v1Styles = StyleSheet.create({
     marginBottom: v1Space.lg,
   },
   footerSecondary: {
+    width: '100%',
     alignItems: 'center',
     marginTop: v1Space.sm,
+  },
+  centeredLink: {
+    alignSelf: 'center',
   },
   statusNote: {
     marginBottom: v1Space.md,

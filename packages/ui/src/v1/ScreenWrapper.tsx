@@ -72,7 +72,7 @@ export function ScreenWrapper({
 
   const paddingTop = safeTop ? insets.top + layout.topContentOffset : 0;
   const paddingHorizontal = padded ? layout.screenPaddingX : 0;
-  const ctaBottomPadding = Math.max(layout.ctaBottomMin, insets.bottom);
+  const ctaBottomPadding = Math.max(layout.ctaBottomMin, insets.bottom + space.lg);
   const bottomContentPadding = hasTabBar
     ? Math.max(layout.tabBarClearance, insets.bottom + layout.tabBarClearance)
     : footer

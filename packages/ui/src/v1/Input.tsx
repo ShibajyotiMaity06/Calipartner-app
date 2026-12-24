@@ -99,12 +99,14 @@ export function Input({
 
 export interface BigNameFieldProps extends Omit<TextInputProps, 'style'> {
   error?: string;
+  compact?: boolean;
   containerStyle?: StyleProp<ViewStyle>;
 }
 
-/** Big name field (onboarding): Fraunces 52, bottom border 1.5 hairlineLit only, apricot caret. */
+/** Big name field (onboarding): Fraunces 52 (or 34 compact), bottom border 1.5 hairlineLit only, apricot caret. */
 export function BigNameField({
   error,
+  compact = false,
   containerStyle,
   testID,
   ...rest
@@ -112,12 +114,16 @@ export function BigNameField({
   return (
     <View style={[styles.wrapper, containerStyle]}>
       <TextInput
+        multiline={false}
+        numberOfLines={1}
+        textAlignVertical="center"
         placeholderTextColor={colors.textOff}
         selectionColor={colors.apricot}
         cursorColor={colors.apricot}
         testID={testID}
         style={[
           styles.bigNameInput,
+          compact ? styles.bigNameInputCompact : null,
           {
             borderBottomColor: error ? colors.danger : colors.hairlineLit,
           },
@@ -176,12 +182,17 @@ const styles = StyleSheet.create({
   },
   bigNameInput: {
     fontFamily: fonts.display,
-    fontSize: 52,
-    lineHeight: 60,
-    letterSpacing: -1.5,
+    fontSize: 44,
+    lineHeight: 54,
+    letterSpacing: -0.8,
     color: colors.textHi,
     borderBottomWidth: borders.selectedWidth,
     paddingVertical: space.sm,
     paddingHorizontal: 0,
+  },
+  bigNameInputCompact: {
+    fontSize: 32,
+    lineHeight: 42,
+    letterSpacing: -0.4,
   },
 });

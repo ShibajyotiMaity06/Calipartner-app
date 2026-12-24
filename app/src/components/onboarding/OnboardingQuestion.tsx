@@ -138,11 +138,11 @@ export function OnboardingQuestion({
           dateOfBirth: `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
         });
         if (!draft.getState().characterGender) {
-          draft.setCharacterGender('female', true);
+          draft.setCharacterGender('male', true);
         }
       });
     } else if (!state.characterGender) {
-      change((draft) => draft.setCharacterGender('female', true));
+      change((draft) => draft.setCharacterGender('male', true));
     }
   }, [step, state.dateOfBirth, state.characterGender, identityConfirmed]);
 
@@ -165,7 +165,6 @@ export function OnboardingQuestion({
             eyebrow={t('onboardingV1.goalEyebrow')}
             title={t('onboardingV1.goalTitle')}
             accentWord={t('onboardingV1.goalAccent')}
-            subtitle={t('onboardingV1.goalSubtitle')}
             testID="onboarding-title"
           />
           <GoalStep
@@ -184,10 +183,8 @@ export function OnboardingQuestion({
       input = (
         <View>
           <ScreenTitle
-            eyebrow={t('onboardingV1.nameEyebrow')}
             title={t('onboardingV1.nameTitle')}
             accentWord={t('onboardingV1.nameAccent')}
-            subtitle={t('onboardingV1.nameSubtitle')}
             testID="onboarding-title"
           />
           <BigNameField
@@ -223,9 +220,6 @@ export function OnboardingQuestion({
               </View>
             </View>
           </Card>
-          <V1Text variant="meta" color="textLo" style={v1Styles.previewCaption}>
-            {t('onboardingV1.previewCaption')}
-          </V1Text>
         </View>
       );
       break;
@@ -245,12 +239,16 @@ export function OnboardingQuestion({
             testID="onboarding-title"
           />
           <BigNameField
+            compact
             value={state.squadName}
             onChangeText={(value) => change((draft) => draft.setSquadName(value))}
-            placeholder={suggestedRoom}
+            placeholder={t('squadTrialV1.onboardingRoom.roomPlaceholderShort')}
             maxLength={60}
             autoCapitalize="words"
             returnKeyType="done"
+            error={
+              state.errors.squadName ? t('squadTrialV1.onboardingRoom.roomRequired') : undefined
+            }
             testID="onboarding-squad-name"
           />
           <Card variant="default" style={v1Styles.previewCard} testID="squad-name-preview">
@@ -288,10 +286,8 @@ export function OnboardingQuestion({
       input = (
         <View>
           <ScreenTitle
-            eyebrow={t('onboardingV1.aboutEyebrow')}
             title={t('onboardingV1.aboutTitle')}
             accentWord={t('onboardingV1.aboutAccent')}
-            subtitle={t('onboardingV1.aboutSubtitle')}
             spacingBottom={v1Space.xxl}
             testID="onboarding-title"
           />
@@ -308,7 +304,7 @@ export function OnboardingQuestion({
                 accessibilityRole="radiogroup"
                 testID="onboarding-gender"
               >
-                {(['female', 'male'] as const).map((sexOption) => {
+                {(['male', 'female'] as const).map((sexOption) => {
                   const isSelected = selectedSex === sexOption;
                   const label =
                     sexOption === 'female'
@@ -611,7 +607,6 @@ export function OnboardingQuestion({
             eyebrow={t('onboardingV1.targetEyebrow')}
             title={t('onboardingV1.targetTitle')}
             accentWord={t('onboardingV1.targetAccent')}
-            subtitle={t('onboardingV1.targetSubtitle')}
             spacingBottom={v1Space.xl}
             testID="onboarding-title"
           />

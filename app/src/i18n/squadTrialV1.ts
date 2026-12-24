@@ -183,6 +183,8 @@ export const squadTrialV1 = {
     roomAccent: 'room',
     roomSubtitle: 'Give your space a name you and your friends will recognize.',
     roomPlaceholder: "{name}'s Room",
+    roomPlaceholderShort: 'Morning Crew',
+    roomSkip: 'Skip',
     roomDefaultName: 'My Room',
     roomPreviewMeta: 'Level 1 · Room of 1 · Free forever',
     roomPreviewCaption: 'Invite friends whenever you are ready.',

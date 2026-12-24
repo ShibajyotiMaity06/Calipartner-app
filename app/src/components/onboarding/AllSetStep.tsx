@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   CheckIcon,
   LinkButton,
@@ -38,13 +38,18 @@ export function AllSetStep({
   onInvitePartner,
 }: AllSetStepProps): React.JSX.Element {
   const cleanName = nickname?.trim() ?? '';
+  const insets = useSafeAreaInsets();
   const headline = cleanName
     ? t('onboardingV1.allSetTitleNamed', { name: cleanName })
     : t('onboardingV1.allSetTitleFallback');
   const accent = cleanName ? `${cleanName}!` : t('onboardingV1.allSetTitleFallback');
 
   return (
-    <SafeAreaView style={styles.safe} testID="onboarding-screen-all_set">
+    <SafeAreaView
+      edges={['top', 'left', 'right']}
+      style={styles.safe}
+      testID="onboarding-screen-all_set"
+    >
       <View style={styles.body}>
         <View style={styles.confettiArea}>
           {CONFETTI_PIECES.map((piece, idx) => (
@@ -83,7 +88,12 @@ export function AllSetStep({
         />
       </View>
 
-      <View style={styles.footer}>
+      <View
+        style={[
+          styles.footer,
+          { paddingBottom: Math.max(layout.ctaBottomMin, insets.bottom + space.lg) },
+        ]}
+      >
         <PrimaryButton
           title={t('onboardingV1.allSetPrimaryCta')}
           showArrow
@@ -96,6 +106,7 @@ export function AllSetStep({
           title={t('onboardingV1.allSetInviteCta')}
           disabled={loading}
           onPress={onInvitePartner}
+          style={styles.centeredLink}
           testID="btn-all-set-invite"
         />
       </View>
@@ -140,8 +151,10 @@ const styles = StyleSheet.create({
   },
   footer: {
     paddingHorizontal: layout.screenPaddingX,
-    paddingBottom: layout.ctaBottomMin,
     alignItems: 'center',
     gap: space.md,
+  },
+  centeredLink: {
+    alignSelf: 'center',
   },
 });
