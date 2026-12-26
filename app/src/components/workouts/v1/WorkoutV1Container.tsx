@@ -159,9 +159,17 @@ function WorkoutFlow({
     setErrorMsg(null);
     try {
       await action();
-    } catch {
+    } catch (err) {
+      const code = err instanceof Error ? err.message : String(err);
+      if (__DEV__) console.warn('[workoutV1] save failed:', code);
       setAddExerciseOpen(false);
-      setErrorMsg(t('fixNovember.saveFailed'));
+      setErrorMsg(
+        code === 'UNAUTHENTICATED' || code === 'ACCOUNT_CHANGED'
+          ? 'Please sign in again to save your workout.'
+          : code === 'NETWORK_UNAVAILABLE'
+            ? 'No internet connection. Check your connection and try saving your workout again.'
+            : 'Your workout could not be saved. Please try again.',
+      );
     } finally {
       savingWorkout.current = false;
       setSavingSession(false);

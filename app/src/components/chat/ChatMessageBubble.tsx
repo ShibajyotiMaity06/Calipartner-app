@@ -33,6 +33,7 @@ export interface ChatMessageBubbleProps {
   message: ChatMessage;
   isMine: boolean;
   isSeenByAll?: boolean;
+  seenLabel?: string;
   reaction?: ChatReactionState;
   onToggleReaction?: (messageId: string) => void;
   onRetry?: (message: ChatMessage) => void;
@@ -74,6 +75,7 @@ export function ChatMessageBubble({
   message,
   isMine,
   isSeenByAll,
+  seenLabel,
   reaction,
   onToggleReaction,
   onRetry,
@@ -365,14 +367,21 @@ export function ChatMessageBubble({
                 />
               ) : null}
               {isSent ? (
-                isSeenByAll ? (
-                  <Ionicons
-                    name="checkmark-done"
-                    size={13}
-                    color={v1Colors.apricot || dark.sky}
-                    testID={`tick-seen-${message.id}`}
-                    accessibilityLabel="Seen by everyone"
-                  />
+                isSeenByAll || seenLabel ? (
+                  <View style={styles.seenReceiptInline}>
+                    <Ionicons
+                      name="checkmark-done"
+                      size={13}
+                      color={v1Colors.apricot || dark.sky}
+                      testID={`tick-seen-${message.id}`}
+                      accessibilityLabel={seenLabel || 'Seen by everyone'}
+                    />
+                    {seenLabel ? (
+                      <V1Text variant="micro" color="apricot">
+                        {seenLabel}
+                      </V1Text>
+                    ) : null}
+                  </View>
                 ) : (
                   <Ionicons
                     name="checkmark"
@@ -583,6 +592,11 @@ const styles = StyleSheet.create({
   statusIconWrap: {
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  seenReceiptInline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
   },
   sendingSpinner: {
     marginRight: 2,

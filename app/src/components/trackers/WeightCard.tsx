@@ -142,13 +142,8 @@ export function WeightCard({ selectedDate, testID = 'weight-card' }: WeightCardP
         />
       </View>
 
-      {/* Loading state */}
-      {loading ? (
-        <View style={styles.loadingContainer} testID="weight-loading-state">
-          <LoadingState />
-        </View>
-      ) : (
-        <>
+      {/* Render weight card structure immediately while loading */}
+      <>
           {/* E06 Summary Strip: Current, Start, Change, Weekly Pace */}
           <View style={styles.summaryStrip} testID="weight-summary-strip">
             <View style={styles.summaryCol}>
@@ -362,7 +357,6 @@ export function WeightCard({ selectedDate, testID = 'weight-card' }: WeightCardP
             accessibilityLabel={t('trackers.weight.logWeightButton')}
           />
         </>
-      )}
 
       {/* E05 Weight Entry Modal */}
       {entryModalVisible && (

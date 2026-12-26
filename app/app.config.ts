@@ -123,7 +123,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         ],
       },
     ],
-    ['expo-splash-screen', { image: './assets/splash-blank.png', backgroundColor: '#471a06' }],
+    ['expo-splash-screen', { image: './assets/splash-blank.png', backgroundColor: '#421702' }],
     [
       'expo-audio',
       { microphonePermission: false, recordAudioAndroid: false, enableBackgroundPlayback: false },

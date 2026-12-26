@@ -14,6 +14,14 @@ export function invalidateReadCache(prefix = '', owner?: string): void {
   }
 }
 
+/** Read a warm cached projection synchronously without triggering a network request. */
+export function peekReadCache<T>(owner: string | undefined | null, resource: string): T | null {
+  if (!owner) return null;
+  const cached = entries.get(JSON.stringify([owner, resource]));
+  if (cached && cached.expires > Date.now()) return cached.value as T;
+  return null;
+}
+
 export async function memoryRead<T>(
   owner: string,
   resource: string,

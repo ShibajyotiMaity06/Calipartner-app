@@ -20,6 +20,18 @@ import {
   sendChatMessage,
 } from '@/services/chatService';
 
+export interface ChatReadReceiptReader {
+  user_id: string;
+  nickname: string;
+  last_read_at: string;
+  last_read_message_id: string | null;
+}
+
+export interface ChatReadReceiptsState {
+  total_other_members: number;
+  readers: ChatReadReceiptReader[];
+}
+
 export interface UseRoomChatOptions {
   userId?: string | null;
   userNickname?: string;
@@ -38,6 +50,10 @@ export function useRoomChat(
   const [loadingMore, setLoadingMore] = useState<boolean>(false);
   const [hasMore, setHasMore] = useState<boolean>(true);
   const [unreadCount, setUnreadCount] = useState<number>(0);
+  const [readReceipts, setReadReceipts] = useState<ChatReadReceiptsState>({
+    total_other_members: 0,
+    readers: [],
+  });
   const [termsAccepted, setTermsAccepted] = useState<boolean>(false);
   const [isLocked, setIsLocked] = useState<boolean>(false);
   const [isDormant, setIsDormant] = useState<boolean>(false);
@@ -57,6 +73,25 @@ export function useRoomChat(
     fetchingOlder = useRef<string | null>(null);
   const initialVersion = useRef(0);
   const shouldMarkRead = options.markRead !== false;
+  const loadReadReceipts = useCallback(async () => {
+    if (!roomId || !userId || !isVisible) return;
+    try {
+      const { data, error: receiptErr } = await getSupabase().rpc('get_chat_read_receipts', {
+        p_room_id: roomId,
+      });
+      if (!receiptErr && data && activeScope.current === scopeKey) {
+        const parsed = data as Partial<ChatReadReceiptsState>;
+        setReadReceipts({
+          total_other_members:
+            typeof parsed.total_other_members === 'number' ? parsed.total_other_members : 0,
+          readers: Array.isArray(parsed.readers) ? parsed.readers : [],
+        });
+      }
+    } catch {
+      // Ignore receipt fetch errors gracefully without breaking chat
+    }
+  }, [roomId, userId, isVisible, scopeKey]);
+
   const updateRead = useCallback(
     async (newest: ChatMessage | undefined) => {
       if (!roomId || !userId) return;
@@ -121,6 +156,7 @@ export function useRoomChat(
       const newest = remote.at(-1);
       if (newest) cursor.current = { created_at: newest.created_at, id: newest.id };
       await updateRead(newest);
+      void loadReadReceipts();
     } catch (error) {
       if (activeScope.current === scopeKey) {
         const parsed = parseChatError(error);
@@ -136,7 +172,7 @@ export function useRoomChat(
     } finally {
       if (activeScope.current === scopeKey) setLoading(false);
     }
-  }, [roomId, userId, scopeKey, updateRead]);
+  }, [roomId, userId, scopeKey, updateRead, loadReadReceipts]);
   const loadMore = useCallback(async () => {
     if (!roomId || !userId || fetchingOlder.current === scopeKey || !hasMore) return;
     const oldest = messages.find((m) => m.sync_state === 'synced');
@@ -200,6 +236,7 @@ export function useRoomChat(
     let current = true;
     setMessages([]);
     setUnreadCount(0);
+    setReadReceipts({ total_other_members: 0, readers: [] });
     setTermsAccepted(false);
     setIsLocked(false);
     setIsDormant(false);
@@ -271,6 +308,13 @@ export function useRoomChat(
           void loadInitialMessages();
         },
       )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'chat_read_state', filter: `room_id=eq.${roomId}` },
+        () => {
+          void loadReadReceipts();
+        },
+      )
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') {
           invalidateChat();
@@ -290,7 +334,7 @@ export function useRoomChat(
       activeScope.current = '';
       void client.removeChannel(channel);
     };
-  }, [roomId, userId, isVisible, scopeKey, loadInitialMessages, gapFillReconnect]);
+  }, [roomId, userId, isVisible, scopeKey, loadInitialMessages, gapFillReconnect, loadReadReceipts]);
 
   // Send message action
   const sendMessage = useCallback(
@@ -455,6 +499,7 @@ export function useRoomChat(
     loadingMore,
     hasMore,
     unreadCount,
+    readReceipts,
     isLocked,
     isDormant,
     termsAccepted,

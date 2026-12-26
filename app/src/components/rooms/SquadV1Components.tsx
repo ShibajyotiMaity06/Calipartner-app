@@ -32,7 +32,7 @@ import {
 import { OfflineRefreshPill } from '@/components/OfflineRefreshPill';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
 import { useSquadDetails } from '@/hooks/useSquad';
-import { t } from '@/i18n';
+import { getLocale, t } from '@/i18n';
 import type { RoomSummary } from '@/types/rooms';
 import {
   AvatarCluster,
@@ -96,10 +96,14 @@ export function SquadLeaderboardV1({
   members,
   limit,
   onPressMember,
+  onInvite,
+  onShareCode,
 }: {
   members: RankedSquadMember[];
   limit?: number;
   onPressMember: (member: RankedSquadMember) => void;
+  onInvite?: () => void;
+  onShareCode?: () => void;
 }): React.JSX.Element {
   const shown = typeof limit === 'number' ? members.slice(0, limit) : members;
 
@@ -109,9 +113,39 @@ export function SquadLeaderboardV1({
         <Text variant="eyebrow" color="textLo">
           {t('squadV1.leaderboardHeading')}
         </Text>
-        <Text variant="meta" color="textLo">
-          {t('squadV1.pctOfOwnGoal')}
-        </Text>
+        <View style={styles.sectionHeaderActions}>
+          {onShareCode ? (
+            <Pressable
+              onPress={onShareCode}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel={t('squadV1.shareCode')}
+              style={({ pressed }) => [styles.headerShareCodeBtn, pressed ? styles.rowPressed : null]}
+              testID="btn-squad-share-code"
+            >
+              <Text variant="meta" color="textMid">
+                {t('squadV1.shareCode')}
+              </Text>
+            </Pressable>
+          ) : null}
+          {onInvite ? (
+            <Pressable
+              onPress={onInvite}
+              accessibilityRole="button"
+              accessibilityLabel={t('squadV1.inviteBtn')}
+              style={({ pressed }) => [
+                styles.headerInviteBtn,
+                pressed ? styles.pressedApricot : null,
+              ]}
+              testID="btn-squad-invite"
+            >
+              <PlusIcon size={14} color={colors.onBrand} strokeWidth={2.5} />
+              <Text variant="buttonS" color="onBrand">
+                {t('squadV1.inviteBtn')}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
       </View>
 
       <View style={styles.leaderList}>
@@ -138,7 +172,7 @@ export function SquadLeaderboardV1({
               key={member.user_id}
               onPress={() => onPressMember(member)}
               accessibilityRole="button"
-              accessibilityLabel={`${name}, ${member.score == null ? t('squadV1.sharesPctOnly') : `${pct}%`}`}
+              accessibilityLabel={`${name}, ${member.score == null ? '—' : `${pct}%`}`}
               style={({ pressed }) => [
                 styles.leaderRow,
                 member.is_self ? styles.leaderRowSelf : styles.leaderRowBorder,
@@ -173,14 +207,7 @@ export function SquadLeaderboardV1({
                   <Text variant="meta" color="textLo">
                     {subtitle}
                   </Text>
-                ) : (
-                  <View style={styles.lockSubRow}>
-                    <LockIcon size={11} color={colors.textLo} />
-                    <Text variant="meta" color="textLo">
-                      {t('squadV1.sharesPctOnly')}
-                    </Text>
-                  </View>
-                )}
+                ) : null}
               </View>
 
               <Text variant="numM" color="textHi" tabular style={styles.leaderPct}>
@@ -522,9 +549,12 @@ export function SquadMemberSheetV1({
         }
       : null);
 
+  const stepsCount =
+    member.tracking?.steps !== false && member.steps != null ? Math.round(member.steps) : null;
+
   const stepsPct =
-    member.tracking?.steps !== false && member.steps != null && (member.targets?.steps ?? 0) > 0
-      ? Math.min(100, Math.round((member.steps / member.targets!.steps) * 100))
+    stepsCount != null && (member.targets?.steps ?? 0) > 0
+      ? Math.min(100, Math.round((stepsCount / member.targets!.steps) * 100))
       : null;
 
   const waterPct =
@@ -663,19 +693,29 @@ export function SquadMemberSheetV1({
             </View>
           ) : null}
 
-          {shareSteps && stepsPct != null ? (
+          {shareSteps && stepsCount != null ? (
             <View style={[styles.memberStatRow, styles.leaderRowBorder]}>
               <View style={styles.activityIconTile}>
                 <PulseIcon size={16} color={colors.textMid} />
               </View>
-              <Text variant="label" color="textHi" style={styles.memberStatLabel}>
+              <Text variant="label" color="textHi" style={styles.memberStepsLabel}>
                 {t('squadV1.memberSteps')}
               </Text>
               <View style={styles.memberBarWrap}>
-                <ProgressBar progress={stepsPct / 100} height={6} fillColor={colors.apricot} />
+                <ProgressBar
+                  progress={stepsPct != null ? stepsPct / 100 : 0}
+                  height={6}
+                  fillColor={colors.apricot}
+                />
               </View>
-              <Text variant="label" color="textHi" tabular style={styles.memberPctLabel}>
-                {stepsPct}%
+              <Text
+                variant="label"
+                color="textHi"
+                tabular
+                style={styles.memberStepsValue}
+                testID="member-sheet-steps-value"
+              >
+                {t('squadDesign.stepsToday', { count: stepsCount.toLocaleString(getLocale()) })}
               </Text>
             </View>
           ) : null}
@@ -884,6 +924,27 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: space.sm,
+  },
+  sectionHeaderActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+  },
+  headerInviteBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    minHeight: layout.minTouchTarget,
+    paddingHorizontal: space.md,
+    borderRadius: radius.full,
+    backgroundColor: colors.apricot,
+  },
+  headerShareCodeBtn: {
+    minHeight: layout.minTouchTarget,
+    justifyContent: 'center',
+    paddingHorizontal: space.sm,
   },
   cardBox: {
     borderRadius: radius.card,
@@ -1090,11 +1151,18 @@ const styles = StyleSheet.create({
   memberStatLabel: {
     flex: 1,
   },
+  memberStepsLabel: {
+    flexShrink: 0,
+  },
   memberBarWrap: {
     flex: 1,
   },
   memberPctLabel: {
     minWidth: 38,
+    textAlign: 'right',
+  },
+  memberStepsValue: {
+    flexShrink: 0,
     textAlign: 'right',
   },
   checkApricotCircle: {

@@ -73,6 +73,9 @@ export function WorkoutCompleteV1Screen({
               minutes: stats.durationMinutes,
             })}
           </Text>
+          <Text variant="meta" color="apricot" testID="workout-saved-success">
+            Workout saved successfully.
+          </Text>
         </View>
 
         <View style={styles.bentoGrid}>

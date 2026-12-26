@@ -79,6 +79,7 @@ export async function setSquadVisibility(
     p_share_height: settings.share_height,
   });
   if (error) throw error;
+  invalidateReadCache('squad:' + roomId);
   diaryEvents.emitChange();
   return data as SquadVisibility;
 }

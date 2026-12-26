@@ -351,6 +351,9 @@ it('opens the Squad Member sheet when tapping a member on Today without leaving 
   expect(tree.root.findByType('SquadVisibilityControls' as React.ElementType).props.roomId).toBe(
     'room',
   );
+  expect(
+    tree.root.findByProps({ testID: 'member-sheet-steps-value' }).props.children,
+  ).toBe('4,000 steps');
   expect(state.push).not.toHaveBeenCalled();
   expect(state.navigate).not.toHaveBeenCalled();
 });
@@ -425,6 +428,7 @@ it('keeps just Overview, Leaderboard and Chat in the squad header for every room
 });
 
 it('cancels a Home create/join sheet back to Home instead of leaving you on the Squad screen', async () => {
+  state.paid = true;
   state.params = { action: 'create', returnTo: 'home' };
   await act(async () => {
     tree = create(<RoomScreen />);
@@ -433,6 +437,16 @@ it('cancels a Home create/join sheet back to Home instead of leaving you on the 
     tree.root.findByType('SquadConnectModal' as React.ElementType).props.onClose(),
   );
   expect(state.navigate).toHaveBeenLastCalledWith('/(tabs)/today');
+});
+
+it('shows subscription plans when a Free user with one room taps create another room', async () => {
+  state.paid = false;
+  state.params = { action: 'create', returnTo: 'home' };
+  await act(async () => {
+    tree = create(<RoomScreen />);
+  });
+  expect(tree.root.findAllByType('PaywallModal' as React.ElementType)).toHaveLength(1);
+  expect(tree.root.findAllByType('SquadConnectModal' as React.ElementType)).toHaveLength(0);
 });
 
 it('keeps chat header to the squad name and direct settings without tabs, switcher, counts or rename', async () => {

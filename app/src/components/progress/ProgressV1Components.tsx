@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
-import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import {
   calculateWeeklyPace,
   calculateWeightTrend,
@@ -28,6 +28,7 @@ import {
   macroColors,
   radius,
   space,
+  weightChartColors,
 } from '@calipartner/ui/v1';
 import { useAuth } from '@/contexts/AuthContext';
 import { getDb } from '@/db';
@@ -236,16 +237,50 @@ export function ProgressWeightTabV1({
   const innerH = chartH - padT - padB;
 
   const { minY, maxY, ticksY } = useMemo(() => {
-    if (!points.length) return { minY: 60, maxY: 80, ticksY: [80, 70, 60] };
-    let lo = Math.min(...points.map((p) => p.value));
-    let hi = Math.max(...points.map((p) => p.value));
+    const scaleValues = points.map((p) => p.value);
+    if (startKg != null && Number.isFinite(startKg)) {
+      scaleValues.push(useLb ? kgToLb(startKg) : startKg);
+    }
+    if (currentKg != null && Number.isFinite(currentKg)) {
+      scaleValues.push(useLb ? kgToLb(currentKg) : currentKg);
+    }
+    if (effectiveTargetKg != null && Number.isFinite(effectiveTargetKg)) {
+      scaleValues.push(useLb ? kgToLb(effectiveTargetKg) : effectiveTargetKg);
+    }
+    if (!scaleValues.length) return { minY: 60, maxY: 80, ticksY: [80, 70, 60] };
+    let lo = Math.min(...scaleValues);
+    let hi = Math.max(...scaleValues);
     const span = Math.max(1, hi - lo);
-    lo = Math.floor((lo - span * 0.2) * 2) / 2;
-    hi = Math.ceil((hi + span * 0.2) * 2) / 2;
+    lo = Math.floor((lo - span * 0.18) * 2) / 2;
+    hi = Math.ceil((hi + span * 0.18) * 2) / 2;
     if (hi - lo < 1) hi = lo + 1;
     const mid = Math.round(((lo + hi) / 2) * 2) / 2;
     return { minY: lo, maxY: hi, ticksY: [hi, mid, lo] };
-  }, [points]);
+  }, [points, startKg, currentKg, effectiveTargetKg, useLb]);
+
+  const startVal = startKg != null && Number.isFinite(startKg) ? (useLb ? kgToLb(startKg) : startKg) : null;
+  const currentVal =
+    currentKg != null && Number.isFinite(currentKg) ? (useLb ? kgToLb(currentKg) : currentKg) : null;
+  const targetVal =
+    effectiveTargetKg != null && Number.isFinite(effectiveTargetKg)
+      ? useLb
+        ? kgToLb(effectiveTargetKg)
+        : effectiveTargetKg
+      : null;
+
+  const valToY = (val: number) =>
+    padT + innerH - ((val - minY) / (maxY - minY || 1)) * innerH;
+
+  const isWeightLossGoal = startVal != null && targetVal != null && targetVal < startVal;
+  const isWeightGainGoal = startVal != null && targetVal != null && targetVal > startVal;
+  const progressedTowardGoal =
+    startVal != null &&
+    currentVal != null &&
+    ((isWeightLossGoal && currentVal < startVal) || (isWeightGainGoal && currentVal > startVal));
+
+  const startY = startVal != null ? valToY(startVal) : null;
+  const currentY = currentVal != null ? valToY(currentVal) : null;
+  const targetY = targetVal != null ? valToY(targetVal) : null;
 
   const coords = useMemo(() => {
     if (!points.length) return [];
@@ -322,6 +357,15 @@ export function ProgressWeightTabV1({
 
           <View style={styles.goalRightCol}>
             <Text variant="meta" color="textLo">
+              {t('progressRefresh.starting')}
+            </Text>
+            <Text variant="rowTitle" color="textHi" tabular testID="progress-start-weight">
+              {startKg != null ? `${formatWeightVal(startKg, useLb)} ${unitLabel}` : '—'}
+            </Text>
+          </View>
+
+          <View style={styles.goalRightCol}>
+            <Text variant="meta" color="textLo">
               {t('progressV1.goalLabel')}
             </Text>
             <Text variant="rowTitle" color="textHi" tabular testID="progress-goal-weight">
@@ -334,9 +378,9 @@ export function ProgressWeightTabV1({
 
         <ProgressBar
           progress={progressRatio}
-          height={5}
+          height={6}
           trackColor={colors.s3}
-          fillColor={colors.apricot}
+          fillColor={progressedTowardGoal ? weightChartColors.progress : colors.apricot}
           accessibilityLabel={t('progressV1.goalLabel')}
         />
 
@@ -371,7 +415,7 @@ export function ProgressWeightTabV1({
           ) : null}
         </View>
 
-        {points.length === 0 ? (
+        {points.length === 0 && startVal == null && targetVal == null ? (
           <View style={styles.emptyChartBox}>
             <Text variant="body" color="textLo" style={styles.emptyCenter}>
               {t('progress.weight.empty')}
@@ -400,35 +444,122 @@ export function ProgressWeightTabV1({
                     strokeDasharray="2 3"
                   />
                 ))}
+                {/* Green highlight band for progress achieved toward the goal */}
+                {progressedTowardGoal && startY != null && currentY != null ? (
+                  <Rect
+                    x={padL}
+                    y={Math.min(startY, currentY)}
+                    width={innerW}
+                    height={Math.max(2, Math.abs(currentY - startY))}
+                    fill={weightChartColors.progressFill}
+                  />
+                ) : null}
+                {/* Starting weight reference line */}
+                {startY != null ? (
+                  <>
+                    <Line
+                      x1={padL}
+                      y1={startY}
+                      x2={chartWidth - padR}
+                      y2={startY}
+                      stroke={colors.hairlineLit}
+                      strokeWidth={1}
+                      strokeDasharray="3 3"
+                    />
+                    <SvgText
+                      x={padL + 2}
+                      y={Math.max(10, startY - 4)}
+                      fill={colors.textLo}
+                      fontSize="9"
+                      textAnchor="start"
+                    >
+                      {`${t('progressRefresh.starting')} ${startVal!.toFixed(1)} ${unitLabel}`}
+                    </SvgText>
+                  </>
+                ) : null}
+                {/* Goal weight dashed green reference line */}
+                {targetY != null ? (
+                  <>
+                    <Line
+                      x1={padL}
+                      y1={targetY}
+                      x2={chartWidth - padR}
+                      y2={targetY}
+                      stroke={weightChartColors.goalLine}
+                      strokeWidth={1.6}
+                      strokeDasharray="5 4"
+                    />
+                    <SvgText
+                      x={chartWidth - padR - 2}
+                      y={Math.max(10, targetY - 4)}
+                      fill={weightChartColors.progress}
+                      fontSize="9"
+                      textAnchor="end"
+                    >
+                      {`${t('progressV1.goalLabel')} ${targetVal!.toFixed(1)} ${unitLabel}`}
+                    </SvgText>
+                  </>
+                ) : null}
+                {/* Red weight progress line through actual logged entries */}
                 {coords.length > 1 ? (
                   <Path
                     d={linePath}
                     fill="none"
-                    stroke={colors.apricot}
-                    strokeWidth={2.4}
+                    stroke={weightChartColors.line}
+                    strokeWidth={2.6}
                     strokeLinecap="round"
                     strokeLinejoin="round"
                   />
                 ) : null}
                 {coords.map((pt, idx) => {
                   const isLast = idx === coords.length - 1;
+                  const dotColor =
+                    isLast && progressedTowardGoal
+                      ? weightChartColors.progress
+                      : weightChartColors.line;
                   return isLast ? (
                     <React.Fragment key={pt.date}>
-                      <Circle cx={pt.x} cy={pt.y} r={8} fill={colors.apricotHalo} />
-                      <Circle cx={pt.x} cy={pt.y} r={4} fill={colors.apricot} />
+                      <Circle
+                        cx={pt.x}
+                        cy={pt.y}
+                        r={8}
+                        fill={
+                          progressedTowardGoal
+                            ? weightChartColors.progressFill
+                            : colors.apricotGlow
+                        }
+                      />
+                      <Circle cx={pt.x} cy={pt.y} r={4.2} fill={dotColor} />
+                      <SvgText
+                        x={Math.min(chartWidth - padR - 4, Math.max(padL + 4, pt.x))}
+                        y={Math.max(10, pt.y - 10)}
+                        fill={dotColor}
+                        fontSize="9"
+                        textAnchor={pt.x > padL + innerW * 0.7 ? 'end' : 'middle'}
+                      >
+                        {`${t('progressRefresh.current')} ${pt.value.toFixed(1)}`}
+                      </SvgText>
                     </React.Fragment>
                   ) : (
-                    <Circle key={pt.date} cx={pt.x} cy={pt.y} r={2.8} fill={colors.apricot} />
+                    <Circle
+                      key={pt.date}
+                      cx={pt.x}
+                      cy={pt.y}
+                      r={2.8}
+                      fill={weightChartColors.line}
+                    />
                   );
                 })}
               </Svg>
-              <View style={styles.xTicksRow}>
-                {xTicks.map((pt) => (
-                  <Text key={pt.date} variant="micro" color="textLo" tabular>
-                    {formatShortMonthDay(pt.date)}
-                  </Text>
-                ))}
-              </View>
+              {xTicks.length > 0 ? (
+                <View style={styles.xTicksRow}>
+                  {xTicks.map((pt) => (
+                    <Text key={pt.date} variant="micro" color="textLo" tabular>
+                      {formatShortMonthDay(pt.date)}
+                    </Text>
+                  ))}
+                </View>
+              ) : null}
             </View>
           </View>
         )}

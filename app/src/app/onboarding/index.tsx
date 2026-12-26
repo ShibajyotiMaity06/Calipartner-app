@@ -58,6 +58,7 @@ import { useTargets } from '@/hooks/useTargets';
 import { t } from '@/i18n';
 import { macroErrorMessage } from '@/i18n/macroErrors';
 import { syncAllLocalReminders } from '@/services/localNotificationService';
+import { Pedometer } from 'expo-sensors';
 import { requestNativeHealthPermission } from '@/services/nativeHealthService';
 import { requestNotificationPermissions } from '@/services/notificationPermissionService';
 import { updateNotificationSettings } from '@/services/notificationSettingsService';
@@ -609,7 +610,35 @@ function Questionnaire({ ownerId }: { ownerId: string }) {
     } else if (step === 'health_sync' && Platform.OS !== 'web') {
       setHealthConnecting(true);
       try {
-        await requestNativeHealthPermission().catch(() => 'unavailable');
+        // Guard against re-prompting repeatedly if already asked during onboarding.
+        const askedKey = 'calipartner_onboarding_health_prompted_v1';
+        const alreadyAsked = await secureStoreAdapter.getItem(askedKey).catch(() => null);
+        if (alreadyAsked !== 'true') {
+          await secureStoreAdapter.setItem(askedKey, 'true').catch(() => {});
+          // 1) Request Physical Activity / Motion permission first (official OS dialog).
+          try {
+            const existingActivity = await Pedometer.getPermissionsAsync().catch(() => null);
+            if (!existingActivity?.granted && existingActivity?.canAskAgain !== false) {
+              await Pedometer.requestPermissionsAsync().catch(() => null);
+            }
+          } catch {
+            // Device may lack a hardware pedometer; continue cleanly to Health Connect / Apple Health.
+          }
+          // 2) Sequentially request Health Connect (if installed/supported) or Apple Health.
+          if (Platform.OS === 'android') {
+            try {
+              const health = await import('react-native-health-connect');
+              const sdk = await health.getSdkStatus();
+              if (sdk === 3) {
+                await requestNativeHealthPermission().catch(() => 'unavailable');
+              }
+            } catch {
+              // Health Connect unavailable or unsupported on this Android version.
+            }
+          } else {
+            await requestNativeHealthPermission().catch(() => 'unavailable');
+          }
+        }
       } finally {
         setHealthConnecting(false);
       }

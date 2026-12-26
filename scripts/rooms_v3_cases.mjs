@@ -50,15 +50,17 @@ export async function runRoomTests(db) {
     );
   }
   let free, plus;
-  await test('Free users cannot create rooms without trial or Pro; 7-day trial hosts one room', async () => {
+  await test('Free users can host 1 room up to 20 members with invites, and cannot create a 2nd room', async () => {
     await user(1);
-    await fails('select public.create_room_v3($1,$2)', /HOSTED_ROOM_LIMIT/, [
-      rid(1),
-      'Blocked Free',
-    ]);
-    await plan(1, 'plus', 'trial', new Date(Date.now() + 7 * 86400000).toISOString());
     free = await create(1, 1);
     assert.equal(free.room_id, rid(1));
+    assert.equal(await scalar('select public.room_cap($1)', [rid(1)]), 20);
+    assert.equal(await scalar('select public.hosted_room_limit($1)', [uid(1)]), 1);
+    await fails('select public.create_room_v3($1,$2)', /HOSTED_ROOM_LIMIT/, [
+      rid(99),
+      'Second Free Room',
+    ]);
+    await plan(1, 'plus', 'trial', new Date(Date.now() + 7 * 86400000).toISOString());
     assert.equal(await scalar('select public.room_cap($1)', [rid(1)]), 20);
   });
   await test('Trial room creation is idempotent and allows creating multiple trial rooms up to 20 members each', async () => {
@@ -389,11 +391,18 @@ export async function runRoomTests(db) {
       1,
     );
   });
-  await test('Any room pauses once its host subscription lapses', async () => {
+  await test('Free room stays usable with read receipts, while a lapsed paid room locks', async () => {
+    await user(1);
+    await scalar('select public.mark_chat_read($1)', [rid(1)]);
+    const receipts = await scalar('select public.get_chat_read_receipts($1)', [rid(1)]);
+    assert.equal(typeof receipts.total_other_members, 'number');
+    assert.ok(Array.isArray(receipts.readers));
     await plan(1, 'pro', 'lapsed', new Date(Date.now() - 3600000).toISOString());
     await plan(2, 'plus', 'lapsed', new Date(Date.now() - 3600000).toISOString());
     await admin();
-    assert.equal(await scalar('select public.recompute_room_state($1)', [rid(1)]), 'locked');
+    assert.equal(await scalar('select public.recompute_room_state($1)', [rid(1)]), 'active');
+    await plan(15, 'pro', 'lapsed', new Date(Date.now() - 3600000).toISOString());
+    assert.equal(await scalar('select public.recompute_room_state($1)', [rid(70)]), 'locked');
   });
   console.log(`Database tests: ${passed} passed, 0 failed`);
 }

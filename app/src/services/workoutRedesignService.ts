@@ -12,6 +12,7 @@ import {
   addCooldownMonths,
 } from '@calipartner/core';
 import { workoutEvents } from './workoutEvents';
+import { generateClientUuid } from './foodService';
 
 async function resolveWorkoutUserId(): Promise<string | null> {
   const supabase = getSupabase();
@@ -508,7 +509,7 @@ export const workoutRedesignService = {
         throw new Error(`Generation validation failed: ${validation.errors.join(', ')}`);
       }
       return {
-        draft_id: crypto.randomUUID(),
+        draft_id: generateClientUuid(),
         plan,
         excluded: plan.excluded,
         unmatched_limitations: plan.unmatched_limitations,
@@ -788,7 +789,7 @@ export const workoutRedesignService = {
       .eq('user_id', userId)
       .eq('status', 'active');
 
-    const planId = crypto.randomUUID();
+    const planId = generateClientUuid();
     const { data: planRow, error: planError } = await supabase
       .from('user_workout_plans')
       .insert({
@@ -807,7 +808,7 @@ export const workoutRedesignService = {
     }
 
     for (const d of days) {
-      const dayId = crypto.randomUUID();
+      const dayId = generateClientUuid();
       const { data: dayRow, error: dayError } = await supabase
         .from('plan_days')
         .insert({
@@ -825,7 +826,7 @@ export const workoutRedesignService = {
 
       if (!d.is_rest && d.exercises.length > 0) {
         const exercisesToInsert = d.exercises.map((ex, idx) => ({
-          id: crypto.randomUUID(),
+          id: generateClientUuid(),
           plan_day_id: dayRow.id,
           exercise_id:
             typeof ex.id === 'string' &&
@@ -1027,18 +1028,18 @@ export const workoutRedesignService = {
     const userId = authData?.user?.id || '00000000-0000-0000-0000-000000000001';
 
     const prevMap = await this.fetchPreviousPerformanceMap(day.exercises.map((e) => e.name));
-    const workoutId = crypto.randomUUID();
+    const workoutId = generateClientUuid();
     const startedAt = new Date().toISOString();
 
     const sessionExercises: SessionExercise[] = day.exercises.map((ex, idx) => {
-      const weId = crypto.randomUUID();
+      const weId = generateClientUuid();
       const prevSets = prevMap[ex.name.toLowerCase().trim()] ?? [];
       const sets: SessionSet[] = [];
       for (let s = 1; s <= ex.target_sets; s++) {
         const prev = prevSets.find((p) => p.set_number === s) ?? prevSets[prevSets.length - 1];
         const prevLabel = prev ? `${prev.weight_kg ?? 0} × ${prev.reps}` : undefined;
         sets.push({
-          id: crypto.randomUUID(),
+          id: generateClientUuid(),
           workout_exercise_id: weId,
           set_number: s,
           reps: ex.target_reps,
@@ -1091,17 +1092,18 @@ export const workoutRedesignService = {
   ): Promise<SessionExercise[]> {
     const supabase = getSupabase();
     const { data: authData } = await supabase.auth.getUser();
-    const userId = authData?.user?.id || '00000000-0000-0000-0000-000000000001';
+    const userId = authData?.user?.id;
+    if (!userId) throw new Error('UNAUTHENTICATED');
     const currentCount = inMemoryActiveSession?.exercises.length ?? 0;
     const prevMap = await this.fetchPreviousPerformanceMap(catalogExercises.map((e) => e.name));
 
     const added: SessionExercise[] = catalogExercises.map((catEx, i) => {
-      const weId = crypto.randomUUID();
+      const weId = generateClientUuid();
       const prevSets = prevMap[catEx.name.toLowerCase().trim()] ?? [];
       const sets: SessionSet[] = [1].map((setNum) => {
         const prev = prevSets.find((p) => p.set_number === setNum) ?? prevSets[prevSets.length - 1];
         return {
-          id: crypto.randomUUID(),
+          id: generateClientUuid(),
           workout_exercise_id: weId,
           set_number: setNum,
           reps: 10,
@@ -1128,8 +1130,8 @@ export const workoutRedesignService = {
       };
     });
 
-    if (!authData.user || sessionOwner !== userId || inMemoryActiveSession?.id !== workoutId)
-      throw new Error('INVALID_WORKOUT');
+    if (!authData?.user?.id || sessionOwner !== userId || inMemoryActiveSession?.id !== workoutId)
+      throw new Error('UNAUTHENTICATED');
     await saveSessionRows(userId, inMemoryActiveSession, added, false);
     inMemoryActiveSession = {
       ...inMemoryActiveSession,
@@ -1145,7 +1147,7 @@ export const workoutRedesignService = {
     const ex = inMemoryActiveSession?.exercises.find((item) => item.id === workoutExerciseId);
     const lastSet = ex?.sets[ex.sets.length - 1];
     const newSet: SessionSet = {
-      id: crypto.randomUUID(),
+      id: generateClientUuid(),
       workout_exercise_id: workoutExerciseId,
       set_number: (ex?.sets.length ?? 0) + 1,
       reps: lastSet?.reps ?? ex?.target_reps ?? 10,
@@ -1296,7 +1298,7 @@ export const workoutRedesignService = {
         sets: setList,
       });
       const offlineSession: ActiveWorkoutSession = {
-        id: crypto.randomUUID(),
+        id: generateClientUuid(),
         name: exerciseName,
         local_date: localDate,
         status: 'completed',
@@ -1322,15 +1324,16 @@ export const workoutRedesignService = {
 
     const supabase = getSupabase();
     const { data: authData } = await supabase.auth.getUser();
-    const activeUserId = authData?.user?.id || '00000000-0000-0000-0000-000000000001';
-    const workoutId = crypto.randomUUID();
-    const weId = crypto.randomUUID();
+    const activeUserId = authData?.user?.id;
+    if (!activeUserId) throw new Error('UNAUTHENTICATED');
+    const workoutId = generateClientUuid();
+    const weId = generateClientUuid();
     const now = new Date().toISOString();
 
     const sets: SessionSet[] = [];
     for (let i = 1; i <= setsCount; i++) {
       sets.push({
-        id: crypto.randomUUID(),
+        id: generateClientUuid(),
         workout_exercise_id: weId,
         set_number: i,
         reps,
@@ -1578,7 +1581,7 @@ export const workoutRedesignService = {
     };
     const muscleGroup = normalizeLabel(input.muscle_group, 'Muscle group');
     const equipment = normalizeLabel(input.equipment, 'Equipment');
-    const id = crypto.randomUUID();
+    const id = generateClientUuid();
     if (authData?.user) {
       const { error } = await supabase.from('exercises').insert({
         id,
@@ -1610,7 +1613,7 @@ export const workoutRedesignService = {
     const supabase = getSupabase();
     const { data: authData } = await supabase.auth.getUser();
     const userId = authData?.user?.id || '00000000-0000-0000-0000-000000000001';
-    const actId = crypto.randomUUID();
+    const actId = generateClientUuid();
 
     const item: ActivityLogItem = {
       id: actId,

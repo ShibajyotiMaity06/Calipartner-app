@@ -4,6 +4,7 @@ import { getSupabase } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCurrentLocalDate } from './useCurrentLocalDate';
 import { diaryEvents } from '@/services/diaryEvents';
+import { peekReadCache } from '@/services/readCache';
 import {
   getSquadActivity,
   getSquadCompare,
@@ -20,6 +21,7 @@ function useSquadRead<T>(
   read: (room: string) => Promise<T>,
   scope = '',
   pollMs = 0,
+  cacheKeyPrefix?: string,
 ) {
   const { user } = useAuth();
   const { localDate } = useCurrentLocalDate();
@@ -33,6 +35,10 @@ function useSquadRead<T>(
     error: boolean;
     loading: boolean;
   }>();
+  const warmData =
+    visible && roomId && user?.id && cacheKeyPrefix
+      ? peekReadCache<T>(user.id, cacheKeyPrefix + roomId)
+      : null;
   const refresh = useCallback(async () => {
     if (!roomId || !user?.id || !visible) return;
     const request = ++version.current;
@@ -59,6 +65,24 @@ function useSquadRead<T>(
     if (!roomId || !user?.id || !visible) return;
     void refresh();
     const unsubscribe = diaryEvents.subscribe(() => void refresh());
+    let channel: ReturnType<ReturnType<typeof getSupabase>['channel']> | null = null;
+    if (cacheKeyPrefix === 'squad:' || Boolean(scope && roomId)) {
+      try {
+        const supabase = getSupabase();
+        channel = supabase
+          .channel(`partner-signals:${roomId}:${scope || 'all'}`)
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'partner_sync_signals' },
+            () => {
+              if (AppState.currentState === 'active') void refresh();
+            },
+          )
+          .subscribe();
+      } catch {
+        // Realtime unavailable in offline/test environments; polling fallback remains active.
+      }
+    }
     const timer = pollMs
       ? setInterval(
           () => {
@@ -70,19 +94,25 @@ function useSquadRead<T>(
     return () => {
       invalidate();
       unsubscribe();
+      if (channel) void getSupabase().removeChannel(channel).catch(() => {});
       if (timer) clearInterval(timer);
     };
   }, [roomId, user?.id, visible, refresh, invalidate, pollMs]);
   const current = state?.key === key ? state : null;
+  const resolvedData = visible ? (current?.data ?? warmData ?? null) : null;
   return {
-    data: visible ? (current?.data ?? null) : null,
+    data: resolvedData,
     error: current?.error ?? false,
-    loading: visible && Boolean(roomId && user?.id) && (current?.loading ?? true),
+    loading:
+      visible &&
+      Boolean(roomId && user?.id) &&
+      resolvedData == null &&
+      (current?.loading ?? true),
     refresh,
   };
 }
 export function useSquadToday(roomId: string | null, visible = true) {
-  return useSquadRead(roomId, visible, getSquadToday, '', 15000);
+  return useSquadRead(roomId, visible, getSquadToday, '', 15000, 'squad:');
 }
 export function useSquadDetails(roomId: string | null, memberId: string | null, enabled: boolean) {
   const read = useCallback((room: string) => getSquadMemberDetails(room, memberId!), [memberId]);
@@ -92,7 +122,7 @@ export function useSquadMentions(roomId: string | null, visible = true) {
   return useSquadRead(roomId, visible, getSquadMentions, '', 15000);
 }
 export function useSquadActivity(roomId: string | null, visible = true) {
-  return useSquadRead(roomId, visible, getSquadActivity, '', 30000);
+  return useSquadRead(roomId, visible, getSquadActivity, '', 30000, 'squad-activity:');
 }
 export function useSquadCompare(
   roomId: string | null,

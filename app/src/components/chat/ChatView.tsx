@@ -95,6 +95,7 @@ export function ChatView({
     loadingMore,
     hasMore,
     unreadCount,
+    readReceipts,
     isLocked: isLockedFromHook,
     isDormant,
     termsAccepted,
@@ -298,23 +299,39 @@ export function ChatView({
     return senderId === options.userId;
   };
 
-  const isMessageSeenByAll = (item: ChatMessage) => {
-    if (!item) return false;
-    if (item.delivery_status === 'failed' || item.delivery_status === 'sending') return false;
-    if ((item as unknown as { is_seen_by_all?: boolean }).is_seen_by_all) return true;
-    if ((item as unknown as { seen_by_all?: boolean }).seen_by_all) return true;
-    if ((item as unknown as { delivery_status?: string }).delivery_status === 'read') return true;
+  const getMessageReceipt = (item: ChatMessage): { seenByAll: boolean; label?: string } => {
+    if (!item || item.delivery_status === 'failed' || item.delivery_status === 'sending') {
+      return { seenByAll: false };
+    }
+    if ((item as unknown as { is_seen_by_all?: boolean }).is_seen_by_all) {
+      return { seenByAll: true, label: 'Seen' };
+    }
+    if ((item as unknown as { seen_by_all?: boolean }).seen_by_all) {
+      return { seenByAll: true, label: 'Seen' };
+    }
+    if ((item as unknown as { delivery_status?: string }).delivery_status === 'read') {
+      return { seenByAll: true, label: 'Seen' };
+    }
+    if (!item.created_at || !readReceipts || readReceipts.total_other_members <= 0) {
+      return { seenByAll: false };
+    }
+    const msgTime = Date.parse(item.created_at);
+    if (!Number.isFinite(msgTime)) return { seenByAll: false };
 
-    if (!item.created_at) return false;
-    const msgTime = new Date(item.created_at).getTime();
-    if (isNaN(msgTime)) return false;
+    const seenCount = readReceipts.readers.filter((reader) => {
+      if (reader.last_read_message_id && reader.last_read_message_id === item.id) return true;
+      const readTime = Date.parse(reader.last_read_at);
+      return Number.isFinite(readTime) && readTime >= msgTime;
+    }).length;
 
-    return messages.some((m) => {
-      if (!m.sender_id || m.sender_id === options.userId) return false;
-      if (!m.created_at) return false;
-      const peerTime = new Date(m.created_at).getTime();
-      return peerTime >= msgTime;
-    });
+    if (seenCount <= 0) return { seenByAll: false };
+    if (seenCount >= readReceipts.total_other_members) {
+      return {
+        seenByAll: true,
+        label: readReceipts.total_other_members > 1 ? 'Seen by all' : 'Seen',
+      };
+    }
+    return { seenByAll: false, label: `Seen by ${seenCount}` };
   };
 
   const savePinnedGoal = async (nextGoal: string | null) => {
@@ -479,6 +496,7 @@ export function ChatView({
           }
           renderItem={({ item, index }) => {
             const isMine = isCurrentUserId(item.sender_id);
+            const receipt = isMine ? getMessageReceipt(item) : null;
             const showNewMessagesDivider =
               unreadCount > 0 && index === unreadCount - 1 && index < messages.length - 1;
 
@@ -492,7 +510,8 @@ export function ChatView({
                       : undefined
                   }
                   isMine={isMine}
-                  isSeenByAll={isMine && isMessageSeenByAll(item)}
+                  isSeenByAll={Boolean(receipt?.seenByAll)}
+                  seenLabel={receipt?.label}
                   reaction={reactions[item.id]}
                   onToggleReaction={(id) => void handleToggleReaction(id)}
                   onRetry={handleRetry}

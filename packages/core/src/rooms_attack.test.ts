@@ -26,8 +26,8 @@ describe('Rooms v3 permission boundaries', () => {
     period_end: '2026-11-24T12:00:00Z',
   });
   it.each([
-    ['free', 1],
-    ['basic', 2],
+    ['free', 20],
+    ['basic', 20],
     ['plus', 20],
     ['pro', 20],
   ] as const)('%s capacity is %i', (tier, cap) => expect(roomCap(tier)).toBe(cap));

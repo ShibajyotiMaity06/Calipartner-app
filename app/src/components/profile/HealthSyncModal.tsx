@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ChevronLeftIcon,
@@ -65,6 +66,7 @@ export function HealthSyncModal({
   testID = 'modal-health-sync',
 }: HealthSyncModalProps) {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const [connected, setConnected] = useState<boolean>(isConnected ?? false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -319,6 +321,17 @@ export function HealthSyncModal({
                 setShowTroubleshoot((v) => !v);
               }}
               testID="btn-fix-step-counting"
+              style={styles.troubleshootLink}
+            />
+
+            <LinkButton
+              title="Open step diagnostics"
+              onPress={() => {
+                playClickSound();
+                onClose();
+                router.push('/dev/step-diagnostics' as Href);
+              }}
+              testID="btn-open-step-diagnostics"
               style={styles.troubleshootLink}
             />
 

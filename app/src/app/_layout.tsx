@@ -18,6 +18,8 @@ import { initAnalytics } from '@/services/analyticsService';
 import { SessionNavigationGuard } from '@/components/SessionNavigationGuard';
 import { AccountDataResetGate } from '@/components/AccountDataResetGate';
 import { ErrorState } from '@/components/ErrorState';
+import { OpeningVideoSplash } from '@/components/OpeningVideoSplash';
+import { StepSyncController } from '@/components/StepSyncController';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { TargetsProvider } from '@/hooks/useTargets';
 import { CompanionProvider } from '@/hooks/useCompanion';
@@ -33,6 +35,8 @@ const log = createLogger('root');
 function AppInitializationGate({ children }: { children: React.ReactNode }) {
   const { colors } = useAppearance();
   const [initError, setInitError] = useState(false);
+  const [splashDone, setSplashDone] = useState(false);
+  const handleSplashFinished = useCallback(() => setSplashDone(true), []);
 
   const init = useCallback(() => {
     setInitError(false);
@@ -56,6 +60,7 @@ function AppInitializationGate({ children }: { children: React.ReactNode }) {
   return (
     <>
       {children}
+      {!splashDone ? <OpeningVideoSplash onFinished={handleSplashFinished} /> : null}
       {initError && (
         <View
           style={{
@@ -213,6 +218,7 @@ export default function RootLayout() {
                 <TargetsProvider>
                   <CompanionProvider>
                     <HardwareBackHandler />
+                    <StepSyncController />
                     <ScreenAnalyticsTracker />
                     <SessionNavigationGuard />
                     <CoinCatalogProvider>

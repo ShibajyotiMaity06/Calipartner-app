@@ -45,14 +45,19 @@ export async function runSquadTrialLifecycleTests(db) {
       );
     }
 
-    await test('Free users have 0 hosted room allowance and can only join active rooms by code', async () => {
+    await test('Free users have 1 hosted room allowance (up to 20 members) and cannot create a 2nd room', async () => {
       await user(1);
-      assert.equal(await scalar('select public.hosted_room_limit($1)', [uid(1)]), 0);
+      assert.equal(await scalar('select public.hosted_room_limit($1)', [uid(1)]), 1);
+      assert.equal(await scalar('select public.can_create_room($1)', [uid(1)]), true);
+      await db.query('select public.create_room_v3($1,$2)', [rid(99), 'Free Room 1']);
+      assert.equal(await scalar('select public.room_cap($1)', [rid(99)]), 20);
       assert.equal(await scalar('select public.can_create_room($1)', [uid(1)]), false);
       await rejects(
-        () => db.query('select public.create_room_v3($1,$2)', [rid(1), 'Free Blocked']),
+        () => db.query('select public.create_room_v3($1,$2)', [rid(98), 'Free Blocked 2nd']),
         /HOSTED_ROOM_LIMIT/,
       );
+      await admin();
+      await db.query('delete from public.rooms where id = $1', [rid(99)]);
     });
 
     await test('create_trial_squad atomically starts 7-day no-card trial without AI, allows code lookup & free join', async () => {
@@ -203,7 +208,7 @@ export async function runSquadTrialLifecycleTests(db) {
       assert.equal(codeTakeover.plan_holder_id, uid(3));
     });
 
-    await test('Free solo onboarding room blocks invites until trial, allows unlimited trial rooms (20/room), and catches up paused-day XP on unblock', async () => {
+    await test('Free solo onboarding room allows up to 20 members & invites, trial allows extra rooms, and catches up paused-day XP on unblock', async () => {
       await user(4);
       const solo = await scalar('select public.create_free_solo_room($1,$2)', [
         rid(4),
@@ -213,14 +218,14 @@ export async function runSquadTrialLifecycleTests(db) {
       assert.equal(solo.is_solo_free, true);
       assert.equal(solo.state, 'dormant');
 
-      // Solo room stays usable for owner but blocks joining until trial or Pro
+      // Free solo room stays usable for owner and permits joining up to 20 members
       assert.equal(await scalar('select public.room_is_usable($1)', [rid(4)]), true);
+      assert.equal(await scalar('select public.room_cap($1)', [rid(4)]), 20);
       await user(5);
       const soloPreview = await scalar('select public.lookup_room_by_code($1)', [solo.code]);
       assert.equal(soloPreview.found, true);
-      assert.equal(soloPreview.can_join, false);
+      assert.equal(soloPreview.can_join, true);
       assert.equal(soloPreview.companion_id, 'ember');
-      await rejects(() => db.query('select public.join_by_code($1)', [solo.code]), /PLAN_REQUIRED/);
 
       await user(4);
       const soloRooms = await scalar('select public.get_my_rooms()');

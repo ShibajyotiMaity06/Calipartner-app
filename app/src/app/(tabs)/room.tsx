@@ -1,7 +1,6 @@
 import { getOrCreateDirectThread } from '@/services/directMessageService';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  BackHandler,
+import { Share, BackHandler,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -69,6 +68,11 @@ import {
 } from '@/components/rooms/SquadCompanionAndXpV1';
 import { SquadJoinRequestsSheetV1 } from '@/components/people/v1/SquadBrowseV1';
 import { secureStoreAdapter } from '@/lib/secureStore';
+import {
+  getSelectedSquadIdSync,
+  loadSelectedSquadId,
+  setSelectedSquadId,
+} from '@/services/selectedSquadStore';
 import { setRoomCompanion } from '@/services/companionService';
 import {
   dismissTrialEndingUntilTomorrow,
@@ -78,11 +82,11 @@ import {
   SquadActivitySectionV1,
   SquadChatCardV1,
   SquadCompareCardV1,
-  SquadInviteCardV1,
   SquadLeaderboardV1,
   SquadMemberSheetV1,
   SquadSwitcherSheetV1,
 } from '@/components/rooms/SquadV1Components';
+import { setStringAsync } from 'expo-clipboard';
 import { t } from '@/i18n';
 
 type ModalName =
@@ -107,7 +111,7 @@ export default function RoomScreen() {
   const insets = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
   const { user, profile } = useAuth();
-  const roomsHook = useRooms();
+  const roomsHook = useRooms(user?.id);
   const requests = useRoomRequests();
   const {
     hasActiveAccess,
@@ -138,11 +142,62 @@ export default function RoomScreen() {
     }, []),
   );
 
-  const room = params.room
-    ? (roomsHook.rooms.find((item) => item.id === params.room) ?? null)
+  const [savedSquadId, setSavedSquadId] = useState<string | null>(() =>
+    getSelectedSquadIdSync(user?.id),
+  );
+
+  useEffect(() => {
+    let active = true;
+    void loadSelectedSquadId(user?.id).then((id) => {
+      if (active && id) setSavedSquadId(id);
+    });
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
+
+  const rememberSquad = useCallback(
+    (nextRoomId: string | null) => {
+      setSavedSquadId(nextRoomId);
+      setSelectedSquadId(user?.id, nextRoomId);
+    },
+    [user?.id],
+  );
+
+  useEffect(() => {
+    if (params.room) {
+      rememberSquad(params.room);
+    }
+  }, [params.room, rememberSquad]);
+
+  const preferredRoomId = params.room ?? savedSquadId;
+  const room = preferredRoomId
+    ? (roomsHook.rooms.find((item) => item.id === preferredRoomId) ??
+      (!params.room ? (roomsHook.rooms[0] ?? null) : null))
     : (roomsHook.rooms[0] ?? null);
   const roomId = room?.id ?? null;
-  const inviteBlocked = Boolean(room?.is_solo_free && !hasActiveAccess && !isTrial);
+
+  useEffect(() => {
+    if (
+      !roomsHook.loading &&
+      roomsHook.rooms.length > 0 &&
+      savedSquadId &&
+      !roomsHook.rooms.some((item) => item.id === savedSquadId)
+    ) {
+      rememberSquad(roomsHook.rooms[0]!.id);
+    }
+  }, [roomsHook.loading, roomsHook.rooms, savedSquadId, rememberSquad]);
+
+  const inviteBlocked = false;
+  const isFreeAtRoomLimit = !hasActiveAccess && !isTrial && roomsHook.rooms.length >= 1;
+  const handleCreateSquadAction = () => {
+    if (isFreeAtRoomLimit) {
+      setTakeoverTarget(null);
+      setModal('paywall');
+      return;
+    }
+    setModal('connect');
+  };
 
   const { snapshot, refresh: refreshSnapshot } = useRoomSnapshot(roomId, visible, { pageSize: 20 });
   const { isOnline } = useNetworkStatus();
@@ -159,6 +214,7 @@ export default function RoomScreen() {
   const [chatPrefill, setChatPrefill] = useState<string | null>(null);
   const [chatTypingName, setChatTypingName] = useState<string | null>(null);
   const [scrolledHeader, setScrolledHeader] = useState(false);
+  const [pullRefreshing, setPullRefreshing] = useState(false);
   const [report, setReport] = useState<RoomMemberSnapshot | null>(null);
   const [block, setBlock] = useState<RoomMemberSnapshot | null>(null);
   const [takeoverTarget, setTakeoverTarget] = useState<{
@@ -269,18 +325,23 @@ export default function RoomScreen() {
   useEffect(() => {
     if (params.action === 'create') {
       entryFromHome.current = params.returnTo === 'home';
-      setModal('connect');
+      if (isFreeAtRoomLimit) {
+        setTakeoverTarget(null);
+        setModal('paywall');
+      } else {
+        setModal('connect');
+      }
       router.setParams({ action: undefined });
     } else if (params.action === 'invite' && roomId) {
       entryFromHome.current = params.returnTo === 'home';
-      setModal(inviteBlocked ? 'inviteGate' : 'invite');
+      setModal('invite');
       router.setParams({ action: undefined });
     } else if (params.action === 'join') {
       entryFromHome.current = params.returnTo === 'home';
       setModal('join');
       router.setParams({ action: undefined });
     }
-  }, [params.action, params.returnTo, router, roomId, inviteBlocked]);
+  }, [params.action, params.returnTo, router, roomId, inviteBlocked, isFreeAtRoomLimit]);
 
   useEffect(() => {
     if (params.tab === 'chat' && roomId) {
@@ -446,9 +507,10 @@ export default function RoomScreen() {
         }}
         onOpenSwitcher={() => setModal('switcher')}
         onSwitchRoom={(item) => {
+          rememberSquad(item.id);
           router.setParams({ room: item.id, mention: undefined });
         }}
-        onCreateOrJoin={() => setModal('connect')}
+        onCreateOrJoin={handleCreateSquadAction}
       />
 
       {segment === 'chat' && room ? (
@@ -487,8 +549,11 @@ export default function RoomScreen() {
           contentContainerStyle={[localStyles.scrollContent, { paddingBottom: bottomSpacer }]}
           refreshControl={
             <RefreshControl
-              refreshing={roomsHook.loading || squad.loading}
-              onRefresh={() => void refresh()}
+              refreshing={pullRefreshing}
+              onRefresh={() => {
+                setPullRefreshing(true);
+                void refresh().finally(() => setPullRefreshing(false));
+              }}
               tintColor={v1Colors.apricot}
             />
           }
@@ -600,6 +665,13 @@ export default function RoomScreen() {
               <SquadLeaderboardV1
                 members={members}
                 onPressMember={(member) => setActiveMemberSheet(member)}
+                onInvite={() => setModal('invite')}
+                onShareCode={() => {
+                  void setStringAsync(room.code).catch(() => undefined);
+                  void Share.share({
+                    message: t('squadV1.shareInvite', { name: room.name, code: room.code }),
+                  }).catch(() => undefined);
+                }}
               />
               <RoomProgressView roomId={room.id} />
             </View>
@@ -647,6 +719,13 @@ export default function RoomScreen() {
                 members={members}
                 limit={members.length <= 5 ? undefined : 3}
                 onPressMember={(member) => setActiveMemberSheet(member)}
+                onInvite={() => setModal('invite')}
+                onShareCode={() => {
+                  void setStringAsync(room.code).catch(() => undefined);
+                  void Share.share({
+                    message: t('squadV1.shareInvite', { name: room.name, code: room.code }),
+                  }).catch(() => undefined);
+                }}
               />
 
               {left && right ? (
@@ -676,14 +755,6 @@ export default function RoomScreen() {
                 loading={activity.loading}
                 members={members}
                 onPressMember={(member) => setActiveMemberSheet(member)}
-              />
-
-              <SquadInviteCardV1
-                room={room}
-                currentUserId={user?.id}
-                inviteBlocked={inviteBlocked}
-                onRequireInviteAccess={() => setModal('inviteGate')}
-                onInviteModal={() => setModal('invite')}
               />
             </View>
           )}
@@ -734,11 +805,15 @@ export default function RoomScreen() {
         currentRoomId={roomId}
         currentUserId={user?.id}
         onClose={() => setModal(null)}
-        onSelectRoom={(item) => router.setParams({ room: item.id, mention: undefined })}
-        onCreateSquad={() => setModal('connect')}
+        onSelectRoom={(item) => {
+          rememberSquad(item.id);
+          router.setParams({ room: item.id, mention: undefined });
+        }}
+        onCreateSquad={handleCreateSquadAction}
         onJoinByCode={async (code) => {
           const result = await roomsHook.joinByCode(code);
           if (result?.room_id) {
+            rememberSquad(result.room_id);
             router.setParams({ room: result.room_id, mention: undefined, returnTo: undefined });
           }
         }}
@@ -748,7 +823,7 @@ export default function RoomScreen() {
         <SquadConnectModal
           visible
           onClose={closeEntry}
-          isPlusOrPro={hasActiveAccess}
+          isPlusOrPro={hasActiveAccess || (!isTrial && roomsHook.rooms.length === 0)}
           onOpenPaywall={() => setModal('paywall')}
           onStartTrialSquad={async (name, companionId) => {
             const result = await roomsHook.createTrialSquad(name);
@@ -757,6 +832,7 @@ export default function RoomScreen() {
               await roomsHook.refresh();
             }
             entryFromHome.current = false;
+            rememberSquad(result.room_id);
             router.setParams({ room: result.room_id, mention: undefined, returnTo: undefined });
             setModal(null);
             return result;
@@ -768,6 +844,7 @@ export default function RoomScreen() {
               await roomsHook.refresh();
             }
             entryFromHome.current = false;
+            rememberSquad(result.room_id);
             router.setParams({ room: result.room_id, mention: undefined, returnTo: undefined });
             setModal(null);
             return result;
@@ -853,7 +930,9 @@ export default function RoomScreen() {
             await refresh();
           }}
           onLeaveRoom={async () => {
-            await roomsHook.leaveRoom(room.id);
+            const leftId = room.id;
+            await roomsHook.leaveRoom(leftId);
+            if (savedSquadId === leftId) rememberSquad(null);
             setModal(null);
             router.setParams({ room: undefined, mention: undefined });
           }}
@@ -973,8 +1052,9 @@ export default function RoomScreen() {
           visible
           squadName={takeoverTarget.name}
           onClose={() => {
-            setModal(null);
             setTakeoverTarget(null);
+            if (entryFromHome.current) closeEntry();
+            else setModal(null);
           }}
           onGoProAndTakeOver={() => {
             setModal('paywall');
@@ -1014,8 +1094,9 @@ export default function RoomScreen() {
           sponsorRoomId={takeoverTarget?.roomId ?? (locked ? (roomId ?? undefined) : undefined)}
           sponsorRoomCode={takeoverTarget?.code}
           onClose={() => {
-            setModal(null);
             setTakeoverTarget(null);
+            if (entryFromHome.current) closeEntry();
+            else setModal(null);
           }}
           onSuccess={() => {
             setModal(null);

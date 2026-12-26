@@ -151,6 +151,12 @@ vi.mock('@/contexts/AuthContext', () => ({
 }));
 
 vi.mock('@/hooks/useRoomActions', () => ({ useRoomActions: () => ({ removeMember: vi.fn() }) }));
+vi.mock('@/services/selectedSquadStore', () => ({
+  getSelectedSquadIdSync: () => null,
+  setSelectedSquadId: vi.fn(),
+  loadSelectedSquadId: vi.fn().mockResolvedValue(null),
+  subscribeSelectedSquad: () => () => {},
+}));
 vi.mock('@/components/rooms/SquadMemberControls', () => ({
   SquadMemberControls: 'SquadMemberControls',
 }));
@@ -409,11 +415,9 @@ describe('Screens 26–28 Design System v1 Today & Log sheet', () => {
     expect(mocks.routerPush).not.toHaveBeenCalledWith(expect.stringContaining('/squad/person'));
     await act(async () => byId('btn-member-sheet-message').props.onPress());
     expect(mocks.routerPush).toHaveBeenLastCalledWith('/messages/squad-u2');
-    await act(async () => byId('today-squad-invite').props.onPress());
-    expect(mocks.routerPush).toHaveBeenCalledWith({
-      pathname: '/(tabs)/room',
-      params: { room: 'room-1', action: 'invite', returnTo: 'home' },
-    });
+    expect(tree.root.findAllByProps({ testID: 'today-squad-invite' })).toHaveLength(0);
+    expect(byId('today-squad-progress').props.accessibilityLabel).toBe('Squad, 84%');
+    expect(byId('today-squad-progress-value').props.children).toBe('84%');
 
     // When Pro, TodayHeaderV1 renders Badge outlinePro without a duplicate outer border on the Pressable
     await act(async () => {

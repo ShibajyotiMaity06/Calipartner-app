@@ -1,8 +1,18 @@
-import React, { useCallback, useRef, useState } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import {
   rankSquadMembers,
+  squadTogetherProgress,
   weeklyPlanDayIndex,
   type DiarySectionSummary,
   type MealSection,
@@ -51,6 +61,10 @@ import { useNetworkStatus } from '@/hooks/useNetworkStatus';
 import { useRoomActions } from '@/hooks/useRoomActions';
 import { useSquadMentions, useSquadToday } from '@/hooks/useSquad';
 import { getLocale, t } from '@/i18n';
+import {
+  getSelectedSquadIdSync,
+  setSelectedSquadId,
+} from '@/services/selectedSquadStore';
 import { workoutEvents } from '@/services/workoutEvents';
 import { getWorkoutPlan } from '@/services/workoutRoutineService';
 import type { RoomSummary } from '@/types/rooms';
@@ -322,11 +336,7 @@ export function TodayDayCardV1({
         ) : null}
       </View>
 
-      {loading ? (
-        <Text variant="meta" color="textLo" accessibilityLiveRegion="polite">
-          {t('common.loading')}
-        </Text>
-      ) : error ? (
+      {error && !loading ? (
         <Pressable
           onPress={onRetry}
           accessibilityRole="button"
@@ -574,12 +584,66 @@ export function TodaySquadCardV1({
   onRetry,
 }: TodaySquadCardV1Props): React.JSX.Element {
   const router = useRouter();
+  const { user } = useAuth();
   const { isOnline } = useNetworkStatus();
-  const [selectedIndex, setSelectedIndex] = useState(0);
+  const sliderRef = useRef<ScrollView | null>(null);
+  const [sliderWidth, setSliderWidth] = useState(0);
+  const [selectedIndex, setSelectedIndex] = useState(() => {
+    const savedId = getSelectedSquadIdSync(user?.id);
+    if (!savedId) return 0;
+    const found = rooms.findIndex((item) => item.id === savedId);
+    return found >= 0 ? found : 0;
+  });
   const [activeMember, setActiveMember] = useState<RankedSquadMember | null>(null);
   useBrowserModalBack(Boolean(activeMember), () => setActiveMember(null));
   const safeIndex = Math.min(selectedIndex, Math.max(0, rooms.length - 1));
   const room = rooms[safeIndex] ?? null;
+
+  useEffect(() => {
+    const savedId = getSelectedSquadIdSync(user?.id);
+    if (!savedId || rooms.length === 0) return;
+    const found = rooms.findIndex((item) => item.id === savedId);
+    if (found >= 0 && found !== selectedIndex) {
+      setSelectedIndex(found);
+      if (sliderWidth > 0) {
+        sliderRef.current?.scrollTo({ x: found * sliderWidth, animated: false });
+      }
+    }
+  }, [user?.id, rooms, sliderWidth]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const selectSquadAt = useCallback(
+    (index: number, animate = true) => {
+      const clamped = Math.max(0, Math.min(rooms.length - 1, index));
+      setSelectedIndex(clamped);
+      const nextRoom = rooms[clamped];
+      if (nextRoom && user?.id) {
+        setSelectedSquadId(user.id, nextRoom.id);
+      }
+      if (sliderWidth > 0 && animate) {
+        sliderRef.current?.scrollTo({ x: clamped * sliderWidth, animated: true });
+      }
+    },
+    [rooms, user?.id, sliderWidth],
+  );
+
+  const handleSliderLayout = useCallback((event: LayoutChangeEvent) => {
+    const width = event.nativeEvent.layout.width;
+    if (width > 0 && Math.abs(width - sliderWidth) > 1) {
+      setSliderWidth(width);
+    }
+  }, [sliderWidth]);
+
+  const handleSlideEnd = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      if (sliderWidth <= 0 || rooms.length <= 1) return;
+      const offsetX = event.nativeEvent.contentOffset.x;
+      const nextIdx = Math.round(offsetX / sliderWidth);
+      if (nextIdx !== safeIndex && nextIdx >= 0 && nextIdx < rooms.length) {
+        selectSquadAt(nextIdx, false);
+      }
+    },
+    [sliderWidth, rooms.length, safeIndex, selectSquadAt],
+  );
 
   const actions = useRoomActions(room?.id);
   const squadToday = useSquadToday(room?.id ?? null, visible && Boolean(room));
@@ -588,9 +652,31 @@ export function TodaySquadCardV1({
   if (loading && !rooms.length) {
     return (
       <Card variant="hero" style={styles.squadCard} testID="today-squad-card">
-        <Text variant="meta" color="textLo">
-          {t('common.loading')}
-        </Text>
+        <View style={styles.squadTopRow}>
+          <View style={styles.squadTitleGroup}>
+            <Text variant="rowTitle" color="textHi">
+              {t('tabs.room')}
+            </Text>
+            <Text variant="meta" color="textLo" tabular>
+              {t('homeV1.membersCount', { count: 0 })}
+            </Text>
+          </View>
+          <Text variant="label" color="textLo" tabular>
+            0%
+          </Text>
+        </View>
+        <View style={styles.squadRingsRow}>
+          <View style={styles.memberCol}>
+            <Ring progress={0} size={48} strokeWidth={4} color={colors.apricot} trackColor={colors.s3}>
+              <Text variant="micro" color="textLo" tabular>
+                0%
+              </Text>
+            </Ring>
+            <Text variant="meta" color="textLo" style={styles.memberPct}>
+              {t('tabs.room')}
+            </Text>
+          </View>
+        </View>
       </Card>
     );
   }
@@ -641,161 +727,226 @@ export function TodaySquadCardV1({
   const members: RankedSquadMember[] = squadToday.data?.members
     ? rankSquadMembers(squadToday.data.members)
     : [];
+  const squadProgress = squadTogetherProgress(members);
   const latestMention = squadMentions.data?.mentions?.[0] ?? null;
 
-  return (
-    <Card variant="hero" style={styles.squadCard} testID="today-squad-card">
-      <View style={styles.squadTopRow}>
-        <View
-          style={[styles.squadMascotWrap, room.state === 'locked' ? styles.squadMascotDim : null]}
-        >
-          <Companion
-            character={room.companion_id ?? 'ember'}
-            state="idle"
-            size={38}
-            showPosterOnly
-            testID="today-squad-mascot"
-          />
-        </View>
-        <View style={styles.squadTitleGroup}>
-          <Text variant="rowTitle" color="textHi" style={styles.squadName}>
-            {room.name}
-          </Text>
-          <Text variant="meta" color="textLo" tabular>
-            {t('homeV1.membersCount', { count: room.member_count })}
-          </Text>
-        </View>
-
-        <View style={styles.squadRightActions}>
-          {rooms.length > 1 ? (
-            <View style={styles.squadSwitchers}>
-              <Pressable
-                onPress={() => setSelectedIndex((prev) => Math.max(0, prev - 1))}
-                disabled={safeIndex === 0}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel="Previous squad"
-              >
-                <ChevronLeftIcon
-                  size={14}
-                  color={safeIndex === 0 ? colors.textOff : colors.textMid}
-                />
-              </Pressable>
-              <Pressable
-                onPress={() => setSelectedIndex((prev) => Math.min(rooms.length - 1, prev + 1))}
-                disabled={safeIndex >= rooms.length - 1}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel="Next squad"
-              >
-                <ChevronRightIcon
-                  size={14}
-                  color={safeIndex >= rooms.length - 1 ? colors.textOff : colors.textMid}
-                />
-              </Pressable>
-            </View>
-          ) : null}
-
-          <Pressable
-            onPress={() => router.push({ pathname: '/(tabs)/room', params: { room: room.id } })}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={t('homeRefresh.openSquad', { name: room.name })}
-            testID="today-squad-open"
-          >
-            <Text variant="label" color="apricot">
-              {t('homeV1.open')}
-            </Text>
-          </Pressable>
-        </View>
+  const renderSquadHeader = (item: RoomSummary) => (
+    <View style={styles.squadTopRow}>
+      <View
+        style={[styles.squadMascotWrap, item.state === 'locked' ? styles.squadMascotDim : null]}
+      >
+        <Companion
+          character={item.companion_id ?? 'ember'}
+          state="idle"
+          size={38}
+          showPosterOnly
+          testID="today-squad-mascot"
+        />
+      </View>
+      <View style={styles.squadTitleGroup}>
+        <Text variant="rowTitle" color="textHi" style={styles.squadName}>
+          {item.name}
+        </Text>
+        <Text variant="meta" color="textLo" tabular>
+          {t('homeV1.membersCount', { count: item.member_count })}
+        </Text>
       </View>
 
-      {isOnline === false ? (
-        <View style={{ marginBottom: space.sm }}>
-          <OfflineRefreshPill testID="today-squad-offline-pill" />
-        </View>
-      ) : null}
-
-      {room.pending_transfer_to_me ? (
+      <View style={styles.squadRightActions}>
         <Pressable
-          onPress={() => router.push({ pathname: '/(tabs)/room', params: { room: room.id } })}
+          onPress={() => {
+            if (user?.id) setSelectedSquadId(user.id, item.id);
+            router.push({ pathname: '/(tabs)/room', params: { room: item.id } });
+          }}
+          hitSlop={8}
           accessibilityRole="button"
-          accessibilityLabel={t('squadTrialV1.paused.homeTransferBanner', {
-            from:
-              room.pending_transfer_from_name ||
-              room.plan_holder_name ||
-              t('squadTrialV1.paused.ownerFallback'),
-          })}
-          style={styles.transferNoticeBanner}
-          testID="today-squad-transfer-banner"
+          accessibilityLabel={t('homeRefresh.openSquad', { name: item.name })}
+          testID="today-squad-open"
         >
-          <Text variant="meta" color="apricot" style={styles.flexOne}>
-            {t('squadTrialV1.paused.homeTransferBanner', {
-              from:
-                room.pending_transfer_from_name ||
-                room.plan_holder_name ||
-                t('squadTrialV1.paused.ownerFallback'),
-            })}
+          <Text variant="label" color="apricot">
+            {t('homeV1.open')}
           </Text>
         </Pressable>
-      ) : null}
+      </View>
+    </View>
+  );
 
-      <View style={styles.squadRingsRow}>
-        {members.slice(0, 4).map((member) => {
-          const pct = member.score;
-          const label = member.is_self ? t('repairs.you') : member.nickname;
-          return (
-            <Pressable
-              key={member.user_id}
-              onPress={() => setActiveMember(member)}
-              accessibilityRole="button"
-              accessibilityLabel={
-                pct != null ? `${label}, ${Math.round(pct)}%` : `${label}, locked`
+  const renderSquadBody = (item: RoomSummary, isActiveSlide: boolean) => {
+    const slideMembers = isActiveSlide ? members : [];
+    const slideProgress = isActiveSlide ? squadProgress : { percent: 0, available: 0, total: 0 };
+
+    return (
+      <View style={styles.squadSlideContent}>
+        {renderSquadHeader(item)}
+
+        {isOnline === false && isActiveSlide ? (
+          <View style={{ marginBottom: space.sm }}>
+            <OfflineRefreshPill testID="today-squad-offline-pill" />
+          </View>
+        ) : null}
+
+        {item.pending_transfer_to_me ? (
+          <Pressable
+            onPress={() => {
+              if (user?.id) setSelectedSquadId(user.id, item.id);
+              router.push({ pathname: '/(tabs)/room', params: { room: item.id } });
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={t('squadTrialV1.paused.homeTransferBanner', {
+              from:
+                item.pending_transfer_from_name ||
+                item.plan_holder_name ||
+                t('squadTrialV1.paused.ownerFallback'),
+            })}
+            style={styles.transferNoticeBanner}
+            testID="today-squad-transfer-banner"
+          >
+            <Text variant="meta" color="apricot" style={styles.flexOne}>
+              {t('squadTrialV1.paused.homeTransferBanner', {
+                from:
+                  item.pending_transfer_from_name ||
+                  item.plan_holder_name ||
+                  t('squadTrialV1.paused.ownerFallback'),
+              })}
+            </Text>
+          </Pressable>
+        ) : null}
+
+        <View style={styles.squadRingsRow}>
+          {slideMembers.slice(0, 4).map((member) => {
+            const pct = member.score;
+            const label = member.is_self ? t('repairs.you') : member.nickname;
+            return (
+              <Pressable
+                key={member.user_id}
+                onPress={() => setActiveMember(member)}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  pct != null ? `${label}, ${Math.round(pct)}%` : `${label}, locked`
+                }
+                style={styles.memberCol}
+                testID={`today-squad-member-${member.user_id}`}
+              >
+                <AvatarRing
+                  initial={member.nickname || label}
+                  progress={pct != null ? Math.min(1, Math.max(0, pct / 100)) : 0}
+                  color={colors.apricot}
+                />
+                {pct != null ? (
+                  <Text variant="meta" color="textMid" tabular style={styles.memberPct}>
+                    {`${Math.round(pct)}%`}
+                  </Text>
+                ) : (
+                  <LockIcon size={12} color={colors.textLo} />
+                )}
+              </Pressable>
+            );
+          })}
+
+          <View
+            style={styles.memberCol}
+            accessible
+            accessibilityLabel={
+              slideProgress.percent != null
+                ? `${t('tabs.room')}, ${slideProgress.percent}%`
+                : `${t('tabs.room')}, ${t('squadDesign.noGoals')}`
+            }
+            testID={isActiveSlide ? 'today-squad-progress' : undefined}
+          >
+            <Ring
+              progress={
+                slideProgress.percent != null
+                  ? Math.min(1, Math.max(0, slideProgress.percent / 100))
+                  : 0
               }
-              style={styles.memberCol}
-              testID={`today-squad-member-${member.user_id}`}
+              size={48}
+              strokeWidth={4}
+              color={colors.apricot}
+              trackColor={colors.s3}
             >
-              <AvatarRing
-                initial={member.nickname || label}
-                progress={pct != null ? Math.min(1, Math.max(0, pct / 100)) : 0}
-                color={colors.apricot}
-              />
-              {pct != null ? (
-                <Text variant="meta" color="textMid" tabular style={styles.memberPct}>
-                  {`${Math.round(pct)}%`}
+              {slideProgress.percent != null ? (
+                <Text
+                  variant="micro"
+                  color="textHi"
+                  tabular
+                  testID={isActiveSlide ? 'today-squad-progress-value' : undefined}
+                >
+                  {`${slideProgress.percent}%`}
                 </Text>
               ) : (
                 <LockIcon size={12} color={colors.textLo} />
               )}
-            </Pressable>
-          );
-        })}
-
-        <Pressable
-          onPress={() =>
-            router.push({
-              pathname: '/(tabs)/room',
-              params: { room: room.id, action: 'invite', returnTo: 'home' },
-            })
-          }
-          accessibilityRole="button"
-          accessibilityLabel={t('homeV1.invite')}
-          style={styles.inviteCol}
-          testID="today-squad-invite"
-        >
-          <View style={styles.inviteDashedCircle}>
-            <PlusIcon size={18} color={colors.textLo} strokeWidth={2} />
+            </Ring>
+            <Text variant="meta" color="textLo" style={styles.memberPct}>
+              {t('tabs.room')}
+            </Text>
           </View>
-          <Text variant="meta" color="textLo" style={styles.memberPct}>
-            {t('homeV1.invite')}
-          </Text>
-        </Pressable>
+        </View>
       </View>
+    );
+  };
+
+  return (
+    <Card variant="hero" style={styles.squadCard} testID="today-squad-card">
+      {rooms.length > 1 ? (
+        <View onLayout={handleSliderLayout}>
+          <ScrollView
+            ref={sliderRef}
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            decelerationRate="fast"
+            onMomentumScrollEnd={handleSlideEnd}
+            onScrollEndDrag={handleSlideEnd}
+            scrollEventThrottle={16}
+            testID="today-squad-slider"
+          >
+            {rooms.map((item, idx) => (
+              <View
+                key={item.id}
+                style={[styles.squadSlide, sliderWidth > 0 ? { width: sliderWidth } : null]}
+              >
+                {renderSquadBody(item, idx === safeIndex)}
+              </View>
+            ))}
+          </ScrollView>
+
+          <View
+            style={styles.squadDotsRow}
+            accessibilityRole="tablist"
+            accessibilityLabel="Squad switcher"
+            testID="today-squad-dots"
+          >
+            {rooms.map((item, idx) => {
+              const active = idx === safeIndex;
+              return (
+                <Pressable
+                  key={item.id}
+                  onPress={() => selectSquadAt(idx, true)}
+                  hitSlop={10}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                  accessibilityLabel={`${item.name} (${idx + 1} of ${rooms.length})`}
+                  style={styles.squadDotTouch}
+                  testID={`today-squad-dot-${idx}`}
+                >
+                  <View style={[styles.squadDot, active ? styles.squadDotActive : null]} />
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      ) : (
+        renderSquadBody(room, true)
+      )}
 
       <View style={styles.squadDivider} />
 
       <Pressable
-        onPress={() => router.push({ pathname: '/(tabs)/room', params: { room: room.id } })}
+        onPress={() => {
+          if (user?.id) setSelectedSquadId(user.id, room.id);
+          router.push({ pathname: '/(tabs)/room', params: { room: room.id } });
+        }}
         accessibilityRole="button"
         style={styles.squadFooterRow}
       >
@@ -1568,10 +1719,33 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.sm,
   },
-  squadSwitchers: {
+  squadSlide: {
+    flexShrink: 0,
+  },
+  squadSlideContent: {
+    gap: space.md,
+  },
+  squadDotsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.sm,
+    justifyContent: 'center',
+    gap: space.xs,
+    paddingTop: space.sm,
+  },
+  squadDotTouch: {
+    padding: space.xs,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  squadDot: {
+    width: 6,
+    height: 6,
+    borderRadius: radius.full,
+    backgroundColor: colors.hairlineLit,
+  },
+  squadDotActive: {
+    width: 18,
+    backgroundColor: colors.apricot,
   },
   squadRingsRow: {
     flexDirection: 'row',
@@ -1586,20 +1760,6 @@ const styles = StyleSheet.create({
   },
   memberPct: {
     fontSize: 12,
-  },
-  inviteCol: {
-    alignItems: 'center',
-    gap: space.xs + 2,
-  },
-  inviteDashedCircle: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: colors.hairlineLit,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   squadDivider: {
     height: borders.width,

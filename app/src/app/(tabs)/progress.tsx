@@ -27,7 +27,6 @@ import {
   type WeightLog,
   type WorkoutWithDetails,
 } from '@calipartner/core';
-import { LoadingState } from '@/components/LoadingState';
 import { DayDetailModal, type DayDetailData } from '@/components/progress/DayDetailModal';
 import { ProgressOverview, type ProgressCategory } from '@/components/progress/ProgressOverview';
 import { ProgressPhotosView } from '@/components/progress/ProgressPhotosView';
@@ -88,9 +87,15 @@ export default function ProgressScreen() {
   );
   const useLb = profile?.units === 'imperial';
 
+  const [pullRefreshing, setPullRefreshing] = useState(false);
   const refreshWeight = weight.refresh;
-  const refreshAll = useCallback(async () => {
-    await Promise.all([refresh(), refreshWeight()]);
+  const refreshAll = useCallback(async (isPull = false) => {
+    if (isPull) setPullRefreshing(true);
+    try {
+      await Promise.all([refresh(), refreshWeight()]);
+    } finally {
+      if (isPull) setPullRefreshing(false);
+    }
   }, [refresh, refreshWeight]);
 
   useFocusEffect(
@@ -140,8 +145,8 @@ export default function ProgressScreen() {
         ]}
         refreshControl={
           <RefreshControl
-            refreshing={loading}
-            onRefresh={() => void refreshAll()}
+            refreshing={pullRefreshing}
+            onRefresh={() => void refreshAll(true)}
             tintColor={v1Colors.apricot}
           />
         }
@@ -228,8 +233,6 @@ export default function ProgressScreen() {
                 testID="personal-progress-retry"
               />
             </View>
-          ) : (loading || (category === 'weight' && weight.loading)) && !data ? (
-            <LoadingState />
           ) : (
             <ProgressOverview
               data={data}

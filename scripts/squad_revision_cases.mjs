@@ -185,6 +185,32 @@ export async function runSquadRevisionTests(db) {
       assert.equal(peer.weight_kg, null);
       assert.equal(peer.height_cm, 175);
       assert.equal(peer.calories, 500);
+      await user(0);
+      const patched = await rpc('set_privacy($1,$2)', [
+        room,
+        JSON.stringify({ share_height: true, share_weight_number: true }),
+      ]);
+      assert.equal(patched.share_height, true);
+      assert.equal(patched.share_weight_number, true);
+      assert.deepEqual(await rpc('get_squad_visibility($1)', [room]), {
+        share_height: true,
+        share_weight: true,
+      });
+      const keptAfterWeightOff = await rpc('set_privacy($1,$2)', [
+        room,
+        JSON.stringify({ share_weight_number: false }),
+      ]);
+      assert.equal(keptAfterWeightOff.share_height, true);
+      assert.equal(keptAfterWeightOff.share_weight_number, false);
+      const heightOff = await rpc('set_privacy($1,$2)', [
+        room,
+        JSON.stringify({ share_height: false }),
+      ]);
+      assert.equal(heightOff.share_height, false);
+      assert.deepEqual(await rpc('get_squad_visibility($1)', [room]), {
+        share_height: false,
+        share_weight: false,
+      });
     });
     await test('Plus sees today’s real meal nutrition and detailed workout sets, regardless of legacy switches', async () => {
       await admin();

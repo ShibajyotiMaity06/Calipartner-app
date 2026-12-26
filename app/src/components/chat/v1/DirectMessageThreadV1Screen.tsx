@@ -28,7 +28,9 @@ import {
   space,
 } from '@calipartner/ui/v1';
 import { useAuth } from '@/contexts/AuthContext';
+import { getSupabase } from '@/lib/supabase';
 import { t } from '@/i18n';
+import { Ionicons } from '@expo/vector-icons';
 import {
   listDirectMessages,
   markDirectThreadRead,
@@ -122,11 +124,45 @@ function Thread({ threadId, userId }: DirectMessageThreadV1ScreenProps & { userI
       });
       const tick = setInterval(() => {
         if (active) void load(true);
-      }, 8000);
+      }, 15000);
+      const client = getSupabase();
+      const channel = client
+        .channel(`dm:${threadId}:${userId}`)
+        .on(
+          'postgres_changes',
+          {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'direct_messages',
+            filter: `thread_id=eq.${threadId}`,
+          },
+          () => {
+            if (active) void load(true);
+          },
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'direct_read_cursors',
+            filter: `thread_id=eq.${threadId}`,
+          },
+          (payload: { new?: { user_id?: string; last_read_at?: string } }) => {
+            const row = payload.new;
+            if (row?.user_id && row.user_id !== userId && row.last_read_at) {
+              setDetail((prev) =>
+                prev ? { ...prev, partner_last_read_at: row.last_read_at } : prev,
+              );
+            }
+          },
+        )
+        .subscribe();
       return () => {
         sequence.current++;
         listener.remove();
         clearInterval(tick);
+        void client.removeChannel(channel);
       };
     }, [load, userId]),
   );
@@ -230,12 +266,7 @@ function Thread({ threadId, userId }: DirectMessageThreadV1ScreenProps & { userI
             }}
           />
         )}
-        {loading && !detail ? (
-          <View style={styles.centerState}>
-            <ActivityIndicator color={colors.apricot} />
-          </View>
-        ) : (
-          <ScrollView
+        <ScrollView
             ref={scrollRef}
             contentContainerStyle={styles.messagesScroll}
             onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: false })}
@@ -279,6 +310,12 @@ function Thread({ threadId, userId }: DirectMessageThreadV1ScreenProps & { userI
             {(detail?.messages ?? []).map((msg) => {
               const isMine = msg.sender_id === userId;
               const timeStr = formatClock(msg.created_at);
+              const seenAt = detail?.partner_last_read_at
+                ? Date.parse(detail.partner_last_read_at)
+                : NaN;
+              const sentAt = Date.parse(msg.created_at);
+              const isSeen =
+                isMine && Number.isFinite(seenAt) && Number.isFinite(sentAt) && seenAt >= sentAt;
               if (isMine) {
                 return (
                   <View key={msg.id} style={styles.outgoingWrap}>
@@ -287,11 +324,28 @@ function Thread({ threadId, userId }: DirectMessageThreadV1ScreenProps & { userI
                         {msg.body}
                       </Text>
                     </View>
-                    {timeStr ? (
-                      <Text variant="micro" color={colors.textLo} style={styles.outgoingTime}>
-                        {timeStr}
-                      </Text>
-                    ) : null}
+                    <View style={styles.outgoingFooter}>
+                      {timeStr ? (
+                        <Text variant="micro" color={colors.textLo} style={styles.outgoingTime}>
+                          {timeStr}
+                        </Text>
+                      ) : null}
+                      {isSeen ? (
+                        <View style={styles.receiptRow} testID={`dm-seen-${msg.id}`}>
+                          <Ionicons name="checkmark-done" size={13} color={colors.apricot} />
+                          <Text variant="micro" color={colors.apricot}>
+                            Seen
+                          </Text>
+                        </View>
+                      ) : (
+                        <Ionicons
+                          name="checkmark"
+                          size={12}
+                          color={colors.textLo}
+                          testID={`dm-sent-${msg.id}`}
+                        />
+                      )}
+                    </View>
                   </View>
                 );
               }
@@ -316,8 +370,7 @@ function Thread({ threadId, userId }: DirectMessageThreadV1ScreenProps & { userI
                 </View>
               );
             })}
-          </ScrollView>
-        )}
+        </ScrollView>
 
         <View style={styles.composerWrap}>
           <View style={styles.composerBar}>
@@ -449,6 +502,16 @@ const styles = StyleSheet.create({
   },
   outgoingTime: {
     paddingRight: space.xs,
+  },
+  outgoingFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+  },
+  receiptRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
   },
   composerWrap: {
     paddingHorizontal: space.lg,

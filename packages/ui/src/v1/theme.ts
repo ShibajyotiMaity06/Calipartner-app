@@ -18,6 +18,7 @@ export const colors = {
   apricot: '#F4B67D',
   apricotPressed: '#E19A5C',
   onBrand: '#1C1109',
+  openingVideoBg: '#421702',
   danger: '#F65C58',
   onDanger: '#1C1109',
   scrim: 'rgba(14,11,8,0.80)',
@@ -44,6 +45,14 @@ export const macroColors = {
   protein: colors.apricot,
   carbs: colors.apricotPressed,
   fat: colors.hairlineLit,
+} as const;
+
+/** Owner-requested semantic colors scoped strictly to the weight progress graph. */
+export const weightChartColors = {
+  line: '#EF5350',
+  progress: '#34C759',
+  progressFill: 'rgba(52,199,89,0.16)',
+  goalLine: '#34C759',
 } as const;
 
 /** Workout heatmap step ramp from 0 (rest/empty) to 3 (peak). */

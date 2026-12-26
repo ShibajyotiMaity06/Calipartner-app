@@ -66,6 +66,14 @@ export async function runChallengeTests(db) {
     );
     await admin();
     await db.query('delete from public.entitlements where user_id=$1', [uid(1)]);
+    await db.query("update public.room_members set status='left' where room_id=$1 and user_id=$2", [
+      cid(1),
+      uid(1),
+    ]);
+    await db.query("update public.room_members set status='left' where room_id=$1 and user_id=$2", [
+      cid(1),
+      uid(2),
+    ]);
     await db.query(
       "insert into public.workouts(id,user_id,type,name,local_date,duration_minutes) values($1,$2,'strength','Challenge workout',current_date::text,30)",
       [cid(900), uid(1)],
@@ -385,6 +393,11 @@ export async function runChallengeTests(db) {
     await admin();
     count++;
     console.log('PASS Encouragement uses the configured daily limit with retry-safe events');
+    await db.query(
+      "update public.room_members set status='active' where room_id=$1 and user_id=any($2::uuid[])",
+      [cid(1), [uid(1), uid(2)]],
+    );
+    await scalar('select public.recompute_room_state($1)', [cid(1)]);
     const roomCode = await scalar('select code from public.rooms where id=$1', [cid(1)]);
     await user(3);
     await scalar('select public.join_by_code($1)', [roomCode]);

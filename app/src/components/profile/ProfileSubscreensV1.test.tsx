@@ -318,6 +318,19 @@ describe('Profile & Settings Design System v1 subscreens', () => {
         share_meals: 'always',
       }),
     );
+
+    await act(async () => {
+      byId('visibility-toggle-height').props.onValueChange(true);
+    });
+    expect(state.updatePrivacySettings).toHaveBeenLastCalledWith(
+      {},
+      'r1',
+      expect.objectContaining({
+        share_height: true,
+        share_weight_number: true,
+      }),
+    );
+    expect(byId('visibility-toggle-height').props.value).toBe(true);
   });
 
   it('STargets: applies step and water presets and saves updated targets', async () => {

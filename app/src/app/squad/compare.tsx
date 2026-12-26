@@ -73,6 +73,7 @@ export default function CompareScreen() {
   );
 
   const [range, setRange] = useState<CompareRange>('7d');
+  const [pullRefreshing, setPullRefreshing] = useState(false);
   const [scrolledPastHero, setScrolledPastHero] = useState(false);
   const [showRules, setShowRules] = useState(false);
   const [editingTracking, setEditingTracking] = useState(false);
@@ -178,8 +179,11 @@ export default function CompareScreen() {
         ]}
         refreshControl={
           <RefreshControl
-            refreshing={compare.loading}
-            onRefresh={() => void compare.refresh()}
+            refreshing={pullRefreshing}
+            onRefresh={() => {
+              setPullRefreshing(true);
+              void compare.refresh().finally(() => setPullRefreshing(false));
+            }}
             tintColor={colors.apricot}
           />
         }

@@ -1,4 +1,4 @@
-import { invalidateReadCache } from '@/services/readCache';
+import { invalidateReadCache, peekReadCache } from '@/services/readCache';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { generateClientUuid } from '@/services/foodService';
 import { getSupabase } from '@/lib/supabase';
@@ -19,22 +19,25 @@ import {
 import { parseRoomError, RoomServiceError, type RoomSummary } from '@/types/rooms';
 import { squadNameEvents } from '@/services/squadNameService';
 
-export function useRooms() {
-  const [rooms, setRooms] = useState<RoomSummary[]>([]);
-  const [loading, setLoading] = useState(true);
+export function useRooms(userId?: string | null) {
+  const initialRooms = peekReadCache<RoomSummary[]>(userId, 'rooms');
+  const [rooms, setRooms] = useState<RoomSummary[]>(() => initialRooms ?? []);
+  const [loading, setLoading] = useState(!initialRooms);
   const [error, setError] = useState<RoomServiceError | null>(null);
   const revision = useRef(0);
   const confirmedNames = useRef(new Map<string, { name: string }>());
+  const hasLoadedOnce = useRef(Boolean(initialRooms));
 
   const refresh = useCallback(async () => {
     const request = ++revision.current;
     const namesAtStart = new Map(confirmedNames.current);
-    setLoading(true);
+    if (!hasLoadedOnce.current) setLoading(true);
     setError(null);
     try {
       const supabase = getSupabase();
       const data = await listUserRooms(supabase);
-      if (request === revision.current)
+      if (request === revision.current) {
+        hasLoadedOnce.current = true;
         setRooms(
           data.map((room) => {
             const confirmed = confirmedNames.current.get(room.id);
@@ -43,6 +46,7 @@ export function useRooms() {
               : room;
           }),
         );
+      }
     } catch (err: unknown) {
       const serviceErr = err instanceof RoomServiceError ? err : parseRoomError(err);
       if (request === revision.current) setError(serviceErr);

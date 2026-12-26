@@ -31,7 +31,9 @@ export default function ProfileEditScreen() {
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/me'))}
         />
         {isLoading ? (
-          <ActivityIndicator accessibilityLabel={t('common.loading')} />
+          <Text variant="body" color="textLo">
+            {t('common.loading')}
+          </Text>
         ) : (
           <>
             <Text accessibilityRole="alert">{t('profileEdit.profileError')}</Text>

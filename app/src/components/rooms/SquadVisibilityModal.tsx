@@ -4,6 +4,12 @@ import { Button, Sheet, Text } from '@calipartner/ui';
 import { Text as Label, colors, space, layout, borders } from '@calipartner/ui/v1';
 import { useBrowserModalBack } from '@/hooks/useBrowserModalBack';
 import {
+  getPartnerPrivacySettings,
+  PARTNER_PRIVACY_KEYS,
+  setPartnerPrivacySettings,
+  type PartnerPrivacySettings,
+} from '@/services/partnerProfileService';
+import {
   getSquadVisibility,
   setSquadVisibility,
   type SquadVisibility,
@@ -57,6 +63,7 @@ export function SquadVisibilityControls({
   active.current = scope;
   const pending = useRef(false);
   const [settings, setSettings] = useState<SquadVisibility | null>(null),
+    [partnerSettings, setPartnerSettings] = useState<PartnerPrivacySettings | null>(null),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(false),
     [retry, setRetry] = useState(0),
@@ -68,13 +75,22 @@ export function SquadVisibilityControls({
     setSaving(false);
     setLoading(true);
     setSettings(null);
+    setPartnerSettings(null);
     setError(false);
-    void getSquadVisibility(roomId)
+    void getPartnerPrivacySettings(roomId)
       .then((data) => {
-        if (current) setSettings(data);
+        if (!current) return;
+        setPartnerSettings(data);
+        setSettings({ share_weight: data.share_weight, share_height: data.share_height });
       })
-      .catch(() => {
-        if (current) setError(true);
+      .catch(async () => {
+        // Fallback to legacy height/weight RPC if new migration is not yet applied live.
+        try {
+          const legacy = await getSquadVisibility(roomId);
+          if (current) setSettings(legacy);
+        } catch {
+          if (current) setError(true);
+        }
       })
       .finally(() => {
         if (current) setLoading(false);
@@ -90,7 +106,30 @@ export function SquadVisibilityControls({
     setError(false);
     try {
       const saved = await setSquadVisibility(roomId, next);
-      if (active.current === scope) setSettings(saved);
+      if (active.current === scope) {
+        setSettings(saved);
+        setPartnerSettings((prev) => (prev ? { ...prev, ...saved } : prev));
+      }
+    } catch {
+      if (active.current === scope) setError(true);
+    } finally {
+      if (active.current === scope) {
+        pending.current = false;
+        setSaving(false);
+      }
+    }
+  };
+  const changePartnerSetting = async (key: keyof PartnerPrivacySettings, value: boolean) => {
+    if (pending.current || !partnerSettings) return;
+    pending.current = true;
+    setSaving(true);
+    setError(false);
+    try {
+      const saved = await setPartnerPrivacySettings(roomId, { [key]: value });
+      if (active.current === scope) {
+        setPartnerSettings(saved);
+        setSettings({ share_weight: saved.share_weight, share_height: saved.share_height });
+      }
     } catch {
       if (active.current === scope) setError(true);
     } finally {
@@ -147,6 +186,41 @@ export function SquadVisibilityControls({
               </View>
             );
           })}
+          {partnerSettings
+            ? PARTNER_PRIVACY_KEYS.map((item) => (
+                <View
+                  key={item.key}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    minHeight: layout.minTouchTarget + 12,
+                    paddingVertical: space.xs,
+                    gap: space.md,
+                    borderTopWidth: borders.width,
+                    borderTopColor: colors.hairline,
+                  }}
+                >
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Label variant="body" color="textHi">
+                      {item.label}
+                    </Label>
+                    <Label variant="micro" color="textLo">
+                      {item.description}
+                    </Label>
+                  </View>
+                  <Switch
+                    value={partnerSettings[item.key]}
+                    disabled={saving}
+                    accessibilityLabel={item.label}
+                    accessibilityState={{ checked: partnerSettings[item.key], disabled: saving }}
+                    testID={'squad-privacy-' + item.key}
+                    trackColor={{ false: colors.hairlineLit, true: colors.apricot }}
+                    thumbColor={partnerSettings[item.key] ? colors.onBrand : colors.textHi}
+                    onValueChange={(value) => void changePartnerSetting(item.key, value)}
+                  />
+                </View>
+              ))
+            : null}
         </>
       )}
     </>

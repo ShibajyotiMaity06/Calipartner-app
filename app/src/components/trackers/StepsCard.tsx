@@ -170,14 +170,8 @@ export function StepsCard({ selectedDate, testID = 'steps-card' }: StepsCardProp
           {t('common.errorBody')}
         </Text>
       )}
-      {/* Loading State */}
-      {loading ? (
-        <View style={styles.loadingContainer} testID="steps-loading-state">
-          <ActivityIndicator size="small" color={dark.apricot} />
-          <Text style={styles.loadingText}>{t('common.loading')}</Text>
-        </View>
-      ) : (
-        <>
+      {/* Render step card structure immediately with 0 defaults while loading */}
+      <>
           {/* E03 Big Arc / Progress Ring Presentation */}
           <View
             style={styles.heroSection}
@@ -385,7 +379,6 @@ export function StepsCard({ selectedDate, testID = 'steps-card' }: StepsCardProp
             )}
           </View>
         </>
-      )}
 
       {/* Manual Steps Modal */}
       {Platform.OS === 'web' && manualModalVisible && (

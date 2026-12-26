@@ -31,7 +31,6 @@ import {
   radius as v1Radius,
   space as v1Space,
 } from '@calipartner/ui/v1';
-import { LoadingState } from '@/components/LoadingState';
 import { CaloriesDetailSheet } from '@/components/diary/CaloriesDetailSheet';
 import { CopyMealModal } from '@/components/diary/CopyMealModal';
 import { DatePickerSheet } from '@/components/diary/DatePickerSheet';
@@ -117,7 +116,9 @@ export default function TodayScreen() {
     refresh: refreshTargets,
     updateDailyGoals,
   } = useTargets();
-  const { rooms, loading: roomsLoading, error: roomsError, refresh: refreshRooms } = useRooms();
+  const { rooms, loading: roomsLoading, error: roomsError, refresh: refreshRooms } = useRooms(
+    user?.id,
+  );
 
   const todayDate = getLocalDateString(
     new Date(),
@@ -126,10 +127,6 @@ export default function TodayScreen() {
   const [selectedDate, setSelectedDate] = useState(todayDate);
 
   const { daySummary, loading: diaryLoading, error: diaryError, refresh } = useDiary(selectedDate);
-  const [loadedDiaryDate, setLoadedDiaryDate] = useState<string | null>(null);
-  useEffect(() => {
-    if (!diaryLoading && !diaryError) setLoadedDiaryDate(selectedDate);
-  }, [diaryLoading, diaryError, selectedDate]);
   const { editEntry } = useEditEntry();
   const { deleteEntry } = useDeleteEntry();
 
@@ -146,14 +143,21 @@ export default function TodayScreen() {
   const refreshWater = water.refresh;
   const refreshWorkouts = workouts.refresh;
 
-  const handlePullRefresh = useCallback(async () => {
-    await Promise.all([
-      refresh(),
-      refreshSteps(),
-      refreshRooms(),
-      refreshWater(),
-      refreshWorkouts(),
-    ]);
+  const [pullRefreshing, setPullRefreshing] = useState(false);
+
+  const handlePullRefresh = useCallback(async (isPullGesture = false) => {
+    if (isPullGesture) setPullRefreshing(true);
+    try {
+      await Promise.all([
+        refresh(),
+        refreshSteps(),
+        refreshRooms(),
+        refreshWater(),
+        refreshWorkouts(),
+      ]);
+    } finally {
+      if (isPullGesture) setPullRefreshing(false);
+    }
   }, [refresh, refreshSteps, refreshRooms, refreshWater, refreshWorkouts]);
 
   useEffect(() => {
@@ -364,8 +368,8 @@ export default function TodayScreen() {
         scrollEventThrottle={16}
         refreshControl={
           <RefreshControl
-            refreshing={diaryLoading}
-            onRefresh={() => void handlePullRefresh()}
+            refreshing={pullRefreshing}
+            onRefresh={() => void handlePullRefresh(true)}
             tintColor={v1Colors.apricot}
           />
         }
@@ -524,30 +528,24 @@ export default function TodayScreen() {
             </View>
           </View>
 
-          {diaryLoading && loadedDiaryDate !== selectedDate ? (
-            <View style={styles.loadingBox}>
-              <LoadingState />
-            </View>
-          ) : (
-            <View style={styles.mealsContainer} testID="meals-section">
-              {MEAL_SECTIONS.map((sec) => (
-                <TodayMealRowV1
-                  key={sec}
-                  section={sec}
-                  summary={daySummary.sections[sec]}
-                  suggested={currentSuggestedMeal === sec}
-                  onPress={() => setInspectingSection(sec)}
-                  onAdd={() => setActiveLogSection(sec)}
-                />
-              ))}
-              <RepeatYesterdayMeals
-                key={selectedDate}
-                localDate={selectedDate}
-                variant="v1"
-                remainingCalories={caloriesLeft}
+          <View style={styles.mealsContainer} testID="meals-section">
+            {MEAL_SECTIONS.map((sec) => (
+              <TodayMealRowV1
+                key={sec}
+                section={sec}
+                summary={daySummary.sections[sec]}
+                suggested={currentSuggestedMeal === sec}
+                onPress={() => setInspectingSection(sec)}
+                onAdd={() => setActiveLogSection(sec)}
               />
-            </View>
-          )}
+            ))}
+            <RepeatYesterdayMeals
+              key={selectedDate}
+              localDate={selectedDate}
+              variant="v1"
+              remainingCalories={caloriesLeft}
+            />
+          </View>
         </View>
 
         {isToday && !workouts.loading && !workouts.error ? (

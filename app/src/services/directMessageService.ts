@@ -26,6 +26,7 @@ export type DirectThreadDetail = {
   thread_id: string;
   matched_via: 'partner_finder' | 'username' | 'squad';
   created_at: string;
+  partner_last_read_at?: string | null;
   partner: {
     id: string;
     nickname: string;

@@ -1,5 +1,5 @@
 import React from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { ProgramEnrollment, GeneratedPlanDay, GeneratedWorkoutPlan } from '@calipartner/core';
 import {
@@ -124,11 +124,6 @@ export function WorkoutStartV1Screen({
           </Card>
         ) : null}
 
-        {loading && !draft && programs.length === 0 ? (
-          <View style={styles.loadingBox}>
-            <ActivityIndicator color={colors.apricot} />
-          </View>
-        ) : null}
         {draft ? (
           <Card variant="highlight" style={styles.planHeroCard} testID="workout-draft">
             <Text variant="eyebrow" color="textLo">

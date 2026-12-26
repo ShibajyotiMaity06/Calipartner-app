@@ -158,14 +158,8 @@ export function WaterCard({ selectedDate, testID = 'water-card' }: WaterCardProp
         </View>
       </View>
 
-      {/* Loading state */}
-      {loading ? (
-        <View style={styles.loadingContainer} testID="water-loading-state">
-          <ActivityIndicator size="small" color={dark.waterInk} />
-          <Text style={styles.loadingText}>{t('common.loading')}</Text>
-        </View>
-      ) : (
-        <>
+      {/* Render water card structure immediately with 0 defaults while loading */}
+      <>
           {/* E01 Visual: Large Bottle Representation with Fill Level */}
           <View
             style={styles.visualContainer}
@@ -383,7 +377,6 @@ export function WaterCard({ selectedDate, testID = 'water-card' }: WaterCardProp
             />
           </View>
         </>
-      )}
 
       {/* E02 Settings Sheet */}
       {settingsSheetVisible && (

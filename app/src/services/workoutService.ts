@@ -15,6 +15,7 @@ import {
   type WorkoutWithDetails,
 } from '@calipartner/core';
 import { saveRemote, type LocalDb } from './accountDataService';
+import { generateClientUuid } from './foodService';
 
 export interface CreateWorkoutInput {
   userId: string;
@@ -68,7 +69,7 @@ export interface UpdateSetInput {
 
 export async function createWorkout(db: LocalDb, input: CreateWorkoutInput): Promise<Workout> {
   return withOnlineSave(db, async (db) => {
-    const id = crypto.randomUUID();
+    const id = generateClientUuid();
     const now = new Date().toISOString();
     const duration = input.durationMinutes ?? 0;
 
@@ -255,7 +256,7 @@ export async function addExerciseToWorkout(
       order = (maxOrderRow?.max_order ?? 0) + 1;
     }
 
-    const id = crypto.randomUUID();
+    const id = generateClientUuid();
     const now = new Date().toISOString();
 
     const we: WorkoutExercise = {
@@ -401,7 +402,7 @@ export async function addSetToExercise(
     );
     const setNumber = (maxSetRow?.max_set ?? 0) + 1;
 
-    const id = crypto.randomUUID();
+    const id = generateClientUuid();
     const now = new Date().toISOString();
 
     const ws: WorkoutSet = {
@@ -942,7 +943,7 @@ export async function startWorkoutTimer(
   workoutId?: string | null,
   startTime?: Date,
 ): Promise<WorkoutTimerState> {
-  const id = crypto.randomUUID();
+  const id = generateClientUuid();
   const now = (startTime ?? new Date()).toISOString();
 
   // Clear any existing active timer
@@ -1215,7 +1216,7 @@ export async function createCustomExercise(
   userId: string,
 ): Promise<Exercise> {
   return withOnlineSave(db, async (db) => {
-    const id = input.id ?? crypto.randomUUID();
+    const id = input.id ?? generateClientUuid();
     const now = new Date().toISOString();
 
     const ex: Exercise = {

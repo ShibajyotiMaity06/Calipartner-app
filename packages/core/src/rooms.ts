@@ -20,6 +20,7 @@ export const DEFAULT_PRIVACY_SETTINGS: RoomPrivacySettings = Object.freeze({
   share_workout_details: false,
   share_calories_macros: false,
   share_meals: 'never',
+  share_height: false,
   share_weight_number: false,
   share_weight_progress: false,
   share_fasting: false,
@@ -57,6 +58,7 @@ export function sanitizePrivacySettings(
     share_calories_macros:
       input.share_calories_macros ?? DEFAULT_PRIVACY_SETTINGS.share_calories_macros,
     share_meals: meals,
+    share_height: input.share_height ?? DEFAULT_PRIVACY_SETTINGS.share_height,
     share_weight_number: input.share_weight_number ?? DEFAULT_PRIVACY_SETTINGS.share_weight_number,
     share_weight_progress:
       input.share_weight_progress ?? DEFAULT_PRIVACY_SETTINGS.share_weight_progress,
@@ -65,8 +67,8 @@ export function sanitizePrivacySettings(
 }
 
 export const ROOM_TIER_CAPS: Record<RoomTier, number> = Object.freeze({
-  free: 1,
-  basic: 2,
+  free: 20,
+  basic: 20,
   plus: 20,
   pro: 20,
   community: 20,
