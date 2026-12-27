@@ -114,7 +114,7 @@ export async function handleVoiceTranscribe(
     }
     const userId = userData.user.id;
 
-    // Gate on active Pro entitlement, consent & dedicated 400/month voice quota.
+    // Gate on active Pro entitlement, consent & dedicated 1000/month voice quota.
     const { data: accessRaw, error: accessErr } = await adminClient.rpc('ai_monthly_access', {
       p_user_id: userId,
       p_feature: 'voice_transcribe',
@@ -210,7 +210,7 @@ export async function handleVoiceTranscribe(
       );
     }
 
-    // Count this transcription toward the 400/month voice_transcribe quota (idempotent via lease).
+    // Count this transcription toward the 1000/month voice_transcribe quota (idempotent via lease).
     const requestId = crypto.randomUUID();
     const digest = await crypto.subtle.digest(
       'SHA-256',

@@ -180,6 +180,36 @@ describe('HomeCommandBarV1', () => {
     expect(byId('home-command-status').props.children).toContain('Workouts · 12 Dec 2026');
   });
 
+  it('routes coaching and app-guide questions seamlessly to AI Coach without Quick Note', async () => {
+    const onOpenQuickNote = vi.fn();
+    const onExecuteCommand = vi.fn();
+    mocks.runAppCommand.mockResolvedValue({
+      command: { action: 'ask_coach', prompt: 'How do I toggle off steps on Your day?' },
+      label: 'AI coach',
+    });
+
+    await act(async () => {
+      tree = create(
+        <HomeCommandBarV1
+          todayDate="2026-12-27"
+          onOpenQuickNote={onOpenQuickNote}
+          onExecuteCommand={onExecuteCommand}
+        />,
+      );
+    });
+
+    await act(async () =>
+      byId('home-command-input').props.onChangeText('How do I toggle off steps on Your day?'),
+    );
+    await act(async () => byId('home-command-send-btn').props.onPress());
+
+    expect(onExecuteCommand).toHaveBeenCalledWith(
+      { action: 'ask_coach', prompt: 'How do I toggle off steps on Your day?' },
+      'AI coach',
+    );
+    expect(onOpenQuickNote).not.toHaveBeenCalled();
+  });
+
   it('opens paywall when a free user tries to run an app command', async () => {
     mocks.isPro = false;
     const onExecuteCommand = vi.fn();

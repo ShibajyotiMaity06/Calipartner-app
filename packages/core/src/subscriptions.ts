@@ -200,7 +200,7 @@ export const PRICING_PLANS = Object.freeze({
     aiScansPerMonth: 130,
     aiFreeTasteScans: 0,
     aiCoachMessagesPerMonth: 180,
-    voiceNotesPerMonth: 400,
+    voiceNotesPerMonth: 1000,
   },
 });
 

@@ -584,10 +584,10 @@ describe('Screens 26–28 Design System v1 Today & Log sheet', () => {
     expect(tree.root.findAllByProps({ testID: 'log-tile-fast' })).toHaveLength(0);
     expect(tree.root.findAllByProps({ testID: 'log-tile-post' })).toHaveLength(0);
 
-    // Barcode is free (no PRO badge); Scan meal, Voice note, and Ask your coach show PRO badges
+    // Barcode is free (no PRO badge); only Scan meal and Voice note show PRO badges (Coach lives in Home bar)
     expect(byId('log-tile-scan').findAllByType('Badge' as React.ElementType)).toHaveLength(0);
-    expect(byId('today-coach-card')).toBeTruthy();
-    expect(tree.root.findAllByType('Badge' as React.ElementType)).toHaveLength(3);
+    expect(tree.root.findAllByProps({ testID: 'today-coach-card' })).toHaveLength(0);
+    expect(tree.root.findAllByType('Badge' as React.ElementType)).toHaveLength(2);
 
     // Switch meal section dropdown to Breakfast and close menu
     await act(async () => byId('log-meal-section-picker').props.onPress());

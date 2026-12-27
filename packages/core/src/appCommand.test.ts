@@ -70,7 +70,18 @@ describe('appCommand core parser and validator', () => {
     });
   });
 
-  it('supports log_note fallback and builds system prompt with date and timezone', () => {
+  it('supports ask_coach and log_note fallbacks and builds system prompt with date and timezone', () => {
+    expect(
+      parseAndValidateAppCommandOutput(
+        '{"action":"ask_coach","prompt":"What should I eat for dinner with 400 kcal left?"}',
+      ),
+    ).toEqual({
+      command: {
+        action: 'ask_coach',
+        prompt: 'What should I eat for dinner with 400 kcal left?',
+      },
+      label: 'AI coach',
+    });
     const parsed = parseAndValidateAppCommandOutput(
       '{"action":"log_note","note_text":"500 ml water"}',
     );

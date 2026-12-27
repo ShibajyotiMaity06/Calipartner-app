@@ -1273,7 +1273,7 @@ export const en = {
     askCoachSubtitle: 'Meal feedback, plans and answers',
     coachUnlockedLabel: 'Open AI coach',
     commandPlaceholder: 'Ask, open, or say "log ..."',
-    commandHint: 'Say "log ..." to record, or ask to open any screen',
+    commandHint: 'Say "log ..." to record, ask anything, or open any screen',
     commandListening: 'Listening · {time}',
     commandTranscribing: 'Transcribing',
     commandRunning: 'Opening',

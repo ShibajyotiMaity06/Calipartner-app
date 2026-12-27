@@ -349,6 +349,13 @@ export default function TodayScreen() {
           if (isPro) router.push('/coach' as Href);
           else setCoachLockedOpen(true);
           return;
+        case 'ask_coach':
+          if (isPro) {
+            router.push({ pathname: '/coach', params: { prompt: command.prompt } } as Href);
+          } else {
+            setCoachLockedOpen(true);
+          }
+          return;
         case 'open_profile':
           router.push('/(tabs)/me' as Href);
           return;

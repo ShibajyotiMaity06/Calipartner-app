@@ -15,6 +15,7 @@ export type AppCommandAction =
   | { action: 'open_squad'; tab?: SquadCommandTab }
   | { action: 'open_chat'; tab?: ChatCommandTab }
   | { action: 'open_coach' }
+  | { action: 'ask_coach'; prompt: string }
   | { action: 'open_profile' }
   | { action: 'open_settings' }
   | { action: 'open_water' }
@@ -136,6 +137,7 @@ export function formatAppCommandLabel(command: AppCommandAction): string {
     case 'open_chat':
       return command.tab === 'squads' ? 'Chat · Squad' : 'Chat · Personal';
     case 'open_coach':
+    case 'ask_coach':
       return 'AI coach';
     case 'open_profile':
       return 'Profile';
@@ -177,22 +179,24 @@ export function buildAppCommandSystemPrompt(params: {
     '3. {"action":"open_progress","tab":"weight|nutrition|workouts|photos|habits","range":"7d|30d|90d|all"} (omit fields not mentioned)',
     '4. {"action":"open_squad","tab":"today|progress|chat|members"} (omit tab if not mentioned)',
     '5. {"action":"open_chat","tab":"squads|direct"}',
-    '6. {"action":"open_coach"}',
-    '7. {"action":"open_profile"}',
-    '8. {"action":"open_settings"}',
-    '9. {"action":"open_water"}',
-    '10. {"action":"open_weight"}',
-    '11. {"action":"open_recipes"}',
-    '12. {"action":"open_weekly_plan"}',
-    '13. {"action":"open_paywall"}',
-    '14. {"action":"open_log_sheet"}',
-    '15. {"action":"open_search"}',
-    '16. {"action":"log_note","note_text":"cleaned entry text"} (ONLY when the user is clearly describing a meal, water, weight, cardio, or workout they want recorded, even if they forgot to say "log")',
-    '17. {"action":"unknown","reason":"short plain hint"} (when the request cannot be mapped to any action above)',
+    '6. {"action":"open_coach"} (when user only wants to open the coach screen without a specific question)',
+    '7. {"action":"ask_coach","prompt":"cleaned user question"} (for ANY question about nutrition, meals, macros, workouts, progress, plateaus, meal ideas, OR how to use/find/walk through features in the CaliPartner app UI)',
+    '8. {"action":"open_profile"}',
+    '9. {"action":"open_settings"}',
+    '10. {"action":"open_water"}',
+    '11. {"action":"open_weight"}',
+    '12. {"action":"open_recipes"}',
+    '13. {"action":"open_weekly_plan"}',
+    '14. {"action":"open_paywall"}',
+    '15. {"action":"open_log_sheet"}',
+    '16. {"action":"open_search"}',
+    '17. {"action":"log_note","note_text":"cleaned entry text"} (ONLY when the user is clearly describing a meal, water, weight, cardio, or workout they want recorded, even if they forgot to say "log")',
+    '18. {"action":"unknown","reason":"short plain hint"} (only when the request is completely unrelated to CaliPartner, fitness, nutrition, or health)',
     'Rules:',
     '- Resolve relative dates ("yesterday", "2 days ago", "last Monday", "today") relative to Current local date.',
     '- Resolve phrases like "12th december 2026" to "2026-12-12".',
     '- If a request asks to view or open past workouts on a date, use open_workouts with view="history" and that date.',
+    '- If a request asks "how do I...", "where is...", "what should I eat...", "am I hitting...", or any coaching or app-guide question, use ask_coach with the full cleaned question.',
     '- Keep reason under 80 characters, calm, plain English, no emoji, no exclamation marks.',
   ].join('\n');
 }
@@ -310,6 +314,11 @@ export function parseAndValidateAppCommandOutput(
     case 'open_search':
       command = { action: obj.action };
       break;
+    case 'ask_coach': {
+      const prompt = sanitizeText(obj.prompt || fallbackText, MAX_APP_COMMAND_CHARS);
+      command = prompt ? { action: 'ask_coach', prompt } : { action: 'open_coach' };
+      break;
+    }
     case 'log_note': {
       const cleaned = sanitizeText(obj.note_text || fallbackText, MAX_APP_COMMAND_CHARS);
       command = cleaned

@@ -54,11 +54,18 @@ const log = createLogger('CoachChatView');
 export interface CoachChatViewProps {
   onBack?: () => void;
   initialConversationId?: string;
+  initialPrompt?: string;
+  onInitialPromptConsumed?: () => void;
 }
 
 const MAX_CHAR_COUNT = 1000;
 
-export function CoachChatView({ onBack, initialConversationId }: CoachChatViewProps) {
+export function CoachChatView({
+  onBack,
+  initialConversationId,
+  initialPrompt,
+  onInitialPromptConsumed,
+}: CoachChatViewProps) {
   const insets = useSafeAreaInsets();
   const themeState = useTheme() as { reduceTransparency?: boolean } | undefined;
   const isGlassMenu = !themeState?.reduceTransparency;
@@ -269,6 +276,32 @@ export function CoachChatView({ onBack, initialConversationId }: CoachChatViewPr
       setRequestError,
     ],
   );
+
+  const autoSentPromptRef = useRef<string | null>(null);
+  useEffect(() => {
+    const clean = initialPrompt?.trim();
+    if (!clean || autoSentPromptRef.current === clean) return;
+    if (subLoading || !isPro || isOffline || sendingRef.current || isDailyLimitReached) return;
+    autoSentPromptRef.current = clean;
+    onInitialPromptConsumed?.();
+    if (!hasConsent) {
+      setInputText(clean);
+      setShowConsentModal(true);
+      return;
+    }
+    void handleSendMessage(clean);
+  }, [
+    handleSendMessage,
+    hasConsent,
+    initialPrompt,
+    isDailyLimitReached,
+    isOffline,
+    isPro,
+    onInitialPromptConsumed,
+    sendingRef,
+    setInputText,
+    subLoading,
+  ]);
 
   // Thumbs feedback
   const handleThumbsUp = (msgId: string) => {
