@@ -314,10 +314,10 @@ describe('Phase 10 Core: Paywall Triggers & Trial Banners (CaliPartner Pricing P
     expect(PRICING_PLANS.plus.trialDays).toBe(0);
 
     expect(PRICING_PLANS.pro.roomCap).toBe(9999);
-    expect(PRICING_PLANS.pro.rawMonthly).toBe(199);
-    expect(PRICING_PLANS.pro.rawAnnual).toBe(999);
-    expect(PRICING_PLANS.pro.usd.rawMonthly).toBe(9.99);
-    expect(PRICING_PLANS.pro.usd.rawAnnual).toBe(49.99);
+    expect(PRICING_PLANS.pro.rawMonthly).toBe(249);
+    expect(PRICING_PLANS.pro.rawAnnual).toBe(1499);
+    expect(PRICING_PLANS.pro.usd.rawMonthly).toBe(10.99);
+    expect(PRICING_PLANS.pro.usd.rawAnnual).toBe(56.99);
     expect(PRICING_PLANS.pro.trialDays).toBe(0);
     expect(PRICING_PLANS.pro.aiScansPerMonth).toBe(130);
     expect(PRICING_PLANS.pro.aiCoachMessagesPerMonth).toBe(180);

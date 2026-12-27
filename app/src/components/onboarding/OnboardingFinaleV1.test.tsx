@@ -118,20 +118,20 @@ vi.mock('@/services/subscriptionPackages', () => ({
       identifier: `pro_${duration}`,
       price:
         duration === 'annual'
-          ? 999
+          ? 1499
           : duration === 'semiannual'
-            ? 699
+            ? 999
             : duration === 'quarterly'
-              ? 449
-              : 199,
+              ? 599
+              : 249,
       priceString:
         duration === 'annual'
-          ? '₹999'
+          ? '₹1,499'
           : duration === 'semiannual'
-            ? '₹699'
+            ? '₹999'
             : duration === 'quarterly'
-              ? '₹449'
-              : '₹199',
+              ? '₹599'
+              : '₹249',
       currencyCode: 'INR',
     },
   }),

@@ -118,6 +118,7 @@ vi.mock('@calipartner/ui/v1', async () => {
     InfoCircleIcon: 'InfoCircleIcon',
     LinkButton: 'LinkButton',
     LockIcon: 'LockIcon',
+    MicIcon: 'MicIcon',
     MoonIcon: 'MoonIcon',
     PlusIcon: 'PlusIcon',
     PrimaryButton: 'PrimaryButton',
@@ -266,6 +267,7 @@ vi.mock('@/components/cardio/CardioTrackerModal', () => ({
   CardioTrackerModal: 'CardioTrackerModal',
 }));
 vi.mock('@/components/diary/DescribeMealModal', () => ({ DescribeMealModal: 'DescribeMealModal' }));
+vi.mock('@/components/diary/QuickNoteModal', () => ({ QuickNoteModal: 'QuickNoteModal' }));
 vi.mock('@/components/diary/FoodLogModal', () => ({ FoodLogModal: 'FoodLogModal' }));
 vi.mock('@calipartner/ui', () => ({
   Text: 'Text',
@@ -555,7 +557,8 @@ describe('Screens 26–28 Design System v1 Today & Log sheet', () => {
     );
     expect(byId('log-search-foods')).toBeTruthy();
     expect(byId('log-tile-photo')).toBeTruthy();
-    expect(byId('log-tile-describe')).toBeTruthy();
+    expect(byId('log-tile-quick-note')).toBeTruthy();
+    expect(tree.root.findAllByProps({ testID: 'log-tile-describe' })).toHaveLength(0);
     expect(byId('log-tile-scan')).toBeTruthy();
     expect(byId('log-tile-saved')).toBeTruthy();
     expect(byId('log-tile-recent')).toBeTruthy();
@@ -566,7 +569,7 @@ describe('Screens 26–28 Design System v1 Today & Log sheet', () => {
     expect(tree.root.findAllByProps({ testID: 'log-tile-fast' })).toHaveLength(0);
     expect(tree.root.findAllByProps({ testID: 'log-tile-post' })).toHaveLength(0);
 
-    // Barcode is free (no PRO badge); only Scan meal and Describe show PRO badges
+    // Barcode is free (no PRO badge); only Scan meal and Voice note show PRO badges
     expect(byId('log-tile-scan').findAllByType('Badge' as React.ElementType)).toHaveLength(0);
     expect(tree.root.findAllByType('Badge' as React.ElementType)).toHaveLength(2);
 
@@ -587,20 +590,20 @@ describe('Screens 26–28 Design System v1 Today & Log sheet', () => {
     expect(mocks.emitDiaryChange).toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
 
-    // Return to picker and open Describe flow
+    // Return to picker and open Quick Note flow
     await act(async () => photoModal.props.onClose());
-    const describeModal = tree.root.findAllByType('DescribeMealModal' as React.ElementType);
-    expect(describeModal).toHaveLength(0);
-    await act(async () => byId('log-tile-describe').props.onPress());
-    const activeDescribe = tree.root.findByType('DescribeMealModal' as React.ElementType);
-    expect(activeDescribe).toBeTruthy();
+    const noteModal = tree.root.findAllByType('QuickNoteModal' as React.ElementType);
+    expect(noteModal).toHaveLength(0);
+    await act(async () => byId('log-tile-quick-note').props.onPress());
+    const activeNote = tree.root.findByType('QuickNoteModal' as React.ElementType);
+    expect(activeNote).toBeTruthy();
 
-    // Logging from describe notifies listeners without closing the entire Log sheet
-    await act(async () => activeDescribe.props.onLogged());
+    // Logging from quick note notifies listeners without closing the entire Log sheet
+    await act(async () => activeNote.props.onLogged());
     expect(onClose).not.toHaveBeenCalled();
 
     // Return to picker and open Saved -> mounts FoodLogModal with initialTab="favorites" (never Recipes)
-    await act(async () => activeDescribe.props.onClose());
+    await act(async () => activeNote.props.onClose());
     await act(async () => byId('log-tile-saved').props.onPress());
     const savedModal = tree.root.findByType('FoodLogModal' as React.ElementType);
     expect(savedModal.props.initialTab).toBe('favorites');

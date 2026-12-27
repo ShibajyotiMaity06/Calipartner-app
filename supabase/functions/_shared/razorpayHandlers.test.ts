@@ -156,10 +156,10 @@ function setup(
           plus_annual: 149900,
           plus_semiannual: 99900,
           plus_quarterly: 59900,
-          pro_monthly: 19900,
-          pro_annual: 99900,
-          pro_semiannual: 69900,
-          pro_quarterly: 44900,
+          pro_monthly: 24900,
+          pro_annual: 149900,
+          pro_semiannual: 99900,
+          pro_quarterly: 59900,
         };
         return {
           id: plans[key],
@@ -248,10 +248,10 @@ Deno.test(
     const result = await handleRazorpayCheckout(request({ action: 'catalog' }), () => state.config);
     assert.equal(result.status, 200);
     assert.deepEqual((await result.json()).products, [
-      { key: 'pro_annual', currency: 'INR', amount: 999, trialDays: 0 },
-      { key: 'pro_semiannual', currency: 'INR', amount: 699, trialDays: 0 },
-      { key: 'pro_quarterly', currency: 'INR', amount: 449, trialDays: 0 },
-      { key: 'pro_monthly', currency: 'INR', amount: 199, trialDays: 0 },
+      { key: 'pro_annual', currency: 'INR', amount: 1499, trialDays: 0 },
+      { key: 'pro_semiannual', currency: 'INR', amount: 999, trialDays: 0 },
+      { key: 'pro_quarterly', currency: 'INR', amount: 599, trialDays: 0 },
+      { key: 'pro_monthly', currency: 'INR', amount: 249, trialDays: 0 },
     ]);
     const bad = setup({ wrongPrice: true });
     assert.equal(

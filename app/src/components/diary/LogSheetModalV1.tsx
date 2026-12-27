@@ -16,7 +16,6 @@ import {
   CloseIcon,
   DropletIcon,
   DumbbellIcon,
-  EditIcon,
   HistoryClockIcon,
   IconButton,
   LinkButton,
@@ -351,39 +350,21 @@ export function LogSheetModalV1({
               </View>
             </Pressable>
 
-            {/* Right 2x2 Food grid */}
+            {/* Right Food grid (Barcode top, Saved + Recent below) */}
             <View style={[styles.rightBentoCol, narrow && styles.stackedFood]}>
               <View style={styles.rightBentoRow}>
-                <Pressable
-                  onPress={() => openFlow('describe')}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('homeV1.describe')}
-                  style={({ pressed }) => [
-                    styles.compactTile,
-                    pressed ? styles.pressedSurface : null,
-                  ]}
-                  testID="log-tile-describe"
-                >
-                  <View style={styles.tileTopRow}>
-                    <EditIcon size={16} color={colors.textHi} />
-                    <Badge variant="pro" label={t('onboardingV1.paywallColPro')} mini />
-                  </View>
-                  <Text variant="label" color="textHi" style={styles.compactTileLabel}>
-                    {t('homeV1.describe')}
-                  </Text>
-                </Pressable>
-
                 <Pressable
                   onPress={() => openFlow('scan')}
                   accessibilityRole="button"
                   accessibilityLabel={t('homeV1.barcode')}
                   style={({ pressed }) => [
                     styles.compactTile,
+                    styles.barcodeRowTile,
                     pressed ? styles.pressedSurface : null,
                   ]}
                   testID="log-tile-scan"
                 >
-                  <BarcodeIcon size={17} color={colors.textMid} />
+                  <BarcodeIcon size={18} color={colors.textMid} />
                   <Text variant="label" color="textHi" style={styles.compactTileLabel}>
                     {t('homeV1.barcode')}
                   </Text>
@@ -855,6 +836,13 @@ const styles = StyleSheet.create({
   compactTileLabel: {
     fontSize: 13,
     lineHeight: 16,
+  },
+  barcodeRowTile: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+    gap: space.sm,
+    paddingHorizontal: space.md,
   },
   trackStrip: {
     flexWrap: 'wrap',

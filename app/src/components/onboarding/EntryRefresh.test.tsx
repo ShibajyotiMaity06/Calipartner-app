@@ -141,7 +141,7 @@ const products = (currency: string) =>
   ['pro_semiannual', 'pro_annual', 'pro_quarterly'].map((key, index) => ({
     key,
     currency,
-    amount: (currency === 'INR' ? [699, 999, 449] : [32.99, 49.99, 18.99])[index],
+    amount: (currency === 'INR' ? [999, 1499, 599] : [36.99, 56.99, 20.99])[index],
     trialDays: 0,
   }));
 it('shows prepared onboarding prices immediately without a loading-prices message', async () => {
@@ -153,7 +153,7 @@ it('shows prepared onboarding prices immediately without a loading-prices messag
   expect(tree!.root.findAllByProps({ testID: 'onboarding-pricing-placeholder' })).toHaveLength(0);
   expect(
     tree!.root.findByProps({ testID: 'onboarding-semiannual-price' }).props.children.join(''),
-  ).toContain('699');
+  ).toContain('999');
   expect(JSON.stringify(tree!.toJSON())).not.toContain('Loading prices');
 });
 it('uses a price placeholder while an unprepared request is still pending', async () => {
@@ -173,7 +173,7 @@ it.each(['INR', 'USD'])(
     await act(async () => {
       tree = create(<PremiumStep onContinue={proceed} onSkip={skip} />);
     });
-    expect(JSON.stringify(tree!.toJSON())).toContain(currency === 'INR' ? '₹699' : '$32.99');
+    expect(JSON.stringify(tree!.toJSON())).toContain(currency === 'INR' ? '₹999' : '$36.99');
     expect(tree!.root.findAllByProps({ testID: 'onboarding-plan-plus' })).toHaveLength(0);
     expect(tree!.root.findByProps({ testID: 'onboarding-quarterly-price' })).toBeDefined();
     expect(tree!.root.findByProps({ testID: 'btn-onboarding-next' }).props.label).toBe(

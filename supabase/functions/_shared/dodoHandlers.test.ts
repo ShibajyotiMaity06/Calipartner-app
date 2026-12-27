@@ -34,7 +34,7 @@ function setup(existing = true, badCurrency = false, country = 'US') {
           price: {
             type: 'recurring_price',
             currency: id === 'pdt_usd' || badCurrency ? 'USD' : 'INR',
-            price: id === 'pdt_usd' && !badCurrency ? 4999 : 249900,
+            price: id === 'pdt_usd' && !badCurrency ? 5699 : 149900,
             payment_frequency_count: 1,
             payment_frequency_interval: 'Year',
             trial_period_days: 0,

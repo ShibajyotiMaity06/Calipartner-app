@@ -27,7 +27,7 @@ describe('Individual subscription security boundaries', () => {
   });
   it('retains prices and existing Pro allowances', () => {
     expect(PRICING_PLANS.plus.rawMonthly).toBe(249);
-    expect(PRICING_PLANS.pro.rawAnnual).toBe(999);
+    expect(PRICING_PLANS.pro.rawAnnual).toBe(1499);
     expect(PRICING_PLANS.pro.aiCoachMessagesPerMonth).toBe(180);
     expect(PRICING_PLANS.pro.aiScansPerMonth).toBe(130);
     expect(PRICING_PLANS.pro.trialDays).toBe(0);
