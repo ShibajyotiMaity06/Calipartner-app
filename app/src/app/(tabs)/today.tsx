@@ -13,6 +13,7 @@ import {
 import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  type AppCommandAction,
   evaluateTrialDayProgress,
   foodFromEntrySnapshot,
   getLocalDateString,
@@ -37,11 +38,14 @@ import { DatePickerSheet } from '@/components/diary/DatePickerSheet';
 import { FoodLogModal } from '@/components/diary/FoodLogModal';
 import { MealDetailSheet } from '@/components/diary/MealDetailSheet';
 import { QuantityModal } from '@/components/diary/QuantityModal';
+import { QuickNoteModal } from '@/components/diary/QuickNoteModal';
 import { RepeatYesterdayMeals } from '@/components/diary/RepeatYesterdayMeals';
 import { CoachLockedSheetV1 } from '@/components/coach/CoachLockedSheetV1';
+import { HomeCommandBarV1 } from '@/components/home/HomeCommandBarV1';
 import { HomeSoftPromptCardV1 } from '@/components/home/SoftPromptV1';
 import { SearchEverythingModal } from '@/components/home/SearchEverythingModal';
 import { WorkoutHubModal } from '@/components/workouts/WorkoutHubModal';
+import type { WorkoutV1InitialScreen } from '@/components/workouts/v1/WorkoutV1Container';
 import { PaywallModal } from '@/components/rooms/PaywallModal';
 import { TrialEndingSheetV1 } from '@/components/rooms/SquadTrialModalsV1';
 import { getSupabase } from '@/lib/supabase';
@@ -52,7 +56,6 @@ import {
   recordSoftPromptDismissed,
 } from '@/services/softPromptService';
 import {
-  TodayCoachCardV1,
   TodayDayCardV1,
   TodayHeaderV1,
   TodayMealRowV1,
@@ -116,9 +119,12 @@ export default function TodayScreen() {
     refresh: refreshTargets,
     updateDailyGoals,
   } = useTargets();
-  const { rooms, loading: roomsLoading, error: roomsError, refresh: refreshRooms } = useRooms(
-    user?.id,
-  );
+  const {
+    rooms,
+    loading: roomsLoading,
+    error: roomsError,
+    refresh: refreshRooms,
+  } = useRooms(user?.id);
 
   const todayDate = getLocalDateString(
     new Date(),
@@ -145,20 +151,23 @@ export default function TodayScreen() {
 
   const [pullRefreshing, setPullRefreshing] = useState(false);
 
-  const handlePullRefresh = useCallback(async (isPullGesture = false) => {
-    if (isPullGesture) setPullRefreshing(true);
-    try {
-      await Promise.all([
-        refresh(),
-        refreshSteps(),
-        refreshRooms(),
-        refreshWater(),
-        refreshWorkouts(),
-      ]);
-    } finally {
-      if (isPullGesture) setPullRefreshing(false);
-    }
-  }, [refresh, refreshSteps, refreshRooms, refreshWater, refreshWorkouts]);
+  const handlePullRefresh = useCallback(
+    async (isPullGesture = false) => {
+      if (isPullGesture) setPullRefreshing(true);
+      try {
+        await Promise.all([
+          refresh(),
+          refreshSteps(),
+          refreshRooms(),
+          refreshWater(),
+          refreshWorkouts(),
+        ]);
+      } finally {
+        if (isPullGesture) setPullRefreshing(false);
+      }
+    },
+    [refresh, refreshSteps, refreshRooms, refreshWater, refreshWorkouts],
+  );
 
   useEffect(() => {
     return diaryEvents.subscribe(() => {
@@ -178,6 +187,11 @@ export default function TodayScreen() {
   const [coachPaywallOpen, setCoachPaywallOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchWorkoutOpen, setSearchWorkoutOpen] = useState(false);
+  const [commandWorkoutOptions, setCommandWorkoutOptions] = useState<{
+    initialScreen?: WorkoutV1InitialScreen;
+    initialHistoryDate?: string;
+  }>({});
+  const [commandQuickNoteText, setCommandQuickNoteText] = useState<string | null>(null);
   const [copyModalState, setCopyModalState] = useState<{
     visible: boolean;
     mode: 'meal' | 'day';
@@ -299,6 +313,79 @@ export default function TodayScreen() {
     };
   }, [homeVisible, user?.id, hostedTrialRoom, hostedTrialProgress?.shouldPromptEndingSoon]);
 
+  const handleExecuteCommand = useCallback(
+    (command: AppCommandAction) => {
+      switch (command.action) {
+        case 'open_workouts':
+          setCommandWorkoutOptions({
+            initialScreen: command.date
+              ? 'history'
+              : command.view === 'today'
+                ? 'start'
+                : (command.view ?? 'start'),
+            initialHistoryDate: command.date,
+          });
+          setSearchWorkoutOpen(true);
+          return;
+        case 'open_diary':
+          if (command.date) setSelectedDate(command.date);
+          if (command.meal_section) setInspectingSection(command.meal_section);
+          return;
+        case 'open_progress': {
+          const qp = new URLSearchParams();
+          if (command.tab) qp.set('tab', command.tab);
+          if (command.range) qp.set('range', command.range);
+          const qs = qp.toString();
+          router.push((qs ? `/(tabs)/progress?${qs}` : '/(tabs)/progress') as Href);
+          return;
+        }
+        case 'open_squad':
+          router.push((command.tab ? `/(tabs)/room?tab=${command.tab}` : '/(tabs)/room') as Href);
+          return;
+        case 'open_chat':
+          router.push((command.tab ? `/(tabs)/chat?tab=${command.tab}` : '/(tabs)/chat') as Href);
+          return;
+        case 'open_coach':
+          if (isPro) router.push('/coach' as Href);
+          else setCoachLockedOpen(true);
+          return;
+        case 'open_profile':
+          router.push('/(tabs)/me' as Href);
+          return;
+        case 'open_settings':
+          router.push('/settings' as Href);
+          return;
+        case 'open_water':
+          setShowWaterModal(true);
+          return;
+        case 'open_weight':
+          router.push('/(tabs)/progress?tab=weight' as Href);
+          return;
+        case 'open_recipes':
+          router.push('/recipes' as Href);
+          return;
+        case 'open_weekly_plan':
+          router.push('/weekly-plan' as Href);
+          return;
+        case 'open_paywall':
+          router.push('/paywall' as Href);
+          return;
+        case 'open_log_sheet':
+          router.push('/(tabs)/log' as Href);
+          return;
+        case 'open_search':
+          setSearchOpen(true);
+          return;
+        case 'log_note':
+          setCommandQuickNoteText(command.note_text);
+          return;
+        case 'unknown':
+          return;
+      }
+    },
+    [isPro, router],
+  );
+
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const next = event.nativeEvent.contentOffset.y >= STICKY_SCROLL_THRESHOLD;
     setScrolledPastHero((prev) => (prev === next ? prev : next));
@@ -412,6 +499,12 @@ export default function TodayScreen() {
           />
         ) : null}
 
+        <HomeCommandBarV1
+          todayDate={todayDate}
+          onOpenQuickNote={(prefill) => setCommandQuickNoteText(prefill)}
+          onExecuteCommand={(command) => handleExecuteCommand(command)}
+        />
+
         <TodayDayCardV1
           eatenCalories={daySummary.totals.calories}
           targetCalories={targetCalories}
@@ -454,17 +547,6 @@ export default function TodayScreen() {
           }
           onQuickAddWater={() => water.addWater(250)}
           onOpenWater={() => setShowWaterModal(true)}
-        />
-
-        <TodayCoachCardV1
-          isPro={isPro}
-          onPress={() => {
-            if (isPro) {
-              router.push('/coach' as Href);
-            } else {
-              setCoachLockedOpen(true);
-            }
-          }}
         />
 
         <TodaySquadCardV1
@@ -724,14 +806,30 @@ export default function TodayScreen() {
         <WorkoutHubModal
           visible
           initialProgramId={linkedProgram}
-          defaultDate={selectedDate}
+          initialScreen={commandWorkoutOptions.initialScreen}
+          initialHistoryDate={commandWorkoutOptions.initialHistoryDate}
+          defaultDate={commandWorkoutOptions.initialHistoryDate ?? selectedDate}
           onClose={() => {
             if (linkedProgram) router.setParams({ workoutProgram: '' });
+            setCommandWorkoutOptions({});
             setSearchWorkoutOpen(false);
             void refreshWorkouts();
           }}
           onSaved={() => {
             void refreshWorkouts();
+          }}
+        />
+      ) : null}
+
+      {commandQuickNoteText !== null ? (
+        <QuickNoteModal
+          visible
+          defaultSection={currentSuggestedMeal}
+          localDate={selectedDate}
+          initialText={commandQuickNoteText}
+          onClose={() => setCommandQuickNoteText(null)}
+          onLogged={() => {
+            void handlePullRefresh();
           }}
         />
       ) : null}

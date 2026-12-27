@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { useFocusEffect, useRouter, type Href } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import {
   Card,
   Input,
@@ -58,13 +58,23 @@ export function MessagesInboxV1Screen(): React.JSX.Element {
 
 function Inbox({ owner, profileInitial }: { owner?: string; profileInitial: string }) {
   const router = useRouter();
+  const params = useLocalSearchParams<{ tab?: string }>();
   const opening = useRef(false);
   const focus = useRef(0);
   const [openingId, setOpeningId] = useState<string | null>(null);
   const [openFailed, setOpenFailed] = useState(false);
   const { rooms, loading: roomsLoading, error: roomsError, refresh } = useRooms();
 
-  const [tab, setTab] = useState<'squads' | 'direct'>('direct');
+  const [tab, setTab] = useState<'squads' | 'direct'>(
+    params.tab === 'squads' ? 'squads' : 'direct',
+  );
+
+  useEffect(() => {
+    if (params.tab === 'squads' || params.tab === 'direct') {
+      setTab(params.tab);
+      router.setParams({ tab: undefined });
+    }
+  }, [params.tab, router]);
   const [searchOpen, setSearchOpen] = useState(true);
   const [query, setQuery] = useState('');
   const [directThreads, setDirectThreads] = useState<DirectThreadSummary[]>([]);

@@ -77,6 +77,7 @@ export interface WorkoutV1ContainerProps {
   defaultDate?: string;
   initialProgramId?: string;
   initialScreen?: WorkoutV1InitialScreen;
+  initialHistoryDate?: string;
   testID?: string;
   onSaved?: (workout: WorkoutWithDetails) => void;
 }
@@ -135,6 +136,7 @@ function WorkoutFlow({
   onClose,
   defaultDate,
   initialScreen = 'start',
+  initialHistoryDate,
   initialProgramId,
   testID = 'workout-v1-container',
   onSaved,
@@ -1070,6 +1072,7 @@ function WorkoutFlow({
         {historyModalOpen ? (
           <WorkoutHistoryCalendarModal
             visible={historyModalOpen}
+            initialDate={initialHistoryDate}
             onClose={() => setHistoryModalOpen(false)}
           />
         ) : null}

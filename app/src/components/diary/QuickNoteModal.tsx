@@ -453,6 +453,7 @@ export interface QuickNoteModalProps {
   visible: boolean;
   defaultSection: MealSection;
   localDate: string;
+  initialText?: string;
   onClose: () => void;
   onLogged?: () => void;
 }
@@ -461,6 +462,7 @@ export function QuickNoteModal({
   visible,
   defaultSection,
   localDate,
+  initialText,
   onClose,
   onLogged,
 }: QuickNoteModalProps): React.JSX.Element {
@@ -490,6 +492,15 @@ export function QuickNoteModal({
   useEffect(() => {
     setMealSection(defaultSection);
   }, [defaultSection]);
+
+  useEffect(() => {
+    if (visible && initialText?.trim()) {
+      setNote(initialText.trim());
+      setParsedItems(null);
+      setExcludedIds({});
+      setError(null);
+    }
+  }, [visible, initialText]);
 
   const handleAiError = useCallback(
     (err: unknown, fallbackKey: string, retry: () => Promise<void>) => {

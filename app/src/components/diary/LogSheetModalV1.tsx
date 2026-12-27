@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useRouter, type Href } from 'expo-router';
 import {
   getMealSectionForTime,
   weightChange,
@@ -34,11 +35,14 @@ import {
   space,
 } from '@calipartner/ui/v1';
 import { CardioTrackerModal } from '@/components/cardio/CardioTrackerModal';
+import { CoachLockedSheetV1 } from '@/components/coach/CoachLockedSheetV1';
 import { DescribeMealModal } from '@/components/diary/DescribeMealModal';
 import { FoodLogModal } from '@/components/diary/FoodLogModal';
 import { QuickAddCaloriesModal } from '@/components/diary/QuickAddCaloriesModal';
 import { QuickNoteModal } from '@/components/diary/QuickNoteModal';
+import { TodayCoachCardV1 } from '@/components/home/TodayV1Components';
 import { RecipeBrowseView } from '@/components/recipes';
+import { PaywallModal } from '@/components/rooms/PaywallModal';
 import { TrackingPreferencesSheet } from '@/components/rooms/TrackingPreferencesSheet';
 import {
   CustomWaterModal,
@@ -52,6 +56,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useBrowserModalBack, closeBrowserModalsThen } from '@/hooks/useBrowserModalBack';
 import { useCurrentLocalDate } from '@/hooks/useCurrentLocalDate';
 import { useAddEntry } from '@/hooks/useFoodEntries';
+import { useSubscription } from '@/hooks/useSubscription';
 import { useTrackingPreferences } from '@/hooks/useTrackingPreferences';
 import { useWater } from '@/hooks/useWater';
 import { useWeight } from '@/hooks/useWeight';
@@ -92,7 +97,10 @@ export function LogSheetModalV1({
   preserveStackWhileHidden = false,
   onClose,
 }: LogSheetModalV1Props): React.JSX.Element {
+  const router = useRouter();
   const { user, profile } = useAuth();
+  const { currentTier, hasActiveAccess, isTrial } = useSubscription();
+  const isPro = currentTier === 'pro' && hasActiveAccess && !isTrial;
   const { localDate: todayDate } = useCurrentLocalDate();
   const tracking = useTrackingPreferences();
 
@@ -102,6 +110,8 @@ export function LogSheetModalV1({
   const [narrow, setNarrow] = useState(false);
   const [mealMenuOpen, setMealMenuOpen] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
+  const [coachLockedOpen, setCoachLockedOpen] = useState(false);
+  const [coachPaywallOpen, setCoachPaywallOpen] = useState(false);
   const [flows, setFlows] = useState<LogFlowState[]>([initialFlow]);
   const [weightHistoryOpen, setWeightHistoryOpen] = useState(false);
   const [editingWeight, setEditingWeight] = useState<WeightLog | null>(null);
@@ -464,8 +474,52 @@ export function LogSheetModalV1({
               </Pressable>
             ))}
           </View>
+
+          {/* ASK YOUR COACH SECTION */}
+          <View style={styles.sectionHeaderRow}>
+            <Text variant="eyebrow" color="textLo">
+              {t('homeV1.coachEyebrow')}
+            </Text>
+          </View>
+          <TodayCoachCardV1
+            isPro={isPro}
+            onPress={() => {
+              if (isPro) {
+                handleCloseAll();
+                router.push('/coach' as Href);
+              } else {
+                setCoachLockedOpen(true);
+              }
+            }}
+          />
         </ScrollView>
       </Sheet>
+
+      <CoachLockedSheetV1
+        visible={coachLockedOpen}
+        onClose={() => setCoachLockedOpen(false)}
+        onSeeAllPlans={() => {
+          setCoachLockedOpen(false);
+          setCoachPaywallOpen(true);
+        }}
+        onUnlocked={() => {
+          setCoachLockedOpen(false);
+          handleCloseAll();
+          router.push('/coach' as Href);
+        }}
+      />
+
+      <PaywallModal
+        visible={coachPaywallOpen && !isPro}
+        preselectedTier="pro"
+        context="coach"
+        onClose={() => setCoachPaywallOpen(false)}
+        onSuccess={() => {
+          setCoachPaywallOpen(false);
+          handleCloseAll();
+          router.push('/coach' as Href);
+        }}
+      />
 
       {customizeOpen ? (
         <TrackingPreferencesSheet

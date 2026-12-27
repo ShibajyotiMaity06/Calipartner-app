@@ -64,6 +64,7 @@ interface WorkoutHistoryCalendarModalProps {
   visible: boolean;
   onClose: () => void;
   onWorkoutSelected?: (workout: WorkoutWithDetails) => void;
+  initialDate?: string;
   testID?: string;
 }
 
@@ -71,13 +72,20 @@ export function WorkoutHistoryCalendarModal({
   visible,
   onClose,
   onWorkoutSelected,
+  initialDate,
   testID = 'workout-history-modal',
 }: WorkoutHistoryCalendarModalProps) {
   const { user } = useAuth();
   const { localDate: todayDate } = useCurrentLocalDate();
   const userId = user?.id ?? 'guest-user';
+  const validInitialDate =
+    typeof initialDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(initialDate)
+      ? initialDate
+      : undefined;
 
-  const [activeTab, setActiveTab] = useState<'list' | 'calendar'>('list');
+  const [activeTab, setActiveTab] = useState<'list' | 'calendar'>(
+    validInitialDate ? 'calendar' : 'list',
+  );
 
   // History list state
   const [historyLimit, setHistoryLimit] = useState(10);
@@ -88,12 +96,14 @@ export function WorkoutHistoryCalendarModal({
   // Calendar state
   const { localDate } = useCurrentLocalDate();
   const [currentMonthDate, setCurrentMonthDate] = useState(
-    () => new Date(localDate.slice(0, 7) + '-01T12:00:00Z'),
+    () => new Date(`${(validInitialDate ?? localDate).slice(0, 7)}-01T12:00:00Z`),
   );
   const year = currentMonthDate.getUTCFullYear();
   const month = currentMonthDate.getUTCMonth();
   const workouts = useWorkoutCalendar(visible && activeTab === 'calendar', year, month);
-  const [selectedCalendarDate, setSelectedCalendarDate] = useState<string | null>(null);
+  const [selectedCalendarDate, setSelectedCalendarDate] = useState<string | null>(
+    validInitialDate ?? null,
+  );
   const [dateWorkouts, setDateWorkouts] = useState<WorkoutWithDetails[]>([]);
   const [dateLoading, setDateLoading] = useState(false);
 
@@ -134,6 +144,14 @@ export function WorkoutHistoryCalendarModal({
     },
     [userId],
   );
+
+  useEffect(() => {
+    if (visible && validInitialDate) {
+      setActiveTab('calendar');
+      setCurrentMonthDate(new Date(`${validInitialDate.slice(0, 7)}-01T12:00:00Z`));
+      setSelectedCalendarDate(validInitialDate);
+    }
+  }, [visible, validInitialDate]);
 
   useEffect(() => {
     if (visible) {

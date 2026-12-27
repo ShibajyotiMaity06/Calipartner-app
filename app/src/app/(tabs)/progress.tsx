@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Pressable,
   RefreshControl,
@@ -8,7 +8,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFocusEffect, useRouter, type Href } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { Button, getTabBarHeight, homeLayout } from '@calipartner/ui';
 import {
   Chip,
@@ -48,6 +48,7 @@ const RANGES: ProgressDateRange[] = ['7d', '30d', '90d', 'all'];
 
 export default function ProgressScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ tab?: string; range?: string }>();
   const insets = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
   const { profile } = useAuth();
@@ -57,6 +58,28 @@ export default function ProgressScreen() {
   const { currentGoalProfile } = useTargets();
 
   const [category, setCategory] = useState<ProgressCategory>('weight');
+
+  useEffect(() => {
+    const validTabs: readonly ProgressCategory[] = [
+      'weight',
+      'nutrition',
+      'workouts',
+      'photos',
+      'habits',
+    ];
+    let changed = false;
+    if (params.tab && (validTabs as readonly string[]).includes(params.tab)) {
+      setCategory(params.tab as ProgressCategory);
+      changed = true;
+    }
+    if (params.range && (RANGES as readonly string[]).includes(params.range)) {
+      setRange(params.range as ProgressDateRange);
+      changed = true;
+    }
+    if (changed) {
+      router.setParams({ tab: undefined, range: undefined });
+    }
+  }, [params.tab, params.range, router, setRange]);
   const [selectedDay, setSelectedDay] = useState<DayDetailData | null>(null);
   const [showWeight, setShowWeight] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
@@ -89,14 +112,17 @@ export default function ProgressScreen() {
 
   const [pullRefreshing, setPullRefreshing] = useState(false);
   const refreshWeight = weight.refresh;
-  const refreshAll = useCallback(async (isPull = false) => {
-    if (isPull) setPullRefreshing(true);
-    try {
-      await Promise.all([refresh(), refreshWeight()]);
-    } finally {
-      if (isPull) setPullRefreshing(false);
-    }
-  }, [refresh, refreshWeight]);
+  const refreshAll = useCallback(
+    async (isPull = false) => {
+      if (isPull) setPullRefreshing(true);
+      try {
+        await Promise.all([refresh(), refreshWeight()]);
+      } finally {
+        if (isPull) setPullRefreshing(false);
+      }
+    },
+    [refresh, refreshWeight],
+  );
 
   useFocusEffect(
     useCallback(() => {

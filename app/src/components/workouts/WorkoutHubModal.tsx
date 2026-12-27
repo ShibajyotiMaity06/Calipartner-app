@@ -9,6 +9,7 @@ export interface WorkoutHubModalProps {
   defaultDate?: string;
   initialProgramId?: string;
   initialScreen?: WorkoutV1InitialScreen;
+  initialHistoryDate?: string;
   onSaved?: (workout: WorkoutWithDetails) => void;
 }
 export function WorkoutHubModal(props: WorkoutHubModalProps) {
@@ -19,6 +20,7 @@ export function WorkoutHubModal(props: WorkoutHubModalProps) {
       defaultDate={props.defaultDate}
       initialScreen={props.initialScreen}
       initialProgramId={props.initialProgramId}
+      initialHistoryDate={props.initialHistoryDate}
       testID={props.testID}
       onSaved={props.onSaved}
     />

@@ -1,6 +1,8 @@
 import { getOrCreateDirectThread } from '@/services/directMessageService';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Share, BackHandler,
+import {
+  Share,
+  BackHandler,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -344,9 +346,10 @@ export default function RoomScreen() {
   }, [params.action, params.returnTo, router, roomId, inviteBlocked, isFreeAtRoomLimit]);
 
   useEffect(() => {
-    if (params.tab === 'chat' && roomId) {
-      setSegment('chat');
-      if (params.prefill) {
+    const validSegments: readonly RoomSegment[] = ['today', 'chat', 'progress', 'members'];
+    if (params.tab && (validSegments as readonly string[]).includes(params.tab) && roomId) {
+      setSegment(params.tab as RoomSegment);
+      if (params.tab === 'chat' && params.prefill) {
         setChatPrefill(params.prefill);
       }
       router.setParams({ tab: undefined, prefill: undefined });

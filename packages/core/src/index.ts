@@ -65,3 +65,4 @@ export * from './softPrompts.ts';
 export * from './companions.ts';
 export * from './progressReel.ts';
 export * from './quickNote.ts';
+export * from './appCommand.ts';

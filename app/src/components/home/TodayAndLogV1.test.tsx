@@ -263,6 +263,21 @@ vi.mock('@/services/diaryEvents', () => ({
   diaryEvents: { emitChange: mocks.emitDiaryChange, subscribe: vi.fn(() => vi.fn()) },
 }));
 
+vi.mock('@/hooks/useSubscription', () => ({
+  useSubscription: () => ({
+    currentTier: 'free',
+    hasActiveAccess: false,
+    isTrial: false,
+    loading: false,
+  }),
+}));
+
+vi.mock('@/components/coach/CoachLockedSheetV1', () => ({
+  CoachLockedSheetV1: 'CoachLockedSheetV1',
+}));
+vi.mock('@/components/rooms/PaywallModal', () => ({
+  PaywallModal: 'PaywallModal',
+}));
 vi.mock('@/components/cardio/CardioTrackerModal', () => ({
   CardioTrackerModal: 'CardioTrackerModal',
 }));
@@ -569,9 +584,10 @@ describe('Screens 26–28 Design System v1 Today & Log sheet', () => {
     expect(tree.root.findAllByProps({ testID: 'log-tile-fast' })).toHaveLength(0);
     expect(tree.root.findAllByProps({ testID: 'log-tile-post' })).toHaveLength(0);
 
-    // Barcode is free (no PRO badge); only Scan meal and Voice note show PRO badges
+    // Barcode is free (no PRO badge); Scan meal, Voice note, and Ask your coach show PRO badges
     expect(byId('log-tile-scan').findAllByType('Badge' as React.ElementType)).toHaveLength(0);
-    expect(tree.root.findAllByType('Badge' as React.ElementType)).toHaveLength(2);
+    expect(byId('today-coach-card')).toBeTruthy();
+    expect(tree.root.findAllByType('Badge' as React.ElementType)).toHaveLength(3);
 
     // Switch meal section dropdown to Breakfast and close menu
     await act(async () => byId('log-meal-section-picker').props.onPress());
