@@ -1913,6 +1913,18 @@ export const en = {
       consentBullet2:
         'Photographs are deleted immediately after analysis and never stored on servers unless you share them to room chat.',
       consentBullet3: 'Your health and food data are never sold or used for advertising.',
+      consentNoteTitle: 'AI Note Processing',
+      consentNoteSubtitle: 'How CaliPartner reads your voice and text notes',
+      consentNoteBullet1:
+        'Your audio or note text is sent securely to AI to transcribe and turn it into log entries.',
+      consentNoteBullet2:
+        'Audio clips and note text are discarded after processing and never stored for training.',
+      consentTextTitle: 'AI Meal Processing',
+      consentTextSubtitle: 'How CaliPartner reads your meal descriptions',
+      consentTextBullet1:
+        'Your meal text is sent securely to AI to estimate items, portions, and macros.',
+      consentTextBullet2:
+        'Descriptions are discarded after analysis and never stored for training.',
       acceptConsent: 'I Agree & Continue',
       declineConsent: 'Not Now',
       resultsTitle: 'Review Meal',

@@ -3,6 +3,7 @@ import { Animated, Platform, StyleSheet, View } from 'react-native';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { colors } from '@calipartner/ui/v1';
 
+// eslint-disable-next-line @typescript-eslint/no-require-imports
 const OPENING_VIDEO = require('../../assets/opening-video.mp4') as number;
 const MAX_SPLASH_MS = 4500;
 const FADE_OUT_MS = 260;

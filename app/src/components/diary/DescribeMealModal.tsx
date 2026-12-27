@@ -166,6 +166,7 @@ export function DescribeMealModal({
 
         <AiConsentSheet
           visible={consent}
+          mode="text"
           loading={busy}
           onDecline={() => setConsent(false)}
           onAccept={async () => {

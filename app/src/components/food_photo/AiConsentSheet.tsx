@@ -12,6 +12,7 @@ export interface AiConsentSheetProps {
   onAccept: () => void | Promise<void>;
   onDecline: () => void;
   loading?: boolean;
+  mode?: 'photo' | 'note' | 'text';
 }
 
 export function AiConsentSheet({
@@ -19,8 +20,33 @@ export function AiConsentSheet({
   onAccept,
   onDecline,
   loading = false,
+  mode = 'photo',
 }: AiConsentSheetProps) {
   const { colors } = useTheme();
+  const titleKey =
+    mode === 'note'
+      ? 'foodLog.photo.consentNoteTitle'
+      : mode === 'text'
+        ? 'foodLog.photo.consentTextTitle'
+        : 'foodLog.photo.consentTitle';
+  const subtitleKey =
+    mode === 'note'
+      ? 'foodLog.photo.consentNoteSubtitle'
+      : mode === 'text'
+        ? 'foodLog.photo.consentTextSubtitle'
+        : 'foodLog.photo.consentSubtitle';
+  const bullet1Key =
+    mode === 'note'
+      ? 'foodLog.photo.consentNoteBullet1'
+      : mode === 'text'
+        ? 'foodLog.photo.consentTextBullet1'
+        : 'foodLog.photo.consentBullet1';
+  const bullet2Key =
+    mode === 'note'
+      ? 'foodLog.photo.consentNoteBullet2'
+      : mode === 'text'
+        ? 'foodLog.photo.consentTextBullet2'
+        : 'foodLog.photo.consentBullet2';
 
   return (
     <Modal
@@ -42,31 +68,27 @@ export function AiConsentSheet({
             <Ionicons name="information-circle-outline" size={32} color={colors.accent} />
           </View>
 
-          <Text style={[styles.title, { color: colors.text }]}>
-            {t('foodLog.photo.consentTitle')}
-          </Text>
-          <Text style={[styles.subtitle, { color: colors.textMuted }]}>
-            {t('foodLog.photo.consentSubtitle')}
-          </Text>
+          <Text style={[styles.title, { color: colors.text }]}>{t(titleKey)}</Text>
+          <Text style={[styles.subtitle, { color: colors.textMuted }]}>{t(subtitleKey)}</Text>
 
           {/* Itemized Privacy Guarantees */}
           <View style={styles.bulletsWrap}>
             <View style={styles.bulletRow}>
               <View style={[styles.bulletIcon, { backgroundColor: colors.surfaceAlt }]}>
-                <Ionicons name="eye-outline" size={18} color={colors.accent} />
+                <Ionicons
+                  name={mode === 'photo' ? 'eye-outline' : 'document-text-outline'}
+                  size={18}
+                  color={colors.accent}
+                />
               </View>
-              <Text style={[styles.bulletText, { color: colors.text }]}>
-                {t('foodLog.photo.consentBullet1')}
-              </Text>
+              <Text style={[styles.bulletText, { color: colors.text }]}>{t(bullet1Key)}</Text>
             </View>
 
             <View style={styles.bulletRow}>
               <View style={[styles.bulletIcon, { backgroundColor: colors.surfaceAlt }]}>
                 <Ionicons name="trash-bin-outline" size={18} color={colors.accent} />
               </View>
-              <Text style={[styles.bulletText, { color: colors.text }]}>
-                {t('foodLog.photo.consentBullet2')}
-              </Text>
+              <Text style={[styles.bulletText, { color: colors.text }]}>{t(bullet2Key)}</Text>
             </View>
 
             <View style={styles.bulletRow}>
@@ -102,7 +124,7 @@ export function AiConsentSheet({
             </Pressable>
 
             <Button
-              variant="secondary"
+              variant="cancel"
               fullWidth={false}
               label={t('foodLog.photo.declineConsent')}
               testID="btn-decline-ai-consent"
@@ -179,10 +201,12 @@ const styles = StyleSheet.create({
   },
   actionsWrap: {
     width: '100%',
+    alignItems: 'center',
     gap: spacing.xs,
     marginTop: spacing.md,
   },
   primaryBtn: {
+    width: '100%',
     height: 48,
     borderRadius: radius.md,
     alignItems: 'center',
@@ -193,7 +217,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   secondaryBtn: {
-    height: 40,
+    alignSelf: 'center',
     alignItems: 'center',
     justifyContent: 'center',
   },

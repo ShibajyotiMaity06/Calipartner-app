@@ -846,6 +846,7 @@ export function QuickNoteModal({
 
         <AiConsentSheet
           visible={consentOpen}
+          mode="note"
           loading={busy}
           onDecline={() => {
             pendingActionRef.current = null;
