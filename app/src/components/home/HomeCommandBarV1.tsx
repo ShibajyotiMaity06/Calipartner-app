@@ -12,6 +12,7 @@ import {
   MAX_APP_COMMAND_CHARS,
   MAX_VOICE_CLIP_BYTES,
   MAX_VOICE_RECORD_SECONDS,
+  detectBackToTodayCommand,
   detectLogCodeword,
   type AppCommandAction,
 } from '@calipartner/core';
@@ -443,6 +444,15 @@ export function HomeCommandBarV1({
       if (logMatch.isLog) {
         setText('');
         onOpenQuickNote(logMatch.strippedText);
+        return;
+      }
+
+      // Deterministic fast-path for "come back to today" / "go to today" (never opens workouts).
+      const backToday = detectBackToTodayCommand(clean, todayDate);
+      if (backToday) {
+        setText('');
+        flashStatus(t('homeV1.commandOpened', { label: backToday.label }));
+        onExecuteCommand(backToday.command, backToday.label);
         return;
       }
 

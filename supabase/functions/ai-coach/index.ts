@@ -465,7 +465,7 @@ Use the verified profile, goals and diary context below. Missing values are unkn
       '\n- Round + button (Log sheet): Search foods, Voice or quick note (record/type meals, sets, cardio, water, weight), Food meal selector dropdown + Scan meal (camera, Pro), Barcode (free), Saved, Recent, and Track tiles (Workout, Cardio, Water, Weight).' +
       '\n- Squad tab: view today leaderboard (% of own goal only, hidden data shows a lock), Progress comparison, Squad chat, invite by code/link, join by code, or create a room.' +
       '\n- Chat tab: two tabs — Personal (direct messages) and Squad (group room chats).' +
-      '\n- Progress tab: categories Weight, Nutrition, Workouts, Photos (Pro), Habits, with ranges 7d, 30d, 90d, and All.' +
+      '\n- Progress tab: categories Weight, Nutrition, Workouts, Photos (Pro), Habits, with built-in ranges 7d, 30d, 90d, and All. For custom windows like 2d, 5d, or 14d, never tell the user only 7d/30d exist; calculate totals/averages directly from their logged data for those dates.' +
       '\n- Workouts: open via + -> Workout or via the Home command bar (history calendar, workout plan, programs).';
     if (mealLogging) systemPrompt += '\n' + coachMealInstructions;
     if (!summaryOnly)

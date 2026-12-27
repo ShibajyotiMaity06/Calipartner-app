@@ -14,6 +14,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   type AppCommandAction,
+  type InsightFocus,
   evaluateTrialDayProgress,
   foodFromEntrySnapshot,
   getLocalDateString,
@@ -41,6 +42,7 @@ import { QuantityModal } from '@/components/diary/QuantityModal';
 import { QuickNoteModal } from '@/components/diary/QuickNoteModal';
 import { RepeatYesterdayMeals } from '@/components/diary/RepeatYesterdayMeals';
 import { CoachLockedSheetV1 } from '@/components/coach/CoachLockedSheetV1';
+import { CommandInsightModalV1 } from '@/components/home/CommandInsightModalV1';
 import { HomeCommandBarV1 } from '@/components/home/HomeCommandBarV1';
 import { HomeSoftPromptCardV1 } from '@/components/home/SoftPromptV1';
 import { SearchEverythingModal } from '@/components/home/SearchEverythingModal';
@@ -192,6 +194,11 @@ export default function TodayScreen() {
     initialHistoryDate?: string;
   }>({});
   const [commandQuickNoteText, setCommandQuickNoteText] = useState<string | null>(null);
+  const [insightState, setInsightState] = useState<{
+    startDate: string;
+    endDate: string;
+    focus: InsightFocus;
+  } | null>(null);
   const [copyModalState, setCopyModalState] = useState<{
     visible: boolean;
     mode: 'meal' | 'day';
@@ -316,6 +323,13 @@ export default function TodayScreen() {
   const handleExecuteCommand = useCallback(
     (command: AppCommandAction) => {
       switch (command.action) {
+        case 'show_insight':
+          setInsightState({
+            startDate: command.start_date,
+            endDate: command.end_date,
+            focus: command.focus,
+          });
+          return;
         case 'open_workouts':
           setCommandWorkoutOptions({
             initialScreen: command.date
@@ -328,7 +342,7 @@ export default function TodayScreen() {
           setSearchWorkoutOpen(true);
           return;
         case 'open_diary':
-          if (command.date) setSelectedDate(command.date);
+          setSelectedDate(command.date ?? todayDate);
           if (command.meal_section) setInspectingSection(command.meal_section);
           return;
         case 'open_progress': {
@@ -390,7 +404,7 @@ export default function TodayScreen() {
           return;
       }
     },
-    [isPro, router],
+    [isPro, router, todayDate],
   );
 
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -837,6 +851,37 @@ export default function TodayScreen() {
           onClose={() => setCommandQuickNoteText(null)}
           onLogged={() => {
             void handlePullRefresh();
+          }}
+        />
+      ) : null}
+
+      {insightState ? (
+        <CommandInsightModalV1
+          visible
+          startDate={insightState.startDate}
+          endDate={insightState.endDate}
+          todayDate={todayDate}
+          focus={insightState.focus}
+          targets={{
+            calories: targetCalories,
+            protein: targetProtein,
+            carbs: currentGoalProfile?.carb_grams ?? null,
+            fat: currentGoalProfile?.fat_grams ?? null,
+            waterMl: currentGoalProfile?.water_ml_goal ?? null,
+            steps: effectiveGoalSteps ?? null,
+          }}
+          onClose={() => setInsightState(null)}
+          onJumpToHomeDate={(isoDate) => setSelectedDate(isoDate)}
+          onOpenWorkoutsDate={(isoDate) => {
+            setCommandWorkoutOptions({ initialScreen: 'history', initialHistoryDate: isoDate });
+            setSearchWorkoutOpen(true);
+          }}
+          onAskCoach={(prompt) => {
+            if (isPro) {
+              router.push({ pathname: '/coach', params: { prompt } } as Href);
+            } else {
+              setCoachLockedOpen(true);
+            }
           }}
         />
       ) : null}

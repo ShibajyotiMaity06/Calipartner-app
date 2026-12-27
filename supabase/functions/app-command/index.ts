@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.1
 import {
   MAX_APP_COMMAND_CHARS,
   buildAppCommandSystemPrompt,
+  detectBackToTodayCommand,
   detectLogCodeword,
   formatAppCommandLabel,
   isValidIsoDate,
@@ -242,6 +243,10 @@ export async function handleAppCommand(
     const todayDate = isValidIsoDate(body?.today_date)
       ? body.today_date
       : new Date().toISOString().slice(0, 10);
+    const backToday = detectBackToTodayCommand(commandText, todayDate);
+    if (backToday) {
+      return Response.json(backToday, { status: 200, headers: corsHeaders });
+    }
     const timezone =
       typeof body?.timezone === 'string' && body.timezone.trim().length <= 64
         ? body.timezone.trim()

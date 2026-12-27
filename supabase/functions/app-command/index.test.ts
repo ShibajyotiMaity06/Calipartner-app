@@ -77,3 +77,52 @@ Deno.test('routes navigation command cleanly via validated model JSON', async ()
   assertEquals(json.command.date, '2026-12-12');
   assertEquals(json.command.view, 'history');
 });
+
+Deno.test(
+  'routes "come back to today" deterministically to open_diary without model call',
+  async () => {
+    let called = false;
+    const res = await handleAppCommand(
+      new Request('http://localhost', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer tok', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: 'come back to today', today_date: '2026-12-27' }),
+      }),
+      {
+        admin: fakeAdmin(),
+        complete: async () => {
+          called = true;
+          return null;
+        },
+      },
+    );
+    assertEquals(res.status, 200);
+    assertEquals(called, false);
+    const json = await res.json();
+    assertEquals(json.command.action, 'open_diary');
+    assertEquals(json.command.date, '2026-12-27');
+  },
+);
+
+Deno.test('routes "come back to today" deterministically to open_diary without model call', async () => {
+  let called = false;
+  const res = await handleAppCommand(
+    new Request('http://localhost', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer tok', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'come back to today', today_date: '2026-12-27' }),
+    }),
+    {
+      admin: fakeAdmin(),
+      complete: async () => {
+        called = true;
+        return null;
+      },
+    },
+  );
+  assertEquals(res.status, 200);
+  assertEquals(called, false);
+  const json = await res.json();
+  assertEquals(json.command.action, 'open_diary');
+  assertEquals(json.command.date, '2026-12-27');
+});

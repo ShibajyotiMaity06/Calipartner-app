@@ -210,6 +210,68 @@ describe('HomeCommandBarV1', () => {
     expect(onOpenQuickNote).not.toHaveBeenCalled();
   });
 
+  it('handles "come back to today" locally without calling the model or opening workouts', async () => {
+    const onExecuteCommand = vi.fn();
+    await act(async () => {
+      tree = create(
+        <HomeCommandBarV1
+          todayDate="2026-12-27"
+          onOpenQuickNote={vi.fn()}
+          onExecuteCommand={onExecuteCommand}
+        />,
+      );
+    });
+
+    await act(async () => byId('home-command-input').props.onChangeText('come back to today'));
+    await act(async () => byId('home-command-send-btn').props.onPress());
+
+    expect(mocks.runAppCommand).not.toHaveBeenCalled();
+    expect(onExecuteCommand).toHaveBeenCalledWith(
+      { action: 'open_diary', date: '2026-12-27' },
+      'Today · 27 Dec 2026',
+    );
+  });
+
+  it('dispatches show_insight for past-day and custom-range questions without leaving Home', async () => {
+    const onOpenQuickNote = vi.fn();
+    const onExecuteCommand = vi.fn();
+    mocks.runAppCommand.mockResolvedValue({
+      command: {
+        action: 'show_insight',
+        start_date: '2026-12-26',
+        end_date: '2026-12-27',
+        focus: 'progress',
+      },
+      label: 'Summary · 2 days',
+    });
+
+    await act(async () => {
+      tree = create(
+        <HomeCommandBarV1
+          todayDate="2026-12-27"
+          onOpenQuickNote={onOpenQuickNote}
+          onExecuteCommand={onExecuteCommand}
+        />,
+      );
+    });
+
+    await act(async () =>
+      byId('home-command-input').props.onChangeText('whats progress for my 2d'),
+    );
+    await act(async () => byId('home-command-send-btn').props.onPress());
+
+    expect(onExecuteCommand).toHaveBeenCalledWith(
+      {
+        action: 'show_insight',
+        start_date: '2026-12-26',
+        end_date: '2026-12-27',
+        focus: 'progress',
+      },
+      'Summary · 2 days',
+    );
+    expect(onOpenQuickNote).not.toHaveBeenCalled();
+  });
+
   it('opens paywall when a free user tries to run an app command', async () => {
     mocks.isPro = false;
     const onExecuteCommand = vi.fn();

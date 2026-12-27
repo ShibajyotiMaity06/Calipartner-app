@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildAppCommandSystemPrompt,
+  detectBackToTodayCommand,
   detectLogCodeword,
+  enumerateIsoDates,
   formatCommandDateLabel,
   isValidIsoDate,
   parseAndValidateAppCommandOutput,
@@ -96,5 +98,49 @@ describe('appCommand core parser and validator', () => {
     expect(prompt).toContain('2026-12-27');
     expect(prompt).toContain('Asia/Kolkata');
     expect(prompt).toContain('open_workouts');
+    expect(prompt).toContain('show_insight');
+  });
+
+  it('detects "come back to today" deterministically without touching workouts', () => {
+    expect(detectBackToTodayCommand('come back to today', '2026-12-27')).toEqual({
+      command: { action: 'open_diary', date: '2026-12-27' },
+      label: 'Today · 27 Dec 2026',
+    });
+    expect(detectBackToTodayCommand('go back to today', '2026-12-27')?.command).toEqual({
+      action: 'open_diary',
+      date: '2026-12-27',
+    });
+    expect(detectBackToTodayCommand('show workouts today', '2026-12-27')).toBeNull();
+    expect(detectBackToTodayCommand('what did I eat today', '2026-12-27')).toBeNull();
+  });
+
+  it('parses show_insight for single days and custom multi-day ranges', () => {
+    expect(
+      parseAndValidateAppCommandOutput(
+        '{"action":"show_insight","start_date":"2026-12-26","end_date":"2026-12-27","focus":"progress"}',
+      ),
+    ).toEqual({
+      command: {
+        action: 'show_insight',
+        start_date: '2026-12-26',
+        end_date: '2026-12-27',
+        focus: 'progress',
+      },
+      label: 'Summary · 2 days',
+    });
+    expect(
+      parseAndValidateAppCommandOutput(
+        '{"action":"show_insight","start_date":"2026-12-26","focus":"meals"}',
+      ),
+    ).toEqual({
+      command: {
+        action: 'show_insight',
+        start_date: '2026-12-26',
+        end_date: '2026-12-26',
+        focus: 'meals',
+      },
+      label: 'Meals · 26 Dec 2026',
+    });
+    expect(enumerateIsoDates('2026-12-27', '2026-12-26')).toEqual(['2026-12-26', '2026-12-27']);
   });
 });
