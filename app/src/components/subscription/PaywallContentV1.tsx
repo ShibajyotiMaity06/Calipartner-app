@@ -19,6 +19,7 @@ import { getLocale, t, type TranslationKey } from '@/i18n';
 
 export const PAYWALL_FEATURES: readonly TranslationKey[] = [
   'onboardingV1.paywallRowCoach',
+  'onboardingV1.paywallRowVoice',
   'onboardingV1.paywallRowAdaptive',
   'onboardingV1.paywallRowFinder',
   'onboardingV1.paywallRowSquads',

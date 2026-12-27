@@ -114,17 +114,17 @@ export async function handleVoiceTranscribe(
     }
     const userId = userData.user.id;
 
-    // Gate on active Pro entitlement & global AI budget without consuming coach message count.
+    // Gate on active Pro entitlement, consent & dedicated 400/month voice quota.
     const { data: accessRaw, error: accessErr } = await adminClient.rpc('ai_monthly_access', {
       p_user_id: userId,
-      p_feature: 'coach',
+      p_feature: 'voice_transcribe',
     });
     const access = accessRaw as { allowed?: boolean; code?: string } | null;
     if (accessErr || !access) {
-      return aiAccessResponse('ALLOWANCE_UNAVAILABLE', 'coach', corsHeaders);
+      return aiAccessResponse('ALLOWANCE_UNAVAILABLE', 'voice_transcribe', corsHeaders);
     }
     if (!access.allowed) {
-      return aiAccessResponse(access.code ?? 'UPGRADE_REQUIRED', 'coach', corsHeaders);
+      return aiAccessResponse(access.code ?? 'UPGRADE_REQUIRED', 'voice_transcribe', corsHeaders);
     }
 
     // Require explicit AI processing consent before uploading voice audio to Groq.
@@ -135,10 +135,10 @@ export async function handleVoiceTranscribe(
       .eq('consent_type', 'ai_processing')
       .limit(1);
     if (consentErr) {
-      return aiAccessResponse('ALLOWANCE_UNAVAILABLE', 'coach', corsHeaders);
+      return aiAccessResponse('ALLOWANCE_UNAVAILABLE', 'voice_transcribe', corsHeaders);
     }
     if (!Array.isArray(consentRows) || consentRows.length === 0) {
-      return aiAccessResponse('CONSENT_REQUIRED', 'coach', corsHeaders);
+      return aiAccessResponse('CONSENT_REQUIRED', 'voice_transcribe', corsHeaders);
     }
 
     let bytes: Uint8Array | null = null;
@@ -208,6 +208,33 @@ export async function handleVoiceTranscribe(
         { code: 'TRANSCRIBE_UNAVAILABLE', error: 'Voice transcription is unavailable right now.' },
         { status: 503, headers: corsHeaders },
       );
+    }
+
+    // Count this transcription toward the 400/month voice_transcribe quota (idempotent via lease).
+    const requestId = crypto.randomUUID();
+    const digest = await crypto.subtle.digest(
+      'SHA-256',
+      new TextEncoder().encode(`${userId}:${requestId}:${bytes.byteLength}`),
+    );
+    const inputHash = Array.from(new Uint8Array(digest), (b) =>
+      b.toString(16).padStart(2, '0'),
+    ).join('');
+    const { data: begunRaw } = await adminClient.rpc('begin_ai_request', {
+      p_user_id: userId,
+      p_request_id: requestId,
+      p_feature: 'voice_transcribe',
+      p_input_hash: inputHash,
+    });
+    const begun = begunRaw as { lease_id?: string } | null;
+    if (begun?.lease_id) {
+      await adminClient.rpc('finish_ai_request', {
+        p_user_id: userId,
+        p_request_id: requestId,
+        p_lease_id: begun.lease_id,
+        p_response: { body: { counted: true }, status: 200 },
+        p_tokens: 0,
+        p_cost: 0.0002,
+      });
     }
 
     return Response.json({ text: transcript }, { status: 200, headers: corsHeaders });

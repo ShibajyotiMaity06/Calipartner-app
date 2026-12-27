@@ -66,6 +66,7 @@ vi.mock('@calipartner/ui/v1', async () => {
     Input: 'Input',
     LinkButton: 'LinkButton',
     LockIcon: 'LockIcon',
+    MicIcon: 'MicIcon',
     NotificationPreview: 'NotificationPreview',
     PinIcon: 'PinIcon',
     PrimaryButton: 'PrimaryButton',
@@ -203,6 +204,12 @@ describe('Onboarding Screens 16–25 Design System v1 components', () => {
     });
     expect(byId('pro-coach-scan-card')).toBeTruthy();
     expect(byId('pro-coach-reply-card')).toBeTruthy();
+
+    await act(async () => {
+      tree.update(<ProTeaserStep slide="pro_voice" nickname="Priya" />);
+    });
+    expect(byId('pro-voice-quote-card')).toBeTruthy();
+    expect(byId('pro-voice-parsed-card')).toBeTruthy();
 
     await act(async () => {
       tree.update(<ProTeaserStep slide="pro_partners" nickname="Priya" />);

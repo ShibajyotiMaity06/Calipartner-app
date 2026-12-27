@@ -77,6 +77,7 @@ export const questionCopy: Record<OnboardingStep, Copy> = {
   reminders: { title: 'onboardingV1.remindersTitle', subtitle: 'onboardingV1.remindersSubtitle' },
   auth: { title: 'onboardingV1.authCreateTitle', subtitle: 'onboardingV1.authCreateSubtitle' },
   pro_coach: { title: 'onboardingV1.proCoachTitle', subtitle: 'onboardingV1.proCoachSubtitle' },
+  pro_voice: { title: 'onboardingV1.proVoiceTitle', subtitle: 'onboardingV1.proVoiceSubtitle' },
   pro_partners: {
     title: 'onboardingV1.proPartnersTitle',
     subtitle: 'onboardingV1.proPartnersSubtitle',

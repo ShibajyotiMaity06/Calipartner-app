@@ -8,13 +8,15 @@ interface AllowanceResult {
   saved?: boolean;
 }
 
-type Feature = 'coach' | 'food_photo';
+type Feature = 'coach' | 'food_photo' | 'quick_note' | 'voice_transcribe';
 export function aiAccessResponse(code: string, feature: Feature, headers: HeadersInit): Response {
   const error =
     code === 'MONTHLY_LIMIT_REACHED' || code === 'DAILY_LIMIT_REACHED'
       ? feature === 'coach'
         ? 'To support reliable, responsible use, AI chat is paused until next month. You can still view your diary and log entries manually.'
-        : 'To support reliable, responsible use, photo analysis is paused until next month. You can still add food manually.'
+        : feature === 'quick_note' || feature === 'voice_transcribe'
+          ? 'Monthly voice and quick-note limit reached. You can still log entries manually.'
+          : 'To support reliable, responsible use, photo analysis is paused until next month. You can still add food manually.'
       : code === 'REQUEST_IN_PROGRESS'
         ? 'Your request is still being prepared. Wait a moment and try again.'
         : code === 'REQUEST_EXPIRED'

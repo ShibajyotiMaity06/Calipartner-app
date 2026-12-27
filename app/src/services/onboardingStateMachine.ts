@@ -40,6 +40,7 @@ const ONBOARDING_FLOW = [
   'reminders',
   'auth',
   'pro_coach',
+  'pro_voice',
   'pro_partners',
   'pro_adaptive',
   'paywall',

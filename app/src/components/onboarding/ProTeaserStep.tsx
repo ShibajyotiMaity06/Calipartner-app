@@ -6,6 +6,7 @@ import {
   Badge,
   BrandRingMark,
   Card,
+  MicIcon,
   ScanIcon,
   ScreenTitle,
   Text,
@@ -18,7 +19,7 @@ import {
 import type { Goal } from '@calipartner/core';
 import { t } from '@/i18n';
 
-export type ProTeaserSlide = 'pro_coach' | 'pro_partners' | 'pro_adaptive';
+export type ProTeaserSlide = 'pro_coach' | 'pro_voice' | 'pro_partners' | 'pro_adaptive';
 
 export interface ProTeaserStepProps {
   slide: ProTeaserSlide;
@@ -209,6 +210,78 @@ export function ProTeaserStep({ slide, nickname, goal }: ProTeaserStepProps): Re
             </Text>
           </View>
         </View>
+      </View>
+    );
+  }
+
+  if (slide === 'pro_voice') {
+    const parsedPreview = [
+      {
+        key: 'workout',
+        title: t('onboardingV1.proVoiceItemWorkout'),
+        meta: t('onboardingV1.proVoiceItemWorkoutMeta'),
+        tag: t('quickNoteV1.kindWorkout'),
+      },
+      {
+        key: 'food',
+        title: t('onboardingV1.proVoiceItemFood'),
+        meta: t('onboardingV1.proVoiceItemFoodMeta'),
+        tag: t('quickNoteV1.kindFood'),
+      },
+      {
+        key: 'water',
+        title: t('onboardingV1.proVoiceItemWater'),
+        meta: t('onboardingV1.proVoiceItemWaterMeta'),
+        tag: t('quickNoteV1.kindWater'),
+      },
+    ];
+
+    return (
+      <View style={styles.root} testID="step-pro_voice-v1">
+        <ScreenTitle
+          eyebrow={t('onboardingV1.proVoiceEyebrow')}
+          title={t('onboardingV1.proVoiceTitle')}
+          accentWord={t('onboardingV1.proVoiceAccent')}
+          subtitle={t('onboardingV1.proVoiceSubtitle')}
+          spacingBottom={space.xl}
+          testID="pro-voice-header"
+        />
+
+        <Card style={styles.mealScanCard} testID="pro-voice-quote-card">
+          <View style={styles.mealTopRow}>
+            <View style={styles.voiceIconTile}>
+              <MicIcon size={20} color={colors.onBrand} />
+            </View>
+            <View style={styles.flexOne}>
+              <Text variant="body" color="textHi">
+                {t('onboardingV1.proVoiceSampleQuote')}
+              </Text>
+              <Text variant="meta" color="textLo">
+                {t('onboardingV1.proVoiceSampleMeta')}
+              </Text>
+            </View>
+          </View>
+        </Card>
+
+        <Card style={styles.voiceListCard} testID="pro-voice-parsed-card">
+          {parsedPreview.map((row, idx) => (
+            <View key={row.key} style={[styles.voiceRow, idx > 0 ? styles.voiceRowDivider : null]}>
+              <View style={styles.flexOne}>
+                <Text variant="rowTitle" color="textHi">
+                  {row.title}
+                </Text>
+                <Text variant="meta" color="textLo" tabular>
+                  {row.meta}
+                </Text>
+              </View>
+              <View style={styles.macroPill}>
+                <Text variant="micro" color="textMid">
+                  {row.tag}
+                </Text>
+              </View>
+            </View>
+          ))}
+        </Card>
       </View>
     );
   }
@@ -404,6 +477,27 @@ const styles = StyleSheet.create({
     borderColor: colors.hairline,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  voiceIconTile: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.full,
+    backgroundColor: colors.apricot,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  voiceListCard: {
+    paddingVertical: space.xs,
+  },
+  voiceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingVertical: space.md,
+  },
+  voiceRowDivider: {
+    borderTopWidth: borders.width,
+    borderTopColor: colors.hairline,
   },
   kcalInline: {
     flexDirection: 'row',

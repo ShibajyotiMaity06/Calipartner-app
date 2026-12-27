@@ -564,7 +564,11 @@ function Questionnaire({ ownerId }: { ownerId: string }) {
     );
   }
 
-  const isProTeaser = step === 'pro_coach' || step === 'pro_partners' || step === 'pro_adaptive';
+  const isProTeaser =
+    step === 'pro_coach' ||
+    step === 'pro_voice' ||
+    step === 'pro_partners' ||
+    step === 'pro_adaptive';
   const showProgressBar = index >= 0 || step === 'reveal';
   const progress =
     step === 'reveal' ? 1 : index >= 0 ? (index + 1) / ACTIVE_ONBOARDING_STEPS.length : 0;
@@ -703,7 +707,8 @@ function Questionnaire({ ownerId }: { ownerId: string }) {
                     ? 'btn-submit-profile'
                     : 'btn-onboarding-next';
 
-  const proActiveIndex = step === 'pro_coach' ? 0 : step === 'pro_partners' ? 1 : 2;
+  const proActiveIndex =
+    step === 'pro_coach' ? 0 : step === 'pro_voice' ? 1 : step === 'pro_partners' ? 2 : 3;
 
   return (
     <>
@@ -774,7 +779,7 @@ function Questionnaire({ ownerId }: { ownerId: string }) {
             ) : null}
             {isProTeaser ? (
               <View style={v1Styles.dotsWrap}>
-                <PageDots count={3} activeIndex={proActiveIndex} testID="pro-teaser-dots" />
+                <PageDots count={4} activeIndex={proActiveIndex} testID="pro-teaser-dots" />
               </View>
             ) : null}
             <PrimaryButton

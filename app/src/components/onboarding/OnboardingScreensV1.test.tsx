@@ -36,6 +36,12 @@ vi.mock('react-native-svg', () => ({
   Stop: 'Stop',
 }));
 vi.mock('expo-constants', () => ({ default: { expoConfig: { extra: {} } } }));
+vi.mock('expo-sensors', () => ({
+  Pedometer: {
+    getPermissionsAsync: vi.fn().mockResolvedValue({ granted: false, canAskAgain: true }),
+    requestPermissionsAsync: vi.fn().mockResolvedValue({ granted: true }),
+  },
+}));
 vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));

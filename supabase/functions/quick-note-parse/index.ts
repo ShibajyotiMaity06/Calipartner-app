@@ -245,7 +245,7 @@ export async function handleQuickNoteParse(
     allowance = new AiAllowance(
       adminClient,
       userData.user.id,
-      'coach',
+      'quick_note',
       body?.request_id,
       corsHeaders,
     );

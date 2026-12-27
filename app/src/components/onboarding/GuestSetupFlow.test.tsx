@@ -112,6 +112,12 @@ vi.mock('@/services/onboardingReviewService', () => ({ requireOnboardingReview: 
 vi.mock('@/services/nativeHealthService', () => ({
   requestNativeHealthPermission: vi.fn().mockResolvedValue('granted'),
 }));
+vi.mock('expo-sensors', () => ({
+  Pedometer: {
+    getPermissionsAsync: vi.fn().mockResolvedValue({ granted: false, canAskAgain: true }),
+    requestPermissionsAsync: vi.fn().mockResolvedValue({ granted: true }),
+  },
+}));
 vi.mock('@/services/notificationPermissionService', () => ({
   requestNotificationPermissions: vi.fn().mockResolvedValue(true),
 }));
@@ -262,7 +268,9 @@ it('carries a finished guest questionnaire through Reminders (16), Auth (17), Pr
   expect(state.drafts.has('guest-user')).toBe(false);
   expect(state.drafts.get('owner')?.goalProfileId).toBe(guest?.goalProfileId);
 
-  // 19 -> 20 -> 21 -> 22 Paywall
+  // 19 -> voice -> 20 -> 21 -> 22 Paywall
+  await act(async () => tree.root.findByProps({ testID: 'btn-pro-teaser-next' }).props.onPress());
+  expect(find('ProTeaserStep').props.slide).toBe('pro_voice');
   await act(async () => tree.root.findByProps({ testID: 'btn-pro-teaser-next' }).props.onPress());
   expect(find('ProTeaserStep').props.slide).toBe('pro_partners');
   await act(async () => tree.root.findByProps({ testID: 'btn-pro-teaser-next' }).props.onPress());
