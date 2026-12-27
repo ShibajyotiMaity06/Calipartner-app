@@ -20,6 +20,7 @@ import {
   HistoryClockIcon,
   IconButton,
   LinkButton,
+  MicIcon,
   PulseIcon,
   ScaleIcon,
   SearchIcon,
@@ -37,6 +38,7 @@ import { CardioTrackerModal } from '@/components/cardio/CardioTrackerModal';
 import { DescribeMealModal } from '@/components/diary/DescribeMealModal';
 import { FoodLogModal } from '@/components/diary/FoodLogModal';
 import { QuickAddCaloriesModal } from '@/components/diary/QuickAddCaloriesModal';
+import { QuickNoteModal } from '@/components/diary/QuickNoteModal';
 import { RecipeBrowseView } from '@/components/recipes';
 import { TrackingPreferencesSheet } from '@/components/rooms/TrackingPreferencesSheet';
 import {
@@ -62,6 +64,7 @@ export type LogFlowState =
   | 'picker'
   | 'food'
   | 'describe'
+  | 'quick_note'
   | 'workout'
   | 'water'
   | 'steps'
@@ -181,9 +184,16 @@ export function LogSheetModalV1({
 
   useBrowserModalBack(
     visible &&
-      ['cardio', 'water', 'weight', 'fast', 'recipe', 'quick_calories', 'describe'].includes(
-        activeFlow,
-      ),
+      [
+        'cardio',
+        'water',
+        'weight',
+        'fast',
+        'recipe',
+        'quick_calories',
+        'describe',
+        'quick_note',
+      ].includes(activeFlow),
     closeFlow,
   );
 
@@ -240,6 +250,27 @@ export function LogSheetModalV1({
             <Text variant="body" color="textLo" style={styles.flexOne}>
               {t('homeV1.searchFoods')}
             </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => openFlow('quick_note')}
+            accessibilityRole="button"
+            accessibilityLabel={t('homeV1.voiceNote')}
+            style={({ pressed }) => [styles.voiceRow, pressed ? styles.pressedSurface : null]}
+            testID="log-tile-quick-note"
+          >
+            <View style={styles.voiceIconTile}>
+              <MicIcon size={18} color={colors.apricot} />
+            </View>
+            <View style={styles.flexOne}>
+              <Text variant="label" color="textHi">
+                {t('homeV1.voiceNote')}
+              </Text>
+              <Text variant="micro" color="textLo">
+                {t('homeV1.voiceNoteHint')}
+              </Text>
+            </View>
+            <Badge variant="pro" label={t('onboardingV1.paywallColPro')} mini />
           </Pressable>
 
           {/* FOOD SECTION */}
@@ -502,6 +533,16 @@ export function LogSheetModalV1({
         />
       ) : null}
 
+      {activeFlow === 'quick_note' ? (
+        <QuickNoteModal
+          visible={visible}
+          defaultSection={currentSection}
+          localDate={todayDate}
+          onClose={closeFlow}
+          onLogged={() => diaryEvents.emitChange()}
+        />
+      ) : null}
+
       {activeFlow === 'workout' ? (
         <WorkoutHubModal
           visible={visible}
@@ -682,6 +723,28 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
+  },
+  voiceRow: {
+    minHeight: 56,
+    borderRadius: radius.input,
+    backgroundColor: colors.s1,
+    borderWidth: borders.width,
+    borderColor: colors.hairline,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+  },
+  voiceIconTile: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.full,
+    backgroundColor: colors.s2,
+    borderWidth: borders.width,
+    borderColor: colors.hairlineLit,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   foodSectionAnchor: {
     position: 'relative',

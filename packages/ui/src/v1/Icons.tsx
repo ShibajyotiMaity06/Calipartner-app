@@ -1674,3 +1674,71 @@ export function TrophyIcon({
     </Svg>
   );
 }
+
+export function MicIcon({
+  size = 20,
+  color = colors.textHi,
+  strokeWidth = DEFAULT_STROKE,
+}: DSIconProps): React.JSX.Element {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Rect
+        x={9}
+        y={3}
+        width={6}
+        height={11}
+        rx={3}
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Path
+        d="M5 11a7 7 0 0 0 14 0"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Line
+        x1={12}
+        y1={18}
+        x2={12}
+        y2={21}
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+      />
+      <Line
+        x1={8.5}
+        y1={21}
+        x2={15.5}
+        y2={21}
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
+
+export function StopSquareIcon({
+  size = 18,
+  color = colors.onBrand,
+  strokeWidth = 2,
+}: DSIconProps): React.JSX.Element {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Rect
+        x={6}
+        y={6}
+        width={12}
+        height={12}
+        rx={2.5}
+        fill={color}
+        stroke={color}
+        strokeWidth={strokeWidth}
+      />
+    </Svg>
+  );
+}

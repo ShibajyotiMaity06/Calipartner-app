@@ -37,6 +37,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       'android.permission.ACTIVITY_RECOGNITION',
       'android.permission.ACCESS_FINE_LOCATION',
       'android.permission.ACCESS_COARSE_LOCATION',
+      'android.permission.RECORD_AUDIO',
       'android.permission.health.READ_STEPS',
       'android.permission.health.READ_DISTANCE',
     ],
@@ -126,7 +127,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ['expo-splash-screen', { image: './assets/splash-blank.png', backgroundColor: '#421702' }],
     [
       'expo-audio',
-      { microphonePermission: false, recordAudioAndroid: false, enableBackgroundPlayback: false },
+      {
+        microphonePermission:
+          'Allow CaliPartner to use your microphone for voice meal, workout, and habit notes.',
+        recordAudioAndroid: true,
+        enableBackgroundPlayback: false,
+      },
     ],
   ],
   experiments: { typedRoutes: true },

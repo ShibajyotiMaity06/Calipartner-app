@@ -1,0 +1,7 @@
+{
+  "imports": {
+    "@calipartner/core": "../../../packages/core/src/index.ts",
+    "../../../packages/core/src/quickNote": "../../../packages/core/src/quickNote.ts",
+    "../../../packages/core/src/types": "../../../packages/core/src/types.ts"
+  }
+}
