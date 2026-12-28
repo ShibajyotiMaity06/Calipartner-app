@@ -14,12 +14,14 @@ import {
   BarcodeIcon,
   CameraIcon,
   CheckIcon,
+  ChevronDownIcon,
   ChevronLeftIcon,
   Chip,
   CloseIcon,
   EditIcon,
   IconButton,
   LinkButton,
+  MicIcon,
   PlusIcon,
   PrimaryButton,
   SearchIcon,
@@ -68,6 +70,9 @@ import { FoodFavoriteButton } from './FoodFavoriteButton';
 import { FoodFavoritesView } from './FoodFavoritesView';
 import { MyMealsView } from './MyMealsView';
 import { QuantityModal } from './QuantityModal';
+import { QuickAddCaloriesModal } from './QuickAddCaloriesModal';
+import { QuickNoteModal } from './QuickNoteModal';
+import { isDeviceOffline } from '@/services/networkService';
 
 export interface FoodLogModalProps {
   visible: boolean;
@@ -101,6 +106,11 @@ export function FoodLogModal({
   const library = useFoodLibrary();
 
   const [showDescribe, setShowDescribe] = useState(false);
+  const [showQuickNote, setShowQuickNote] = useState(false);
+  const [showQuickAdd, setShowQuickAdd] = useState(false);
+  const [mealDropdownOpen, setMealDropdownOpen] = useState(false);
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const [historySort, setHistorySort] = useState<'recent' | 'frequent'>('recent');
   const [showPhotoPlans, setShowPhotoPlans] = useState(false);
   const [selectedFoods, setSelectedFoods] = useState<
     Record<
@@ -441,7 +451,86 @@ export function FoodLogModal({
   const targetSection = batchMeal ?? defaultSection;
   const targetSectionLabel = t(`diary.sections.${targetSection}` as Parameters<typeof t>[0]);
   const segmentValue =
-    activeTab === 'favorites' ? 'favorites' : activeTab === 'myMeals' ? 'myMeals' : 'search';
+    activeTab === 'favorites'
+      ? 'favorites'
+      : activeTab === 'myMeals'
+        ? 'myMeals'
+        : activeTab === 'recipes'
+          ? 'recipes'
+          : 'search';
+
+  const filteredSearchResults = verifiedOnly
+    ? searchResults.filter((f) => ['ifct', 'usda', 'off'].includes(f.source))
+    : searchResults;
+  const suggestedQueries =
+    query.trim().length >= 2
+      ? Array.from(new Set(searchResults.slice(0, 6).map((f) => f.name.trim()))).slice(0, 5)
+      : [];
+  const sortedHistory = [...historyItems].sort((a, b) => {
+    const aMealMatch = a.stats.last_meal_section === targetSection ? 1 : 0;
+    const bMealMatch = b.stats.last_meal_section === targetSection ? 1 : 0;
+    if (historySort === 'frequent') {
+      if (b.stats.use_count !== a.stats.use_count) return b.stats.use_count - a.stats.use_count;
+      return bMealMatch - aMealMatch;
+    }
+    if (bMealMatch !== aMealMatch) return bMealMatch - aMealMatch;
+    return 0;
+  });
+
+  const renderSearchFoodRow = (f: Food, showDivider: boolean) => {
+    const isSelected = Boolean(selectedFoods[f.id]);
+    const baseServing = f.serving_units?.[0];
+    const subMeta = baseServing
+      ? `1 ${baseServing.unit} · ${Math.round(baseServing.grams)} g`
+      : t('foodPolish.portion');
+    const displayKcal = baseServing
+      ? Math.round((f.calories_per_100g * baseServing.grams) / 100)
+      : Math.round(f.calories_per_100g);
+
+    return (
+      <View key={f.id}>
+        <View style={styles.foodRow}>
+          <Pressable
+            testID={`search-result-${f.id}`}
+            onPress={() => handleSelectFood(f)}
+            style={styles.foodRowCopy}
+          >
+            <Text variant="rowTitle" color="textHi">
+              {f.name}
+            </Text>
+            <Text variant="meta" color="textLo">
+              {subMeta}
+            </Text>
+          </Pressable>
+
+          <View style={styles.foodRowRight}>
+            <FoodFavoriteButton food={f} library={library} />
+            <Text variant="rowTitle" tabular color="textHi">
+              {String(displayKcal)}
+              <Text variant="meta" color="textLo">
+                {' kcal'}
+              </Text>
+            </Text>
+            <Pressable
+              testID={`select-food-${f.id}`}
+              onPress={() => toggleSelection(f)}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: isSelected }}
+              accessibilityLabel={t('homeRefresh.selectFood', { name: f.name })}
+              style={[styles.circleBtn, isSelected ? styles.circleBtnSelected : null]}
+            >
+              {isSelected ? (
+                <CheckIcon size={16} color={colors.onBrand} strokeWidth={2.5} />
+              ) : (
+                <PlusIcon size={16} color={colors.textMid} />
+              )}
+            </Pressable>
+          </View>
+        </View>
+        {showDivider ? <View style={styles.divider} /> : null}
+      </View>
+    );
+  };
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={back}>
@@ -456,7 +545,7 @@ export function FoodLogModal({
             },
           ]}
         >
-          {/* Top Nav Bar: < and + New food pill */}
+          {/* Top Nav Bar: < | Meal dropdown | + New food */}
           <View style={styles.topBar}>
             <IconButton
               icon={<ChevronLeftIcon size={20} color={colors.textHi} />}
@@ -464,6 +553,19 @@ export function FoodLogModal({
               accessibilityLabel={backLabel}
               testID="btn-close-food-log"
             />
+            <Pressable
+              onPress={() => setMealDropdownOpen((v) => !v)}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: mealDropdownOpen }}
+              accessibilityLabel={targetSectionLabel}
+              style={styles.headerMealBtn}
+              testID="food-log-meal-dropdown"
+            >
+              <Text variant="label" color="apricot">
+                {targetSectionLabel}
+              </Text>
+              <ChevronDownIcon size={14} color={colors.apricot} />
+            </Pressable>
             <Pressable
               onPress={() => {
                 setPrefilledBarcode(null);
@@ -480,20 +582,36 @@ export function FoodLogModal({
             </Pressable>
           </View>
 
-          {/* Eyebrow + Your foods Headline */}
-          <View style={styles.titleBlock}>
-            <View style={styles.eyebrowRow}>
-              <View style={styles.apricotDot} />
-              <Text variant="eyebrow" color="textLo">
-                {t('captureV1.addingToEyebrow', {
-                  section: t(
-                    `diary.sections.${defaultSection}` as Parameters<typeof t>[0],
-                  ).toUpperCase(),
-                })}
-              </Text>
+          {mealDropdownOpen ? (
+            <View style={styles.headerMealMenu} testID="food-log-meal-menu">
+              {(['breakfast', 'lunch', 'dinner', 'snacks'] as MealSection[]).map((sec) => {
+                const selected = sec === targetSection;
+                return (
+                  <Pressable
+                    key={sec}
+                    onPress={() => {
+                      setBatchMeal(sec);
+                      setMealDropdownOpen(false);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    style={styles.headerMealOption}
+                    testID={`food-log-meal-option-${sec}`}
+                  >
+                    <Text variant="label" color={selected ? 'apricot' : 'textHi'}>
+                      {t(`diary.sections.${sec}` as Parameters<typeof t>[0])}
+                    </Text>
+                    {selected ? <CheckIcon size={14} color={colors.apricot} /> : null}
+                  </Pressable>
+                );
+              })}
             </View>
+          ) : null}
+
+          {/* Eyebrow + Title */}
+          <View style={styles.titleBlock}>
             <Text variant="title" color="textHi">
-              {t('captureV1.yourFoodsTitle')}
+              {t('homeV1.logFoodTitle')}
             </Text>
           </View>
 
@@ -539,17 +657,17 @@ export function FoodLogModal({
             ) : null}
           </View>
 
-          {/* 3-Tab Segmented Switcher (Saved | Recent | Meals) preserving tab-log-* */}
+          {/* 4-Tab Bar (All | My meals | Recipes | My foods) matching MyFitnessPal hierarchy */}
           <View style={styles.segmentedBar} testID="food-log-quick-actions">
             {(
               [
-                ['favorites', t('captureV1.tabSaved')],
-                ['search', t('captureV1.tabRecent')],
-                ['myMeals', t('captureV1.tabMeals')],
+                ['search', t('homeV1.tabAll')],
+                ['myMeals', t('homeV1.tabMyMeals')],
+                ['recipes', t('homeV1.tabMyRecipes')],
+                ['favorites', t('homeV1.tabMyFoods')],
               ] as const
             ).map(([tab, label]) => {
-              const selected =
-                segmentValue === tab && activeTab !== 'photo' && activeTab !== 'recipes';
+              const selected = segmentValue === tab && activeTab !== 'photo';
               return (
                 <Pressable
                   key={tab}
@@ -567,6 +685,75 @@ export function FoodLogModal({
               );
             })}
           </View>
+
+          {/* 4 Compact Shortcuts on All (Barcode | Voice | Meal scan | Quick add) */}
+          {activeTab === 'search' && query.trim().length === 0 ? (
+            <View style={styles.shortcutGrid} testID="food-log-shortcuts">
+              <Pressable
+                onPress={() => setShowBarcodeScanner(true)}
+                accessibilityRole="button"
+                accessibilityLabel={t('homeV1.barcode')}
+                style={({ pressed }) => [
+                  styles.shortcutTile,
+                  pressed ? styles.shortcutPressed : null,
+                ]}
+                testID="shortcut-barcode"
+              >
+                <BarcodeIcon size={18} color={colors.apricot} />
+                <Text variant="micro" color="textHi" numberOfLines={1}>
+                  {t('homeV1.barcode')}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => setShowQuickNote(true)}
+                accessibilityRole="button"
+                accessibilityLabel={t('homeV1.voiceNote')}
+                style={({ pressed }) => [
+                  styles.shortcutTile,
+                  pressed ? styles.shortcutPressed : null,
+                ]}
+                testID="shortcut-voice"
+              >
+                <MicIcon size={18} color={colors.apricot} />
+                <Text variant="micro" color="textHi" numberOfLines={1}>
+                  {t('homeV1.voiceShort')}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => void handleStartPhotoScan()}
+                accessibilityRole="button"
+                accessibilityLabel={t('homeV1.scanMeal')}
+                style={({ pressed }) => [
+                  styles.shortcutTile,
+                  pressed ? styles.shortcutPressed : null,
+                ]}
+                testID="shortcut-meal-scan"
+              >
+                <CameraIcon size={18} color={colors.apricot} />
+                <Text variant="micro" color="textHi" numberOfLines={1}>
+                  {t('homeV1.scanMeal')}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => setShowQuickAdd(true)}
+                accessibilityRole="button"
+                accessibilityLabel={t('homeV1.quickAdd')}
+                style={({ pressed }) => [
+                  styles.shortcutTile,
+                  pressed ? styles.shortcutPressed : null,
+                ]}
+                testID="shortcut-quick-add"
+              >
+                <PlusIcon size={18} color={colors.apricot} />
+                <Text variant="micro" color="textHi" numberOfLines={1}>
+                  {t('homeV1.quickAdd')}
+                </Text>
+              </Pressable>
+            </View>
+          ) : null}
 
           {library.error ? (
             <View style={styles.errorBanner}>
@@ -592,15 +779,50 @@ export function FoodLogModal({
                 onLogged={onLogged}
               />
             ) : activeTab === 'favorites' ? (
-              <FoodFavoritesView
-                library={library}
-                onFood={handleSelectFood}
-                defaultSection={defaultSection}
-                localDate={localDate}
-                onLogged={onLogged}
-                selectedIds={Object.fromEntries(Object.keys(selectedFoods).map((k) => [k, true]))}
-                onToggleSelect={(food) => toggleSelection(food)}
-              />
+              <View style={styles.bodyFlex}>
+                <View style={styles.tabActionRow}>
+                  <Pressable
+                    onPress={() => {
+                      setPrefilledBarcode(null);
+                      setShowCustomFoodModal(true);
+                    }}
+                    accessibilityRole="button"
+                    style={({ pressed }) => [
+                      styles.tabActionBtn,
+                      pressed ? styles.shortcutPressed : null,
+                    ]}
+                    testID="my-foods-create-btn"
+                  >
+                    <PlusIcon size={15} color={colors.apricot} />
+                    <Text variant="label" color="textHi">
+                      {t('homeV1.createFood')}
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => setShowQuickAdd(true)}
+                    accessibilityRole="button"
+                    style={({ pressed }) => [
+                      styles.tabActionBtn,
+                      pressed ? styles.shortcutPressed : null,
+                    ]}
+                    testID="my-foods-quick-add-btn"
+                  >
+                    <PlusIcon size={15} color={colors.textMid} />
+                    <Text variant="label" color="textHi">
+                      {t('homeV1.quickAdd')}
+                    </Text>
+                  </Pressable>
+                </View>
+                <FoodFavoritesView
+                  library={library}
+                  onFood={handleSelectFood}
+                  defaultSection={targetSection}
+                  localDate={localDate}
+                  onLogged={onLogged}
+                  selectedIds={Object.fromEntries(Object.keys(selectedFoods).map((k) => [k, true]))}
+                  onToggleSelect={(food) => toggleSelection(food)}
+                />
+              </View>
             ) : activeTab === 'photo' ? (
               <View testID="tab-view-photo-logging" style={styles.photoTabCard}>
                 <Text variant="titleS" color="textHi">
@@ -653,7 +875,7 @@ export function FoodLogModal({
                     {t('foodLog.searching')}
                   </Text>
                 </View>
-              ) : searchResults.length === 0 ? (
+              ) : filteredSearchResults.length === 0 ? (
                 <View style={styles.emptySearch}>
                   <Text variant="rowTitle" color="textHi">
                     {t('foodLog.noResultsTitle')}
@@ -673,63 +895,47 @@ export function FoodLogModal({
                   contentContainerStyle={styles.listContent}
                   keyboardShouldPersistTaps="handled"
                 >
-                  {searchResults.map((f, idx) => {
-                    const isSelected = Boolean(selectedFoods[f.id]);
-                    const baseServing = f.serving_units?.[0];
-                    const subMeta = baseServing
-                      ? `1 ${baseServing.unit} · ${Math.round(baseServing.grams)} g`
-                      : t('foodPolish.portion');
-                    const displayKcal = baseServing
-                      ? Math.round((f.calories_per_100g * baseServing.grams) / 100)
-                      : Math.round(f.calories_per_100g);
+                  {suggestedQueries.length > 1 ? (
+                    <View style={styles.suggestSection}>
+                      <Text variant="micro" color="textLo">
+                        {t('homeV1.suggestedSearches')}
+                      </Text>
+                      <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        contentContainerStyle={styles.suggestRow}
+                      >
+                        {suggestedQueries.map((term) => (
+                          <Chip key={term} label={term} onPress={() => setQuery(term)} />
+                        ))}
+                      </ScrollView>
+                    </View>
+                  ) : null}
 
-                    return (
-                      <View key={f.id}>
-                        <View style={styles.foodRow}>
-                          <Pressable
-                            testID={`search-result-${f.id}`}
-                            onPress={() => handleSelectFood(f)}
-                            style={styles.foodRowCopy}
-                          >
-                            <Text variant="rowTitle" color="textHi">
-                              {f.name}
-                            </Text>
-                            <Text variant="meta" color="textLo">
-                              {subMeta}
-                            </Text>
-                          </Pressable>
+                  <View style={styles.resultsHeaderRow}>
+                    <Text variant="label" color="textHi">
+                      {t('homeV1.bestMatch')}
+                    </Text>
+                    <Chip
+                      label={t('homeV1.verifiedOnly')}
+                      selected={verifiedOnly}
+                      onPress={() => setVerifiedOnly((v) => !v)}
+                      testID="toggle-verified-only"
+                    />
+                  </View>
 
-                          <View style={styles.foodRowRight}>
-                            <FoodFavoriteButton food={f} library={library} />
-                            <Text variant="rowTitle" tabular color="textHi">
-                              {String(displayKcal)}
-                              <Text variant="meta" color="textLo">
-                                {' kcal'}
-                              </Text>
-                            </Text>
-                            <Pressable
-                              testID={`select-food-${f.id}`}
-                              onPress={() => toggleSelection(f)}
-                              accessibilityRole="checkbox"
-                              accessibilityState={{ checked: isSelected }}
-                              accessibilityLabel={t('homeRefresh.selectFood', { name: f.name })}
-                              style={[
-                                styles.circleBtn,
-                                isSelected ? styles.circleBtnSelected : null,
-                              ]}
-                            >
-                              {isSelected ? (
-                                <CheckIcon size={16} color={colors.onBrand} strokeWidth={2.5} />
-                              ) : (
-                                <PlusIcon size={16} color={colors.textMid} />
-                              )}
-                            </Pressable>
-                          </View>
-                        </View>
-                        {idx < searchResults.length - 1 ? <View style={styles.divider} /> : null}
-                      </View>
-                    );
-                  })}
+                  {renderSearchFoodRow(filteredSearchResults[0]!, false)}
+
+                  {filteredSearchResults.length > 1 ? (
+                    <>
+                      <Text variant="label" color="textLo" style={styles.moreResultsTitle}>
+                        {t('homeV1.moreResults')}
+                      </Text>
+                      {filteredSearchResults
+                        .slice(1)
+                        .map((f, idx, arr) => renderSearchFoodRow(f, idx < arr.length - 1))}
+                    </>
+                  ) : null}
                 </ScrollView>
               )
             ) : (
@@ -766,7 +972,26 @@ export function FoodLogModal({
                     contentContainerStyle={styles.listContent}
                     keyboardShouldPersistTaps="handled"
                   >
-                    {historyItems.map((item, idx) => {
+                    <View style={styles.historyHeaderRow}>
+                      <Text variant="eyebrow" color="textLo">
+                        {t('homeV1.recent').toUpperCase()}
+                      </Text>
+                      <Pressable
+                        onPress={() =>
+                          setHistorySort((s) => (s === 'recent' ? 'frequent' : 'recent'))
+                        }
+                        accessibilityRole="button"
+                        style={styles.sortPill}
+                        testID="history-sort-toggle"
+                      >
+                        <Text variant="micro" color="textMid">
+                          {t(
+                            historySort === 'recent' ? 'homeV1.sortRecent' : 'homeV1.sortFrequent',
+                          )}
+                        </Text>
+                      </Pressable>
+                    </View>
+                    {sortedHistory.map((item, idx) => {
                       const isSelected = Boolean(selectedFoods[item.food.id]);
                       const scaled = scaleNutrients(
                         item.food,
@@ -947,6 +1172,40 @@ export function FoodLogModal({
                 </Pressable>
               </View>
             </View>
+          ) : null}
+
+          {showQuickNote ? (
+            <QuickNoteModal
+              visible
+              defaultSection={targetSection}
+              localDate={localDate}
+              onClose={() => setShowQuickNote(false)}
+              onLogged={() => {
+                onLogged?.();
+              }}
+            />
+          ) : null}
+
+          {showQuickAdd ? (
+            <QuickAddCaloriesModal
+              visible
+              defaultSection={targetSection}
+              onClose={() => setShowQuickAdd(false)}
+              onSave={async (food, qty, unit, sec) => {
+                if (await isDeviceOffline()) throw new Error('NETWORK_UNAVAILABLE');
+                const saved = await addEntry({
+                  food,
+                  quantity: qty,
+                  unit,
+                  mealSection: sec,
+                  localDate,
+                  source: 'history',
+                });
+                if (!saved) throw new Error('SAVE_UNCONFIRMED');
+                onLogged?.();
+                setShowQuickAdd(false);
+              }}
+            />
           ) : null}
 
           {showDescribe ? (
@@ -1321,5 +1580,99 @@ const styles = StyleSheet.create({
   },
   donePillDisabled: {
     opacity: 0.5,
+  },
+  headerMealBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: space.md,
+    minHeight: layout.minTouchTarget,
+    justifyContent: 'center',
+  },
+  headerMealMenu: {
+    backgroundColor: colors.s2,
+    borderWidth: borders.width,
+    borderColor: colors.hairlineLit,
+    borderRadius: radius.chip,
+    overflow: 'hidden',
+  },
+  headerMealOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: space.md,
+    minHeight: layout.minTouchTarget,
+    borderBottomWidth: borders.width,
+    borderBottomColor: colors.hairline,
+  },
+  shortcutGrid: {
+    flexDirection: 'row',
+    gap: space.xs + 2,
+  },
+  shortcutTile: {
+    flex: 1,
+    minHeight: 58,
+    borderRadius: radius.chip,
+    backgroundColor: colors.s2,
+    borderWidth: borders.width,
+    borderColor: colors.hairline,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingHorizontal: 4,
+  },
+  shortcutPressed: {
+    backgroundColor: colors.s3,
+  },
+  tabActionRow: {
+    flexDirection: 'row',
+    gap: space.sm,
+    marginBottom: space.sm,
+  },
+  tabActionBtn: {
+    flex: 1,
+    minHeight: layout.minTouchTarget,
+    borderRadius: radius.chip,
+    backgroundColor: colors.s2,
+    borderWidth: borders.width,
+    borderColor: colors.hairline,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.xs,
+    paddingHorizontal: space.sm,
+  },
+  suggestSection: {
+    gap: space.xs,
+    paddingBottom: space.sm,
+  },
+  suggestRow: {
+    gap: space.xs,
+  },
+  resultsHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingBottom: space.xs,
+  },
+  moreResultsTitle: {
+    paddingTop: space.md,
+    paddingBottom: space.xs,
+  },
+  historyHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingBottom: space.xs,
+  },
+  sortPill: {
+    paddingHorizontal: space.sm,
+    paddingVertical: 4,
+    minHeight: 32,
+    borderRadius: radius.full,
+    backgroundColor: colors.s2,
+    borderWidth: borders.width,
+    borderColor: colors.hairline,
+    justifyContent: 'center',
   },
 });

@@ -218,10 +218,14 @@ export function CustomFoodModal({
               </Text>
             ) : null}
 
+            <Text variant="eyebrow" color="textLo">
+              {t('homeV1.stepDetailsLabel').toUpperCase()}
+            </Text>
+
             {/* Food name */}
             <View style={styles.fieldGroup}>
               <Text variant="meta" color="textLo" style={styles.fieldLabel}>
-                {t('captureV1.newFoodNameLabel')}
+                {`${t('captureV1.newFoodNameLabel')} · ${t('homeV1.requiredTag')}`}
               </Text>
               <View style={styles.inputBox}>
                 <TextInput
@@ -238,7 +242,7 @@ export function CustomFoodModal({
             {/* Brand */}
             <View style={styles.fieldGroup}>
               <Text variant="meta" color="textLo" style={styles.fieldLabel}>
-                {t('captureV1.newFoodBrandLabel')}
+                {`${t('captureV1.newFoodBrandLabel')} · ${t('homeV1.optionalTag')}`}
               </Text>
               <View style={styles.inputBox}>
                 <TextInput
@@ -285,8 +289,8 @@ export function CustomFoodModal({
               </View>
 
               <View style={styles.colItem}>
-                <Text variant="meta" color="textLo" style={styles.fieldLabel}>
-                  {t('captureV1.newFoodCalories')}
+                <Text variant="meta" color="apricot" style={styles.fieldLabel}>
+                  {`${t('captureV1.newFoodCalories')} · ${t('homeV1.requiredTag')}`}
                 </Text>
                 <View style={styles.inputBoxRow}>
                   <TextInput
@@ -304,6 +308,10 @@ export function CustomFoodModal({
                 </View>
               </View>
             </View>
+
+            <Text variant="eyebrow" color="textLo">
+              {t('homeV1.stepNutritionLabel').toUpperCase()}
+            </Text>
 
             {/* Protein / Carbs / Fat */}
             <View style={styles.threeColRow}>

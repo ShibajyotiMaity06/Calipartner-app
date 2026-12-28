@@ -68,6 +68,7 @@ vi.mock('@calipartner/ui/v1', async () => {
     ChartBarIcon: 'ChartBarIcon',
     CheckIcon: 'CheckIcon',
     Checkbox: (props: Record<string, unknown>) => React.createElement('Checkbox', props),
+    ChevronDownIcon: 'ChevronDownIcon',
     ChevronLeftIcon: 'ChevronLeftIcon',
     ChevronRightIcon: 'ChevronRightIcon',
     Chip: (props: Record<string, unknown>) => React.createElement('Chip', props),
@@ -82,6 +83,7 @@ vi.mock('@calipartner/ui/v1', async () => {
     IconButton: (props: Record<string, unknown>) => React.createElement('IconButton', props),
     InfoCircleIcon: 'InfoCircleIcon',
     LinkButton: (props: Record<string, unknown>) => React.createElement('LinkButton', props),
+    MicIcon: 'MicIcon',
     PlusIcon: 'PlusIcon',
     PrimaryButton: (props: Record<string, unknown>) => React.createElement('PrimaryButton', props),
     ProgressBar: 'ProgressBar',
@@ -229,6 +231,8 @@ vi.mock('../fasting/FastingSafetyCheckInModal', () => ({
   FastingSafetyCheckInModal: 'FastingSafetyCheckInModal',
 }));
 vi.mock('./CustomFoodModal', () => ({ CustomFoodModal: 'CustomFood' }));
+vi.mock('./QuickNoteModal', () => ({ QuickNoteModal: 'QuickNoteModal' }));
+vi.mock('./QuickAddCaloriesModal', () => ({ QuickAddCaloriesModal: 'QuickAddCaloriesModal' }));
 vi.mock('./DescribeMealModal', () => ({ DescribeMealModal: 'DescribeMealModal' }));
 vi.mock('./FoodFavoritesView', () => ({ FoodFavoritesView: 'FoodFavoritesView' }));
 vi.mock('./MyMealsView', () => ({ MyMealsView: 'MyMealsView' }));
@@ -623,15 +627,19 @@ describe('Screens 29–36 Design System v1 + AI alignment', () => {
     expect(txt).toContain('Protein 38 g');
   });
 
-  it('renders Screen 32 Your foods with Saved/Recent/Meals tabs and floating summary pill', async () => {
+  it('renders Screen 32 Log food with 4 tabs, meal dropdown, shortcuts, and floating summary pill', async () => {
     await act(async () => {
       tree = create(
         <FoodLogModal visible defaultSection="dinner" localDate="2026-11-23" onClose={vi.fn()} />,
       );
     });
     const txt = allText(tree!);
-    expect(txt).toContain('ADDING TO DINNER');
-    expect(txt).toContain('Your foods');
+    expect(tree!.root.findByProps({ testID: 'food-log-meal-dropdown' })).toBeDefined();
+    expect(txt).toContain('Dinner');
+    expect(txt).toContain('All');
+    expect(txt).toContain('My meals');
+    expect(txt).toContain('Recipes');
+    expect(txt).toContain('My foods');
     expect(txt).toContain('+ New food');
     expect(txt).toContain('Scrambled eggs');
 

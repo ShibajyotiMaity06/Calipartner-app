@@ -25,12 +25,14 @@ vi.mock('@calipartner/ui/v1', async () => {
     BarcodeIcon: 'BarcodeIcon',
     CameraIcon: 'CameraIcon',
     CheckIcon: 'CheckIcon',
+    ChevronDownIcon: 'ChevronDownIcon',
     ChevronLeftIcon: 'ChevronLeftIcon',
     Chip: (props: Record<string, unknown>) => React.createElement('Chip', props),
     CloseIcon: 'CloseIcon',
     EditIcon: 'EditIcon',
     IconButton: (props: Record<string, unknown>) => React.createElement('IconButton', props),
     LinkButton: (props: Record<string, unknown>) => React.createElement('LinkButton', props),
+    MicIcon: 'MicIcon',
     PlusIcon: 'PlusIcon',
     PrimaryButton: (props: Record<string, unknown>) => React.createElement('Button', props),
     SearchIcon: 'SearchIcon',
@@ -96,6 +98,8 @@ vi.mock('@/components/rooms/PaywallModal', () => ({ PaywallModal: 'Paywall' }));
 vi.mock('@/theme/useTheme', () => ({ useTheme: () => ({ colors: {} }) }));
 vi.mock('./BarcodeScannerModal', () => ({ BarcodeScannerModal: 'BarcodeScanner' }));
 vi.mock('./CustomFoodModal', () => ({ CustomFoodModal: 'CustomFood' }));
+vi.mock('./QuickNoteModal', () => ({ QuickNoteModal: 'QuickNoteModal' }));
+vi.mock('./QuickAddCaloriesModal', () => ({ QuickAddCaloriesModal: 'QuickAddCaloriesModal' }));
 vi.mock('./QuantityModal', () => ({ QuantityModal: 'Quantity' }));
 vi.mock('@/components/recipes', () => ({ RecipeBrowseView: 'Recipes' }));
 vi.mock('@/components/food_photo', () => ({

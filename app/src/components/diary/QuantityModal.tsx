@@ -106,6 +106,7 @@ export function QuantityModal({
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [nutritionDraft, setNutritionDraft] = useState<NutrientDraft | null>(null);
+  const [showNutritionFacts, setShowNutritionFacts] = useState(false);
   const inFlight = useRef(false);
 
   useEffect(() => {
@@ -613,43 +614,64 @@ export function QuantityModal({
             )}
           </View>
 
-          {/* Secondary Micro Nutrients Card */}
-          <View style={styles.v1Card}>
-            <View style={[styles.microRow, styles.rowDivider]}>
-              <Text variant="label" style={styles.microLabel}>
-                {t('foodDetailV1.fiber')}
+          {/* Collapsible Nutrition Facts (MyFitnessPal / MacroFactor declutter) */}
+          <Pressable
+            onPress={() => setShowNutritionFacts((v) => !v)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: showNutritionFacts }}
+            style={styles.v1Card}
+            testID="toggle-nutrition-facts"
+          >
+            <View style={styles.macrosHeaderRow}>
+              <Text variant="label" style={styles.cardHeaderTitle}>
+                {t(showNutritionFacts ? 'homeV1.nutritionFactsHide' : 'homeV1.nutritionFactsShow')}
               </Text>
-              <Text variant="label" style={styles.microValue}>
-                {`${formatDisplayNum(preview?.fiber ?? 0)} g`}
-              </Text>
-            </View>
-            <View style={[styles.microRow, styles.rowDivider]}>
-              <Text variant="label" style={styles.microLabel}>
-                {t('foodDetailV1.sugar')}
-              </Text>
-              <Text variant="label" style={styles.microValue}>
-                {`${formatDisplayNum(preview?.sugar ?? 0)} g`}
+              <Text variant="micro" style={styles.mutedLabel}>
+                {showNutritionFacts ? '▴' : '▾'}
               </Text>
             </View>
-            <View style={[styles.microRow, styles.rowDivider]}>
-              <Text variant="label" style={styles.microLabel}>
-                {t('foodDetailV1.sodium')}
-              </Text>
-              <Text variant="label" style={styles.microValue}>
-                {`${Math.round(preview?.sodium_mg ?? 0)} mg`}
-              </Text>
-            </View>
-            <View style={styles.microRow}>
-              <Text variant="label" style={styles.microLabel}>
-                {t('foodDetailV1.saturatedFat')}
-              </Text>
-              <Text variant="label" style={styles.microValue}>
-                {`${satFatVal} g`}
-              </Text>
-            </View>
-          </View>
+          </Pressable>
 
-          {preview ? <AdvancedNutrition nutrients={preview} /> : null}
+          {showNutritionFacts ? (
+            <>
+              <View style={styles.v1Card}>
+                <View style={[styles.microRow, styles.rowDivider]}>
+                  <Text variant="label" style={styles.microLabel}>
+                    {t('foodDetailV1.fiber')}
+                  </Text>
+                  <Text variant="label" style={styles.microValue}>
+                    {`${formatDisplayNum(preview?.fiber ?? 0)} g`}
+                  </Text>
+                </View>
+                <View style={[styles.microRow, styles.rowDivider]}>
+                  <Text variant="label" style={styles.microLabel}>
+                    {t('foodDetailV1.sugar')}
+                  </Text>
+                  <Text variant="label" style={styles.microValue}>
+                    {`${formatDisplayNum(preview?.sugar ?? 0)} g`}
+                  </Text>
+                </View>
+                <View style={[styles.microRow, styles.rowDivider]}>
+                  <Text variant="label" style={styles.microLabel}>
+                    {t('foodDetailV1.sodium')}
+                  </Text>
+                  <Text variant="label" style={styles.microValue}>
+                    {`${Math.round(preview?.sodium_mg ?? 0)} mg`}
+                  </Text>
+                </View>
+                <View style={styles.microRow}>
+                  <Text variant="label" style={styles.microLabel}>
+                    {t('foodDetailV1.saturatedFat')}
+                  </Text>
+                  <Text variant="label" style={styles.microValue}>
+                    {`${satFatVal} g`}
+                  </Text>
+                </View>
+              </View>
+
+              {preview ? <AdvancedNutrition nutrients={preview} /> : null}
+            </>
+          ) : null}
 
           {saveFailed ? (
             <Text style={styles.errorAlert} accessibilityRole="alert" testID="quantity-save-error">

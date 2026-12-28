@@ -736,7 +736,18 @@ export function LogFabButton({
           },
         ]}
       >
-        <PlusIcon size={28} strokeWidth={2.6} color={colors.onBrand} />
+        <Text
+          style={{
+            fontFamily: fonts.bold,
+            fontSize: 15,
+            lineHeight: 18,
+            color: colors.onBrand,
+          }}
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.2}
+        >
+          Log
+        </Text>
       </Pressable>
     </Animated.View>
   );

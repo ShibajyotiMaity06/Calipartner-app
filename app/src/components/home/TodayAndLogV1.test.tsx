@@ -284,6 +284,7 @@ vi.mock('@/components/rooms/PaywallModal', () => ({
 vi.mock('@/components/cardio/CardioTrackerModal', () => ({
   CardioTrackerModal: 'CardioTrackerModal',
 }));
+vi.mock('@/components/diary/CustomFoodModal', () => ({ CustomFoodModal: 'CustomFoodModal' }));
 vi.mock('@/components/diary/DescribeMealModal', () => ({ DescribeMealModal: 'DescribeMealModal' }));
 vi.mock('@/components/diary/QuickNoteModal', () => ({ QuickNoteModal: 'QuickNoteModal' }));
 vi.mock('@/components/diary/FoodLogModal', () => ({ FoodLogModal: 'FoodLogModal' }));
@@ -580,6 +581,8 @@ describe('Screens 26–28 Design System v1 Today & Log sheet', () => {
     expect(byId('log-tile-scan')).toBeTruthy();
     expect(byId('log-tile-saved')).toBeTruthy();
     expect(byId('log-tile-recent')).toBeTruthy();
+    expect(byId('log-tile-quick-calories')).toBeTruthy();
+    expect(byId('log-tile-create-food')).toBeTruthy();
     expect(byId('log-tile-workout')).toBeTruthy();
     expect(byId('log-tile-cardio')).toBeTruthy();
     expect(byId('log-tile-water')).toBeTruthy();

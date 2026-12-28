@@ -20,6 +20,7 @@ import {
   IconButton,
   LinkButton,
   MicIcon,
+  PlusIcon,
   PulseIcon,
   ScaleIcon,
   SearchIcon,
@@ -34,6 +35,7 @@ import {
   space,
 } from '@calipartner/ui/v1';
 import { CardioTrackerModal } from '@/components/cardio/CardioTrackerModal';
+import { CustomFoodModal } from '@/components/diary/CustomFoodModal';
 import { DescribeMealModal } from '@/components/diary/DescribeMealModal';
 import { FoodLogModal } from '@/components/diary/FoodLogModal';
 import { QuickAddCaloriesModal } from '@/components/diary/QuickAddCaloriesModal';
@@ -62,6 +64,7 @@ import { diaryEvents } from '@/services/diaryEvents';
 export type LogFlowState =
   | 'picker'
   | 'food'
+  | 'create_food'
   | 'describe'
   | 'quick_note'
   | 'workout'
@@ -241,14 +244,22 @@ export function LogSheetModalV1({
           <Pressable
             onPress={() => openFlow('food')}
             accessibilityRole="button"
-            accessibilityLabel={t('homeV1.searchFoods')}
-            style={({ pressed }) => [styles.searchBar, pressed ? styles.pressedSurface : null]}
+            accessibilityLabel={t('homeV1.logFoodTitle')}
+            style={({ pressed }) => [styles.logFoodBtn, pressed ? styles.logFoodBtnPressed : null]}
             testID="log-search-foods"
           >
-            <SearchIcon size={18} color={colors.textLo} />
-            <Text variant="body" color="textLo" style={styles.flexOne}>
-              {t('homeV1.searchFoods')}
-            </Text>
+            <View style={styles.logFoodIconCircle}>
+              <SearchIcon size={18} color={colors.onBrand} />
+            </View>
+            <View style={styles.flexOne}>
+              <Text variant="label" color="textHi">
+                {t('homeV1.logFoodTitle')}
+              </Text>
+              <Text variant="micro" color="textLo">
+                {t('homeV1.logFoodHint')}
+              </Text>
+            </View>
+            <ChevronRightIcon size={18} color={colors.textLo} />
           </Pressable>
 
           <Pressable
@@ -407,6 +418,34 @@ export function LogSheetModalV1({
             </View>
           </View>
 
+          <View style={styles.manualRow}>
+            <Pressable
+              onPress={() => openFlow('quick_calories')}
+              accessibilityRole="button"
+              accessibilityLabel={t('homeV1.quickAdd')}
+              style={({ pressed }) => [styles.manualTile, pressed ? styles.pressedSurface : null]}
+              testID="log-tile-quick-calories"
+            >
+              <PlusIcon size={16} color={colors.apricot} />
+              <Text variant="label" color="textHi">
+                {t('homeV1.quickAdd')}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => openFlow('create_food')}
+              accessibilityRole="button"
+              accessibilityLabel={t('homeV1.createFood')}
+              style={({ pressed }) => [styles.manualTile, pressed ? styles.pressedSurface : null]}
+              testID="log-tile-create-food"
+            >
+              <PlusIcon size={16} color={colors.textMid} />
+              <Text variant="label" color="textHi">
+                {t('homeV1.createFood')}
+              </Text>
+            </Pressable>
+          </View>
+
           {/* TRACK SECTION */}
           <View style={styles.sectionHeaderRow}>
             <Text variant="eyebrow" color="textLo">
@@ -501,6 +540,30 @@ export function LogSheetModalV1({
           localDate={todayDate}
           onClose={closeFlow}
           onLogged={() => diaryEvents.emitChange()}
+        />
+      ) : null}
+
+      {activeFlow === 'create_food' ? (
+        <CustomFoodModal
+          visible={visible}
+          defaultSection={currentSection}
+          onClose={closeFlow}
+          onSaveOnly={() => {
+            diaryEvents.emitChange();
+            closeFlow();
+          }}
+          onCreated={async (food, section) => {
+            await addEntry({
+              food,
+              quantity: 1,
+              unit: food.serving_units?.[0]?.unit ?? 'g',
+              mealSection: section ?? currentSection,
+              localDate: todayDate,
+              source: 'search',
+            });
+            diaryEvents.emitChange();
+            closeFlow();
+          }}
         />
       ) : null}
 
@@ -836,6 +899,47 @@ const styles = StyleSheet.create({
   compactTileLabel: {
     fontSize: 13,
     lineHeight: 16,
+  },
+  logFoodBtn: {
+    minHeight: 58,
+    borderRadius: radius.input,
+    backgroundColor: colors.s2,
+    borderWidth: borders.width,
+    borderColor: colors.hairlineLit,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+  },
+  logFoodBtnPressed: {
+    backgroundColor: colors.s3,
+  },
+  logFoodIconCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: radius.full,
+    backgroundColor: colors.apricot,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  manualRow: {
+    flexDirection: 'row',
+    gap: space.sm,
+    marginTop: space.xs,
+  },
+  manualTile: {
+    flex: 1,
+    minHeight: layout.minTouchTarget,
+    borderRadius: radius.chip,
+    backgroundColor: colors.s2,
+    borderWidth: borders.width,
+    borderColor: colors.hairline,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.xs + 2,
+    paddingHorizontal: space.md,
   },
   barcodeRowTile: {
     flexDirection: 'row',
