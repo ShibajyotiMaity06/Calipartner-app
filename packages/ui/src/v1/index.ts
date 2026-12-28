@@ -17,3 +17,4 @@ export * from './Progress';
 export * from './RulerPicker';
 export * from './Badge';
 export * from './Surface';
+export * from './Skeleton';

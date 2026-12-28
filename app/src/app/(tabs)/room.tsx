@@ -15,9 +15,13 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { Button, Text, getTabBarHeight } from '@calipartner/ui';
 import {
+  Skeleton,
+  SkeletonCircle,
   Text as V1Text,
+  borders as v1Borders,
   colors as v1Colors,
   layout as v1Layout,
+  radius as v1Radius,
   space as v1Space,
 } from '@calipartner/ui/v1';
 import {
@@ -201,10 +205,11 @@ export default function RoomScreen() {
     setModal('connect');
   };
 
+  const preloadRoomId = roomId ?? preferredRoomId ?? null;
   const { snapshot, refresh: refreshSnapshot } = useRoomSnapshot(roomId, visible, { pageSize: 20 });
   const { isOnline } = useNetworkStatus();
-  const squad = useSquadToday(roomId, visible);
-  const activity = useSquadActivity(roomId, visible);
+  const squad = useSquadToday(preloadRoomId, visible);
+  const activity = useSquadActivity(preloadRoomId, visible);
   const actions = useRoomActions(roomId);
 
   const [segment, setSegment] = useState<RoomSegment>('today');
@@ -562,9 +567,30 @@ export default function RoomScreen() {
           }
         >
           {roomsHook.loading && !room ? (
-            <V1Text variant="body" color="textLo">
-              {t('common.loading')}
-            </V1Text>
+            <View style={localStyles.skeletonStack} testID="room-list-skeleton">
+              <View style={localStyles.skeletonCard}>
+                <View style={localStyles.skeletonHeroRow}>
+                  <SkeletonCircle size={56} />
+                  <View style={localStyles.skeletonLines}>
+                    <Skeleton width="55%" height={18} borderRadius={v1Radius.checkbox} />
+                    <Skeleton width="35%" height={12} borderRadius={v1Radius.checkbox} />
+                  </View>
+                </View>
+                <Skeleton width="100%" height={10} borderRadius={v1Radius.full} />
+              </View>
+              <View style={localStyles.skeletonCard}>
+                {[0, 1, 2].map((idx) => (
+                  <View key={idx} style={localStyles.skeletonMemberRow}>
+                    <SkeletonCircle size={40} />
+                    <View style={localStyles.skeletonLines}>
+                      <Skeleton width="48%" height={14} borderRadius={v1Radius.checkbox} />
+                      <Skeleton width="28%" height={10} borderRadius={v1Radius.checkbox} />
+                    </View>
+                    <Skeleton width={40} height={16} borderRadius={v1Radius.checkbox} />
+                  </View>
+                ))}
+              </View>
+            </View>
           ) : roomsHook.error && !room ? (
             <View style={localStyles.emptyStateCard}>
               {isOnline === false ? (
@@ -660,9 +686,24 @@ export default function RoomScreen() {
               )}
             </View>
           ) : squad.loading && !squad.data ? (
-            <V1Text variant="body" color="textLo">
-              {t('common.loading')}
-            </V1Text>
+            <View style={localStyles.skeletonStack} testID="squad-data-skeleton">
+              <View style={localStyles.skeletonCard}>
+                {[0, 1, 2].map((idx) => (
+                  <View key={idx} style={localStyles.skeletonMemberRow}>
+                    <SkeletonCircle size={40} />
+                    <View style={localStyles.skeletonLines}>
+                      <Skeleton width="52%" height={14} borderRadius={v1Radius.checkbox} />
+                      <Skeleton width="32%" height={10} borderRadius={v1Radius.checkbox} />
+                    </View>
+                    <Skeleton width={42} height={16} borderRadius={v1Radius.checkbox} />
+                  </View>
+                ))}
+              </View>
+              <View style={localStyles.skeletonCard}>
+                <Skeleton width="40%" height={12} borderRadius={v1Radius.checkbox} />
+                <Skeleton width="100%" height={68} borderRadius={v1Radius.chip} />
+              </View>
+            </View>
           ) : segment === 'progress' ? (
             <View style={localStyles.stack}>
               <SquadLeaderboardV1
@@ -1151,5 +1192,30 @@ const localStyles = StyleSheet.create({
   emptyStateCard: {
     padding: v1Space.lg,
     gap: v1Space.md,
+  },
+  skeletonStack: {
+    gap: v1Space.md,
+  },
+  skeletonCard: {
+    backgroundColor: v1Colors.s1,
+    borderWidth: v1Borders.width,
+    borderColor: v1Colors.hairline,
+    borderRadius: v1Radius.card,
+    padding: v1Space.lg,
+    gap: v1Space.md,
+  },
+  skeletonHeroRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: v1Space.md,
+  },
+  skeletonMemberRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: v1Space.md,
+  },
+  skeletonLines: {
+    flex: 1,
+    gap: 6,
   },
 });

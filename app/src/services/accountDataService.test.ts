@@ -15,7 +15,10 @@ const server = vi.hoisted(() => ({
 }));
 vi.mock('@/lib/supabase', () => ({
   getSupabase: () => ({
-    auth: { getUser: async () => ({ data: { user: { id: server.actor } } }) },
+    auth: {
+      getUser: async () => ({ data: { user: { id: server.actor } } }),
+      getSession: async () => ({ data: { session: { user: { id: server.actor } } }, error: null }),
+    },
     rpc: server.rpc,
     from: (table: string) => {
       const filters: Record<string, unknown> = {};

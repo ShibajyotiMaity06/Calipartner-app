@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Linking,
   Modal,
+  PermissionsAndroid,
   Platform,
   Pressable,
   ScrollView,
@@ -240,9 +242,33 @@ function NativeMicControls({
   const startRecording = async () => {
     if (disabled || recording) return;
     try {
-      const perm = await requestRecordingPermissionsAsync();
-      if (!perm.granted) {
+      let granted = false;
+      let canAskAgain = true;
+      const existing = await getRecordingPermissionsAsync().catch(() => null);
+      if (existing?.granted) {
+        granted = true;
+      } else {
+        if (Platform.OS === 'android') {
+          const androidPerm = await PermissionsAndroid.request(
+            PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
+          ).catch(() => null);
+          if (androidPerm === PermissionsAndroid.RESULTS.GRANTED) {
+            granted = true;
+          } else if (androidPerm === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) {
+            canAskAgain = false;
+          }
+        }
+        if (!granted) {
+          const perm = await requestRecordingPermissionsAsync().catch(() => null);
+          granted = Boolean(perm?.granted);
+          if (perm && perm.canAskAgain === false) canAskAgain = false;
+        }
+      }
+      if (!granted) {
         onStatusError(t('quickNoteV1.micDenied'));
+        if (!canAskAgain && Platform.OS !== 'web') {
+          void Linking.openSettings();
+        }
         return;
       }
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });

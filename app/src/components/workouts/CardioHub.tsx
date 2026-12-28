@@ -2,10 +2,11 @@ import { Button } from '@calipartner/ui';
 import { useTheme as useAppearance } from '@calipartner/ui/theme';
 import { NavigationIcon } from '@calipartner/ui';
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { homeLayout, radius, space, Text } from '@calipartner/ui';
 import { t } from '@/i18n';
+import { isDirectApk } from '@/lib/directApk';
 
 const options = [
   { flow: 'cycling', icon: 'bicycle-outline' },
@@ -22,6 +23,7 @@ export function CardioHub({
 }) {
   const { colors: dark } = useAppearance();
   const styles = createStyles(dark);
+  const storeBuild = !isDirectApk() && Platform.OS !== 'web';
 
   return (
     <ScrollView contentContainerStyle={styles.content} testID="cardio-hub">
@@ -40,32 +42,45 @@ export function CardioHub({
         />
         <Text variant="title1">{t('homeRefresh.cardio')}</Text>
       </View>
-      <View style={styles.noticeCard} testID="cardio-launch-notice">
-        <Ionicons name="information-circle-outline" size={20} color={dark.sky} />
-        <Text variant="bodyS" color={dark.textMid} style={{ flex: 1 }}>
-          {t('workouts.cardio.storeLaunchNotice')}
-        </Text>
-      </View>
+      {!storeBuild ? (
+        <View style={styles.noticeCard} testID="cardio-launch-notice">
+          <Ionicons name="information-circle-outline" size={20} color={dark.textMid} />
+          <Text variant="bodyS" color={dark.textMid} style={{ flex: 1 }}>
+            {t('workouts.cardio.storeLaunchNotice')}
+          </Text>
+        </View>
+      ) : null}
       {options.map(({ flow, icon }) => (
         <Pressable
           key={flow}
-          disabled={true}
+          disabled={!storeBuild}
+          onPress={storeBuild ? () => onSelect(flow) : undefined}
           accessibilityRole="button"
           accessibilityLabel={t(`homeRefresh.${flow}`)}
-          accessibilityState={{ disabled: true }}
-          style={[styles.option, styles.optionDisabled]}
+          accessibilityState={{ disabled: !storeBuild }}
+          style={[styles.option, !storeBuild ? styles.optionDisabled : null]}
           testID={`cardio-${flow}`}
         >
-          <Ionicons name={icon} size={homeLayout.iconSize} color={dark.textLo} />
+          <Ionicons
+            name={icon}
+            size={homeLayout.iconSize}
+            color={storeBuild ? dark.textHi : dark.textLo}
+          />
           <View style={{ flex: 1, gap: 2 }}>
-            <Text variant="label" color={dark.textLo}>
+            <Text variant="label" color={storeBuild ? dark.textHi : dark.textLo}>
               {t(`homeRefresh.${flow}`)}
             </Text>
-            <Text variant="micro" color={dark.textLo}>
-              {t('workouts.cardio.availableOnLaunch')}
-            </Text>
+            {!storeBuild ? (
+              <Text variant="micro" color={dark.textLo}>
+                {t('workouts.cardio.availableOnLaunch')}
+              </Text>
+            ) : null}
           </View>
-          <Ionicons name="lock-closed-outline" size={16} color={dark.textLo} />
+          <Ionicons
+            name={storeBuild ? 'chevron-forward' : 'lock-closed-outline'}
+            size={16}
+            color={storeBuild ? dark.textMid : dark.textLo}
+          />
         </Pressable>
       ))}
     </ScrollView>

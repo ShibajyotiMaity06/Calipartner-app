@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   enumerateIsoDates,
   formatCommandDateLabel,
@@ -137,6 +138,7 @@ export function CommandInsightModalV1({
   onAskCoach,
 }: CommandInsightModalV1Props): React.JSX.Element {
   useBrowserModalBack(visible, onClose);
+  const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const userId = user?.id ?? 'guest-user';
 
@@ -260,6 +262,8 @@ export function CommandInsightModalV1({
     return `${formatCommandDateLabel(startDate)} – ${formatCommandDateLabel(endDate)}`;
   }, [endDate, isSingleDay, startDate, todayDate]);
 
+  const totalDays = data?.dates.length ?? 1;
+
   const subtitle = useMemo(() => {
     if (!data) return '';
     if (isSingleDay) {
@@ -268,15 +272,15 @@ export function CommandInsightModalV1({
         protein: Math.round(data.totalProtein),
       });
     }
-    const avgCal = data.foodDaysCount > 0 ? Math.round(data.totalCalories / data.foodDaysCount) : 0;
-    const avgPro = data.foodDaysCount > 0 ? Math.round(data.totalProtein / data.foodDaysCount) : 0;
+    const avgCal = totalDays > 0 ? Math.round(data.totalCalories / totalDays) : 0;
+    const avgPro = totalDays > 0 ? Math.round(data.totalProtein / totalDays) : 0;
     return t('insightV1.summaryMultiAvg', {
       kcal: avgCal,
       protein: avgPro,
-      logged: data.loggedDaysCount,
-      total: data.dates.length,
+      logged: data.foodDaysCount,
+      total: totalDays,
     });
-  }, [data, isSingleDay]);
+  }, [data, isSingleDay, totalDays]);
 
   const singleDay = isSingleDay ? data?.days[0] : undefined;
   const showMeals =
@@ -291,14 +295,12 @@ export function CommandInsightModalV1({
     focus === 'progress' ||
     Boolean(data && data.totalWorkouts > 0);
 
-  const avgCalories =
-    data && data.foodDaysCount > 0 ? Math.round(data.totalCalories / data.foodDaysCount) : 0;
-  const avgProtein =
-    data && data.foodDaysCount > 0 ? Math.round(data.totalProtein / data.foodDaysCount) : 0;
-  const avgWater =
-    data && data.waterDaysCount > 0 ? Math.round(data.totalWaterMl / data.waterDaysCount) : 0;
-  const avgSteps =
-    data && data.stepsDaysCount > 0 ? Math.round(data.totalSteps / data.stepsDaysCount) : 0;
+  const avgCalories = data && totalDays > 0 ? Math.round(data.totalCalories / totalDays) : 0;
+  const avgProtein = data && totalDays > 0 ? Math.round(data.totalProtein / totalDays) : 0;
+  const avgCarbs = data && totalDays > 0 ? Math.round(data.totalCarbs / totalDays) : 0;
+  const avgFat = data && totalDays > 0 ? Math.round(data.totalFat / totalDays) : 0;
+  const avgWater = data && totalDays > 0 ? Math.round(data.totalWaterMl / totalDays) : 0;
+  const avgSteps = data && totalDays > 0 ? Math.round(data.totalSteps / totalDays) : 0;
 
   const calDisplay = isSingleDay ? Math.round(data?.totalCalories ?? 0) : avgCalories;
   const proDisplay = isSingleDay ? Math.round(data?.totalProtein ?? 0) : avgProtein;
@@ -320,7 +322,7 @@ export function CommandInsightModalV1({
       visible={visible}
       onClose={onClose}
       accessibilityLabel={title}
-      style={{ maxHeight: '90%' }}
+      style={{ maxHeight: '86%', paddingBottom: Math.max(insets.bottom + space.md, space.xl) }}
       testID="command-insight-modal"
     >
       <View style={styles.container}>
@@ -376,7 +378,15 @@ export function CommandInsightModalV1({
                     {' kcal'}
                   </Text>
                 </Text>
-                {calDelta != null ? (
+                {!isSingleDay && data ? (
+                  <Text variant="micro" color="textLo" tabular>
+                    {t('insightV1.totalOfDays', {
+                      total: `${Math.round(data.totalCalories)} kcal`,
+                      logged: data.foodDaysCount,
+                      days: totalDays,
+                    })}
+                  </Text>
+                ) : calDelta != null ? (
                   <Text variant="micro" color={calDelta >= 0 ? 'apricot' : 'textMid'} tabular>
                     {calDelta >= 0
                       ? t('insightV1.underTarget', { diff: `${calDelta} kcal` })
@@ -399,7 +409,13 @@ export function CommandInsightModalV1({
                     {' g'}
                   </Text>
                 </Text>
-                {targets.protein != null ? (
+                {!isSingleDay && data ? (
+                  <Text variant="micro" color="textLo" tabular>
+                    {t('insightV1.totalOfShort', {
+                      total: `${Math.round(data.totalProtein)} g`,
+                    })}
+                  </Text>
+                ) : targets.protein != null ? (
                   <Text variant="micro" color="textLo" tabular>
                     {t('insightV1.targetOf', { target: `${Math.round(targets.protein)} g` })}
                   </Text>
@@ -439,7 +455,7 @@ export function CommandInsightModalV1({
                   {t('insightV1.carbsFatLabel')}
                 </Text>
                 <Text variant="label" color="textHi" tabular>
-                  {`${Math.round(isSingleDay ? data.totalCarbs : data.foodDaysCount > 0 ? data.totalCarbs / data.foodDaysCount : 0)}g · ${Math.round(isSingleDay ? data.totalFat : data.foodDaysCount > 0 ? data.totalFat / data.foodDaysCount : 0)}g`}
+                  {`${Math.round(isSingleDay ? data.totalCarbs : avgCarbs)}g · ${Math.round(isSingleDay ? data.totalFat : avgFat)}g`}
                 </Text>
               </View>
 

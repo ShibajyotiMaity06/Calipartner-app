@@ -100,11 +100,19 @@ export function useDiary(localDate?: string): UseDiaryResult {
 
   const loadData = useCallback(async () => {
     try {
-      setLoading(true);
       setError(null);
       const db = await getDb();
+      // Paint cached SQLite rows immediately (stale-while-revalidate) so Home never flashes 0s.
+      const cachedSummary = await getDiaryDaySummary(db, userId, targetDate);
+      const hasCachedEntries = cachedSummary.totals.entryCount > 0;
+      if (hasCachedEntries) {
+        setDaySummary(cachedSummary);
+        setLoading(false);
+      } else {
+        setLoading(true);
+      }
       await loadAccountTable(db, 'food_entries', userId, { allowCacheFallback: true });
-      await ensureBundledFoodsSeeded(db);
+      void ensureBundledFoodsSeeded(db).catch(() => {});
       let summary = await getDiaryDaySummary(db, userId, targetDate);
       const missing = Object.values(summary.sections)
         .flatMap((section) => section.entries)

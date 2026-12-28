@@ -257,8 +257,9 @@ async function readAccountTable(db: LocalDb, entity: string, userId: string): Pr
     const remaining = await readOfflineWrites(userId);
     if (remaining.length > 0) return;
   }
-  const actor = await client.auth.getUser();
-  if (actor.error || actor.data.user?.id !== userId) throw new Error('ACCOUNT_CHANGED');
+  const session = await client.auth.getSession();
+  if (session.error || session.data.session?.user?.id !== userId)
+    throw new Error('ACCOUNT_CHANGED');
   const remoteRows: Record<string, unknown>[] = [];
   for (let offset = 0; ; offset += 500) {
     let query = client.from(entity).select('*');

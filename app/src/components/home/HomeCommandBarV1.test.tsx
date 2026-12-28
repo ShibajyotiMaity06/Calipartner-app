@@ -12,6 +12,12 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('react-native', () => ({
   ActivityIndicator: 'ActivityIndicator',
+  Linking: { openSettings: vi.fn().mockResolvedValue(undefined) },
+  PermissionsAndroid: {
+    PERMISSIONS: { RECORD_AUDIO: 'android.permission.RECORD_AUDIO' },
+    RESULTS: { GRANTED: 'granted', NEVER_ASK_AGAIN: 'never_ask_again', DENIED: 'denied' },
+    request: vi.fn().mockResolvedValue('granted'),
+  },
   Platform: { OS: 'web', select: (x: Record<string, unknown>) => x.web ?? x.default },
   Pressable: 'Pressable',
   StyleSheet: { create: <T,>(styles: T) => styles },
@@ -22,7 +28,8 @@ vi.mock('react-native', () => ({
 vi.mock('expo-audio', () => ({
   AudioQuality: { MEDIUM: 'medium' },
   IOSOutputFormat: { MPEG4AAC: 'aac' },
-  requestRecordingPermissionsAsync: vi.fn().mockResolvedValue({ granted: true }),
+  getRecordingPermissionsAsync: vi.fn().mockResolvedValue({ granted: true, canAskAgain: true }),
+  requestRecordingPermissionsAsync: vi.fn().mockResolvedValue({ granted: true, canAskAgain: true }),
   setAudioModeAsync: vi.fn().mockResolvedValue(undefined),
   useAudioRecorder: () => ({
     isRecording: false,

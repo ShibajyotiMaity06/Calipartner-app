@@ -38,6 +38,9 @@ import {
   Ring,
   SearchIcon,
   Sheet,
+  Skeleton,
+  SkeletonCircle,
+  SkeletonRing,
   SunIcon,
   Text,
   borders,
@@ -61,10 +64,7 @@ import { useNetworkStatus } from '@/hooks/useNetworkStatus';
 import { useRoomActions } from '@/hooks/useRoomActions';
 import { useSquadMentions, useSquadToday } from '@/hooks/useSquad';
 import { getLocale, t } from '@/i18n';
-import {
-  getSelectedSquadIdSync,
-  setSelectedSquadId,
-} from '@/services/selectedSquadStore';
+import { getSelectedSquadIdSync, setSelectedSquadId } from '@/services/selectedSquadStore';
 import { workoutEvents } from '@/services/workoutEvents';
 import { getWorkoutPlan } from '@/services/workoutRoutineService';
 import type { RoomSummary } from '@/types/rooms';
@@ -348,6 +348,35 @@ export function TodayDayCardV1({
             {`${errorMessage ?? t('common.errorBody')} · ${t('common.retry')}`}
           </Text>
         </Pressable>
+      ) : loading && eatenCalories === 0 && !hasTarget ? (
+        <View style={styles.daySkeletonWrap} testID="personal-day-skeleton">
+          <View style={styles.heroSummaryRow}>
+            {showCalories ? <SkeletonRing size={132} strokeWidth={12} /> : null}
+            {visibleMacroRows.length > 0 ? (
+              <View style={styles.macroCol}>
+                {visibleMacroRows.map((row) => (
+                  <View key={row.key} style={styles.skeletonMacroRow}>
+                    <View style={styles.skeletonBetween}>
+                      <Skeleton width={52} height={11} borderRadius={radius.checkbox} />
+                      <Skeleton width={44} height={11} borderRadius={radius.checkbox} />
+                    </View>
+                    <Skeleton width="100%" height={6} borderRadius={radius.full} />
+                  </View>
+                ))}
+              </View>
+            ) : null}
+          </View>
+          {showSteps || showWater ? (
+            <View style={styles.skeletonTilesRow}>
+              {showSteps ? (
+                <Skeleton height={68} borderRadius={radius.chip} style={styles.flexOne} />
+              ) : null}
+              {showWater ? (
+                <Skeleton height={68} borderRadius={radius.chip} style={styles.flexOne} />
+              ) : null}
+            </View>
+          ) : null}
+        </View>
       ) : (
         <>
           {showCalories || visibleMacroRows.length > 0 ? (
@@ -626,12 +655,15 @@ export function TodaySquadCardV1({
     [rooms, user?.id, sliderWidth],
   );
 
-  const handleSliderLayout = useCallback((event: LayoutChangeEvent) => {
-    const width = event.nativeEvent.layout.width;
-    if (width > 0 && Math.abs(width - sliderWidth) > 1) {
-      setSliderWidth(width);
-    }
-  }, [sliderWidth]);
+  const handleSliderLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      const width = event.nativeEvent.layout.width;
+      if (width > 0 && Math.abs(width - sliderWidth) > 1) {
+        setSliderWidth(width);
+      }
+    },
+    [sliderWidth],
+  );
 
   const handleSlideEnd = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -651,31 +683,21 @@ export function TodaySquadCardV1({
 
   if (loading && !rooms.length) {
     return (
-      <Card variant="hero" style={styles.squadCard} testID="today-squad-card">
+      <Card variant="hero" style={styles.squadCard} testID="today-squad-card-skeleton">
         <View style={styles.squadTopRow}>
-          <View style={styles.squadTitleGroup}>
-            <Text variant="rowTitle" color="textHi">
-              {t('tabs.room')}
-            </Text>
-            <Text variant="meta" color="textLo" tabular>
-              {t('homeV1.membersCount', { count: 0 })}
-            </Text>
+          <View style={styles.skeletonSquadHeader}>
+            <Skeleton width={132} height={16} borderRadius={radius.checkbox} />
+            <Skeleton width={76} height={11} borderRadius={radius.checkbox} />
           </View>
-          <Text variant="label" color="textLo" tabular>
-            0%
-          </Text>
+          <Skeleton width={38} height={14} borderRadius={radius.checkbox} />
         </View>
         <View style={styles.squadRingsRow}>
-          <View style={styles.memberCol}>
-            <Ring progress={0} size={48} strokeWidth={4} color={colors.apricot} trackColor={colors.s3}>
-              <Text variant="micro" color="textLo" tabular>
-                0%
-              </Text>
-            </Ring>
-            <Text variant="meta" color="textLo" style={styles.memberPct}>
-              {t('tabs.room')}
-            </Text>
-          </View>
+          {[0, 1, 2].map((idx) => (
+            <View key={idx} style={styles.memberCol}>
+              <SkeletonCircle size={48} />
+              <Skeleton width={34} height={10} borderRadius={radius.checkbox} />
+            </View>
+          ))}
         </View>
       </Card>
     );
@@ -1918,6 +1940,24 @@ const styles = StyleSheet.create({
     backgroundColor: colors.s2,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  daySkeletonWrap: {
+    gap: space.md,
+  },
+  skeletonMacroRow: {
+    gap: 6,
+  },
+  skeletonBetween: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  skeletonTilesRow: {
+    flexDirection: 'row',
+    gap: space.sm,
+  },
+  skeletonSquadHeader: {
+    gap: 6,
   },
 });
 

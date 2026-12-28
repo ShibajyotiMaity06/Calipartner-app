@@ -1,8 +1,18 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Linking,
+  PermissionsAndroid,
+  Platform,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import {
   AudioQuality,
   IOSOutputFormat,
+  getRecordingPermissionsAsync,
   requestRecordingPermissionsAsync,
   setAudioModeAsync,
   useAudioRecorder,
@@ -87,7 +97,7 @@ interface MicButtonProps {
   onBeforeStart: () => boolean;
   onRecordingChange: (recording: boolean, elapsedSec: number) => void;
   onAudioReady: (payload: AudioReadyPayload) => void;
-  onError: (msg: string) => void;
+  onError: (msg: string, needsSettings?: boolean) => void;
 }
 
 function NativeMicButton({
@@ -153,9 +163,30 @@ function NativeMicButton({
     if (disabled || recording) return;
     if (!onBeforeStart()) return;
     try {
-      const perm = await requestRecordingPermissionsAsync();
-      if (!perm.granted) {
-        onError(t('homeV1.commandMicDenied'));
+      let granted = false;
+      let canAskAgain = true;
+      const existing = await getRecordingPermissionsAsync().catch(() => null);
+      if (existing?.granted) {
+        granted = true;
+      } else {
+        if (Platform.OS === 'android') {
+          const androidPerm = await PermissionsAndroid.request(
+            PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
+          ).catch(() => null);
+          if (androidPerm === PermissionsAndroid.RESULTS.GRANTED) {
+            granted = true;
+          } else if (androidPerm === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) {
+            canAskAgain = false;
+          }
+        }
+        if (!granted) {
+          const perm = await requestRecordingPermissionsAsync().catch(() => null);
+          granted = Boolean(perm?.granted);
+          if (perm && perm.canAskAgain === false) canAskAgain = false;
+        }
+      }
+      if (!granted) {
+        onError(t('homeV1.commandMicDenied'), !canAskAgain);
         return;
       }
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
@@ -376,6 +407,7 @@ export function HomeCommandBarV1({
   const [running, setRunning] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [micNeedsSettings, setMicNeedsSettings] = useState(false);
   const [hintMessage, setHintMessage] = useState<string | null>(null);
   const [consentOpen, setConsentOpen] = useState(false);
   const [plansOpen, setPlansOpen] = useState(false);
@@ -624,7 +656,10 @@ export function HomeCommandBarV1({
               setElapsedSec(sec);
             }}
             onAudioReady={(payload) => void handleAudioReady(payload)}
-            onError={(msg) => setErrorMessage(msg)}
+            onError={(msg, needsSettings) => {
+              setErrorMessage(msg);
+              setMicNeedsSettings(Boolean(needsSettings));
+            }}
           />
         )}
       </View>
@@ -658,15 +693,30 @@ export function HomeCommandBarV1({
           {t('homeV1.commandRunning')}
         </Text>
       ) : errorMessage ? (
-        <Text
-          variant="micro"
-          color="danger"
-          accessibilityRole="alert"
-          style={styles.helperText}
-          testID="home-command-error"
-        >
-          {errorMessage}
-        </Text>
+        <View style={styles.errorRow}>
+          <Text
+            variant="micro"
+            color="danger"
+            accessibilityRole="alert"
+            style={[styles.helperText, styles.flexOne]}
+            testID="home-command-error"
+          >
+            {errorMessage}
+          </Text>
+          {micNeedsSettings && Platform.OS !== 'web' ? (
+            <Pressable
+              onPress={() => void Linking.openSettings()}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={t('homeV1.commandOpenSettings')}
+              testID="home-command-open-settings"
+            >
+              <Text variant="micro" color="apricot">
+                {t('homeV1.commandOpenSettings')}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
       ) : hintMessage ? (
         <Text variant="micro" color="textMid" style={styles.helperText} testID="home-command-hint">
           {hintMessage}
@@ -772,5 +822,14 @@ const styles = StyleSheet.create({
   },
   helperText: {
     paddingHorizontal: space.xs,
+  },
+  errorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.sm,
+  },
+  flexOne: {
+    flex: 1,
   },
 });

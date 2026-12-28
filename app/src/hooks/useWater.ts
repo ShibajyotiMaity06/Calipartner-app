@@ -50,6 +50,16 @@ export function useWater(date?: string): UseWaterResult {
       }
       setError(false);
       const db = await getDb();
+      // Paint local SQLite water immediately before refreshing from Supabase.
+      const [cachedLogs, cachedSum] = await Promise.all([
+        getWaterLogsForDate(db, effectiveUserId, localDate),
+        getWaterTotalForDate(db, effectiveUserId, localDate),
+      ]);
+      if (cachedLogs.length > 0 || hasLoadedRef.current) {
+        setLogs(cachedLogs);
+        setTotalMl(cachedSum);
+        setLoading(false);
+      }
       await loadAccountTable(db, 'water_logs', effectiveUserId, { allowCacheFallback: true });
       let [fetchedLogs, sum] = await Promise.all([
         getWaterLogsForDate(db, effectiveUserId, localDate),

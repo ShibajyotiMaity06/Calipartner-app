@@ -133,6 +133,9 @@ vi.mock('@calipartner/ui/v1', async () => {
     SettingsIcon: 'SettingsIcon',
     Sheet: ({ visible, children, ...rest }: Record<string, unknown>) =>
       visible === false ? null : React.createElement('Sheet', rest, children as React.ReactNode),
+    Skeleton: 'Skeleton',
+    SkeletonCircle: 'SkeletonCircle',
+    SkeletonRing: 'SkeletonRing',
     SlidersIcon: 'SlidersIcon',
     SunIcon: 'SunIcon',
     SwapIcon: 'SwapIcon',
