@@ -13,7 +13,16 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+
+function useSafeInsetsFallback() {
+  try {
+    return useSafeAreaInsets();
+  } catch {
+    return { top: 0, right: 0, bottom: 0, left: 0 };
+  }
+}
 import { useTheme } from '../theme/useTheme';
 import { AddButton, LogFabButton, PrimaryButton } from './Buttons';
 import { LockIcon } from './Icons';
@@ -130,6 +139,7 @@ export function Sheet({
   style,
 }: SheetProps): React.JSX.Element {
   const { reduceMotion } = useTheme();
+  const insets = useSafeInsetsFallback();
   const translateY = useRef(new Animated.Value(reduceMotion ? 0 : 40)).current;
 
   useEffect(() => {
@@ -166,7 +176,15 @@ export function Sheet({
         />
         <Animated.View
           accessibilityLabel={accessibilityLabel}
-          style={[styles.sheetSurface, elevation.sheet, { transform: [{ translateY }] }, style]}
+          style={[
+            styles.sheetSurface,
+            elevation.sheet,
+            {
+              paddingBottom: Math.max(26, insets.bottom + space.md),
+              transform: [{ translateY }],
+            },
+            style,
+          ]}
         >
           {showGrabber ? <View style={styles.grabber} /> : null}
           {children}
@@ -507,14 +525,14 @@ export function FloatingTabBar({
   return (
     <View pointerEvents="box-none" style={styles.tabBarDock}>
       <View pointerEvents="none" style={styles.tabGradientWrap}>
-        <Svg width="100%" height={104} preserveAspectRatio="none">
+        <Svg width="100%" height={84} preserveAspectRatio="none">
           <Defs>
             <LinearGradient id="tabFade" x1="0" y1="0" x2="0" y2="1">
               <Stop offset="0" stopColor={colors.bg0} stopOpacity="0" />
               <Stop offset="1" stopColor={colors.bg0} stopOpacity="1" />
             </LinearGradient>
           </Defs>
-          <Rect x="0" y="0" width="100%" height="104" fill="url(#tabFade)" />
+          <Rect x="0" y="0" width="100%" height="84" fill="url(#tabFade)" />
         </Svg>
       </View>
 
@@ -788,7 +806,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    height: 104,
+    height: 84,
   },
   tabRow: {
     flexDirection: 'row',
@@ -797,12 +815,12 @@ const styles = StyleSheet.create({
   },
   tabPill: {
     flex: 1,
-    height: 64,
+    height: 54,
     borderRadius: radius.tabBar,
     backgroundColor: colors.s1,
     borderWidth: borders.width,
     borderColor: colors.hairline,
-    padding: space.sm,
+    padding: space.xs,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -810,7 +828,7 @@ const styles = StyleSheet.create({
   },
   tabSlot: {
     minWidth: layout.minTouchTarget,
-    minHeight: 48,
+    minHeight: 44,
     borderRadius: radius.heroCard,
     paddingHorizontal: 0,
     paddingVertical: space.xs,

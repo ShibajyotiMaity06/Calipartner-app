@@ -216,7 +216,7 @@ describe('SquadCompanionAndXpV1 (Screens 146, 147, 148)', () => {
       companion_id: 'marlo',
       companion_name: 'Marlo',
     });
-    mockPurchaseCompanion.mockResolvedValue({ unlockedCompanions: ['ember', 'marlo', 'bean'] });
+    mockPurchaseCompanion.mockResolvedValue('paid');
     mockRefreshCompanions.mockResolvedValue(undefined);
   });
 

@@ -739,8 +739,8 @@ export function LogFabButton({
         <Text
           style={{
             fontFamily: fonts.bold,
-            fontSize: 15,
-            lineHeight: 18,
+            fontSize: 14,
+            lineHeight: 17,
             color: colors.onBrand,
           }}
           numberOfLines={1}
@@ -782,14 +782,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   logFabCircle: {
-    width: 64,
-    height: 64,
+    width: 54,
+    height: 54,
     borderRadius: radius.full,
     backgroundColor: colors.apricot,
   },
   logFabPress: {
-    width: 64,
-    height: 64,
+    width: 54,
+    height: 54,
     borderRadius: radius.full,
   },
   startWrap: {

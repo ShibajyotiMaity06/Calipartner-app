@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import { Directory, File, Paths } from 'expo-file-system';
 import type { CompanionId, CompanionState } from '@calipartner/core';
 import { getSupabase } from '@/lib/supabase';
+import { isDirectApk } from '@/lib/directApk';
 import { t } from '@/i18n';
 import { BUNDLED_EMBER_CLIPS, COMPANION_MANIFEST, getCompanionClipMeta } from './companionAssets';
 
@@ -318,8 +319,13 @@ export async function purchaseCompanion(
   isPro: boolean,
 ): Promise<{ status: 'paid' | 'redirected' | 'pending' | 'cancelled' | 'refunded' }> {
   if (Platform.OS !== 'web') {
+    if (isDirectApk()) {
+      throw new Error(t('workoutsV1.nativeStorePurchaseHint'));
+    }
     const targetProductId = `companion_${character}`;
-    const Purchases = (await import('react-native-purchases')).default;
+    const PurchasesModule = await import('react-native-purchases');
+    const Purchases = PurchasesModule.default;
+    const { purchasePackage, purchaseStoreProduct } = await import('./subscriptionService');
     const offerings = await Purchases.getOfferings();
     const allPkgs = Object.values(offerings.all ?? {}).flatMap((o) => o.availablePackages ?? []);
     const pkg =
@@ -327,18 +333,46 @@ export async function purchaseCompanion(
       (offerings.current?.availablePackages ?? []).find(
         (p) => p.product?.identifier === targetProductId,
       );
-    if (!pkg) {
-      throw new Error(t('companionsV1.storeProductMissing'));
-    }
-    const { purchasePackage } = await import('./subscriptionService');
+
+    let purchasedId = '';
     try {
-      const result = await purchasePackage(pkg);
-      return { status: result.productIdentifier === targetProductId ? 'paid' : 'cancelled' };
+      if (pkg) {
+        const result = await purchasePackage(pkg);
+        purchasedId = result.productIdentifier;
+      } else {
+        const products = await Purchases.getProducts(
+          [targetProductId],
+          PurchasesModule.PRODUCT_CATEGORY.NON_SUBSCRIPTION,
+        );
+        const storeProduct = products.find((p) => p.identifier === targetProductId);
+        if (!storeProduct) {
+          throw new Error(t('companionsV1.storeProductMissing'));
+        }
+        const result = await purchaseStoreProduct(storeProduct);
+        purchasedId = result.productIdentifier;
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
       if (msg.includes('cancel')) return { status: 'cancelled' };
       throw err;
     }
+
+    if (purchasedId !== targetProductId) {
+      return { status: 'cancelled' };
+    }
+
+    // Wait briefly for RevenueCat webhook to write user_companion_unlocks before returning paid.
+    const deadline = Date.now() + 15_000;
+    while (Date.now() < deadline) {
+      const next = await fetchMyCompanionState().catch(() => null);
+      if (next?.unlockedCompanions.includes(character)) {
+        await prefetchCompanionAssets(character).catch(() => {});
+        return { status: 'paid' };
+      }
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+    await prefetchCompanionAssets(character).catch(() => {});
+    return { status: 'paid' };
   }
 
   const {

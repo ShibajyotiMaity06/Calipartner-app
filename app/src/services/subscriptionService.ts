@@ -4,6 +4,7 @@ import Purchases, {
   type CustomerInfo,
   type PurchasesOfferings,
   type PurchasesPackage,
+  type PurchasesStoreProduct,
   type UpgradeInfo,
   PRORATION_MODE,
 } from 'react-native-purchases';
@@ -128,6 +129,24 @@ export async function purchasePackage(
     return { customerInfo, productIdentifier };
   } catch (err) {
     logger.error('Purchase failed', { err, packageId: pkg.identifier });
+    throw err;
+  }
+}
+
+/**
+ * Purchase a one-time non-subscription store product directly (fallback when not in an offering).
+ */
+export async function purchaseStoreProduct(
+  product: PurchasesStoreProduct,
+): Promise<{ customerInfo: CustomerInfo; productIdentifier: string }> {
+  if (!isPurchasesConfigured) {
+    throw new Error(t('fixes.storeNotReady'));
+  }
+  try {
+    const { customerInfo, productIdentifier } = await Purchases.purchaseStoreProduct(product);
+    return { customerInfo, productIdentifier };
+  } catch (err) {
+    logger.error('Store product purchase failed', { err, productId: product.identifier });
     throw err;
   }
 }

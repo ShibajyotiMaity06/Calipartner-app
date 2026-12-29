@@ -23,7 +23,6 @@ import {
   Text,
   borders,
   colors,
-  layout,
   radius,
   space,
 } from '@calipartner/ui/v1';
@@ -68,7 +67,6 @@ export function SquadBrowseViewV1({
   onSquadJoined: _onSquadJoined,
 }: SquadBrowseViewV1Props): React.JSX.Element {
   const [goalFilter, setGoalFilter] = useState<DiscoverableSquadGoal | null>(null);
-  const [timeFilter, setTimeFilter] = useState<DiscoverableSquadTime | null>(null);
   const [langFilter, setLangFilter] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -82,7 +80,6 @@ export function SquadBrowseViewV1({
     try {
       const list = await fetchDiscoverableSquads({
         goal: goalFilter,
-        preferredTime: timeFilter,
         language: langFilter,
       });
       setSquads(list);
@@ -91,7 +88,7 @@ export function SquadBrowseViewV1({
     } finally {
       setLoading(false);
     }
-  }, [goalFilter, timeFilter, langFilter]);
+  }, [goalFilter, langFilter]);
 
   useEffect(() => {
     void loadSquads();
@@ -133,21 +130,6 @@ export function SquadBrowseViewV1({
             setGoalFilter(next);
           }}
           testID="browse-filter-goal"
-        />
-        <Chip
-          label={timeFilter ? timeChipLabel(timeFilter) : t('companionsV1.browseTimeAny')}
-          selected={timeFilter !== null}
-          onPress={() => {
-            const cycle: Array<DiscoverableSquadTime | null> = [
-              null,
-              'morning',
-              'evening',
-              'weekends',
-            ];
-            const next = cycle[(cycle.indexOf(timeFilter) + 1) % cycle.length] ?? null;
-            setTimeFilter(next);
-          }}
-          testID="browse-filter-time"
         />
         <Chip
           label={langFilter ?? t('companionsV1.browseLangEnglish')}
@@ -199,12 +181,13 @@ export function SquadBrowseViewV1({
                 variant="default"
                 onPress={() => setSelectedSquad(squad)}
                 accessibilityLabel={squad.name}
+                style={styles.squadCard}
                 testID={`browse-squad-card-${squad.id}`}
               >
                 <View style={styles.squadRow}>
-                  <Companion character={squad.companion_id} state="idle" size={54} showPosterOnly />
+                  <Companion character={squad.companion_id} state="idle" size={46} showPosterOnly />
                   <View style={styles.flex}>
-                    <Text variant="titleS" color="textHi">
+                    <Text variant="rowTitle" color="textHi" numberOfLines={1}>
                       {squad.name}
                     </Text>
                     <Text variant="meta" color="textLo" tabular style={styles.mtXs}>
@@ -273,7 +256,7 @@ export function SquadBrowseViewV1({
                 showPosterOnly
               />
               <View style={styles.flex}>
-                <Text variant="titleM" color="textHi">
+                <Text variant="titleS" color="textHi" numberOfLines={2}>
                   {selectedSquad.name}
                 </Text>
                 <Text variant="meta" color="textLo" tabular>
@@ -596,7 +579,7 @@ const styles = StyleSheet.create({
   },
   filterRow: {
     gap: space.xs,
-    paddingHorizontal: layout.screenPaddingX,
+    paddingHorizontal: space.md,
     paddingBottom: space.xs,
   },
   centerBox: {
@@ -605,12 +588,16 @@ const styles = StyleSheet.create({
   },
   listStack: {
     gap: space.sm,
-    paddingHorizontal: layout.screenPaddingX,
+    paddingHorizontal: space.md,
+  },
+  squadCard: {
+    paddingHorizontal: space.md,
+    paddingVertical: space.md,
   },
   squadRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.md,
+    gap: space.sm + 2,
   },
   tagRow: {
     flexDirection: 'row',
@@ -619,7 +606,7 @@ const styles = StyleSheet.create({
     marginTop: space.xs,
   },
   requestPill: {
-    minWidth: 78,
+    minWidth: 72,
     minHeight: 44,
     paddingHorizontal: space.md,
     borderRadius: radius.full,
@@ -632,7 +619,7 @@ const styles = StyleSheet.create({
     borderColor: colors.hairline,
   },
   footnote: {
-    paddingHorizontal: layout.screenPaddingX,
+    paddingHorizontal: space.md,
     marginTop: space.xs,
   },
   sheetScroll: {

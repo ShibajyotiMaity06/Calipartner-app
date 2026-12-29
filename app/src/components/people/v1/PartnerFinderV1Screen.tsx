@@ -203,7 +203,7 @@ export function PartnerFinderV1Screen({
 
   if (finderTab === 'squads') {
     return (
-      <ScreenWrapper>
+      <ScreenWrapper padded={false}>
         <View style={styles.screenRoot}>
           {renderHeader(false)}
           {renderModeTabs()}
@@ -220,7 +220,7 @@ export function PartnerFinderV1Screen({
 
   if (loading) {
     return (
-      <ScreenWrapper>
+      <ScreenWrapper padded={false}>
         {renderHeader(false)}
         {renderModeTabs()}
         <View style={styles.centerState}>
@@ -232,7 +232,7 @@ export function PartnerFinderV1Screen({
 
   if (locked) {
     return (
-      <ScreenWrapper>
+      <ScreenWrapper padded={false}>
         <View style={styles.screenRoot}>
           {renderHeader(false)}
           {renderModeTabs()}
@@ -302,7 +302,7 @@ export function PartnerFinderV1Screen({
   ].filter(Boolean);
 
   return (
-    <ScreenWrapper>
+    <ScreenWrapper padded={false}>
       <View style={styles.screenRoot}>
         {renderHeader(true)}
         {renderModeTabs()}
@@ -360,7 +360,7 @@ export function PartnerFinderV1Screen({
                   size={84}
                   progress={0.75}
                 />
-                <Text variant="titleM" color={colors.textHi} style={styles.nameHeadline}>
+                <Text variant="titleS" color={colors.textHi} style={styles.nameHeadline}>
                   {current.age ? `${current.nickname}, ${current.age}` : current.nickname}
                 </Text>
                 {locationParts.length > 0 ? (
@@ -500,7 +500,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   modeTabWrap: {
-    paddingHorizontal: space.lg,
+    paddingHorizontal: space.md,
     paddingBottom: space.sm,
   },
   squadBrowseScroll: {
@@ -513,7 +513,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: space.lg,
+    paddingHorizontal: space.md,
     paddingVertical: space.md,
   },
   circleBtn: {
@@ -534,7 +534,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: space.lg,
+    paddingHorizontal: space.md,
     paddingBottom: space.md,
   },
   changeFiltersBtn: {
@@ -543,15 +543,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.sm,
   },
   noticeRow: {
-    paddingHorizontal: space.lg,
+    paddingHorizontal: space.md,
     paddingBottom: space.sm,
   },
   browseScroll: {
-    paddingHorizontal: space.lg,
+    paddingHorizontal: space.md,
     paddingBottom: space.lg,
   },
   profileCard: {
     gap: space.lg,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.lg,
   },
   identityCenter: {
     alignItems: 'center',
@@ -581,7 +583,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: space.xl,
     paddingVertical: space.lg,
-    paddingHorizontal: space.lg,
+    paddingHorizontal: space.md,
   },
   passBtn: {
     width: 60,
@@ -604,14 +606,14 @@ const styles = StyleSheet.create({
   centerState: {
     flex: 1,
     justifyContent: 'center',
-    paddingHorizontal: space.lg,
+    paddingHorizontal: space.md,
   },
   emptyCard: {
     gap: space.md,
     alignItems: 'center',
   },
   lockedScroll: {
-    paddingHorizontal: space.lg,
+    paddingHorizontal: space.md,
     paddingTop: space.md,
     gap: space.xl,
   },
@@ -642,7 +644,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   lockedFooter: {
-    paddingHorizontal: space.lg,
+    paddingHorizontal: space.md,
     paddingBottom: space.xl,
     gap: space.sm,
     alignItems: 'center',

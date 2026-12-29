@@ -450,7 +450,7 @@ describe('CaliPartner Design System v1 — Foundation & Primitives', () => {
       .find((n) => String(n.type) === 'Pressable')!.parent!;
     expect(fabWrap.props.style).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ width: 64, height: 64, borderRadius: radius.full }),
+        expect.objectContaining({ width: 54, height: 54, borderRadius: radius.full }),
       ]),
     );
     const sheetModal = tree!.root

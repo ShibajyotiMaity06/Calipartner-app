@@ -8,13 +8,21 @@ import {
   StyleSheet,
   type ViewStyle,
   type StyleProp,
-  SafeAreaView,
   AccessibilityInfo,
   Platform,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { radius } from '../tokens/radius';
 import { space } from '../tokens/space';
+
+function useSafeInsetsFallback() {
+  try {
+    return useSafeAreaInsets();
+  } catch {
+    return { top: 0, right: 0, bottom: 0, left: 0 };
+  }
+}
 
 export type SheetSnapPoint = 'half' | 'tall' | 'full';
 
@@ -53,6 +61,7 @@ export function Sheet({
   reduceTransparency: forcedReduceTransparency,
 }: SheetProps): React.JSX.Element | null {
   const { colors: dark, scheme } = useAppearance();
+  const insets = useSafeInsetsFallback();
   const styles = createStyles(dark);
 
   const currentDepth = useSheetDepth();
@@ -155,11 +164,11 @@ export function Sheet({
             </View>
           ) : null}
 
-          <SafeAreaView style={styles.safeContent}>
+          <View style={[styles.safeContent, { paddingBottom: insets.bottom }]}>
             <SheetStackContext.Provider value={currentDepth + 1}>
               {children}
             </SheetStackContext.Provider>
-          </SafeAreaView>
+          </View>
         </View>
       </View>
     </Modal>

@@ -205,7 +205,15 @@ export function SquadCharacterDetailSheetV1({
       setBuyingId(nextId);
       setSwitchBanner(null);
       try {
-        await purchaseCompanion(nextId, isPro);
+        const status = await purchaseCompanion(nextId, isPro);
+        if (status !== 'paid') {
+          if (status === 'redirected') {
+            setSwitchBanner(t('companionsV1.purchaseRedirected'));
+          } else if (status === 'cancelled') {
+            setSwitchBanner(t('companionsV1.purchaseCancelled'));
+          }
+          return;
+        }
         await refreshCompanions().catch(() => {});
         const updated = await setRoomCompanion(roomId, nextId);
         setState((prev) =>

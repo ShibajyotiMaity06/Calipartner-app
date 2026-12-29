@@ -2,6 +2,7 @@ import { visualPrimitives } from '@calipartner/ui/tokens';
 import { useTheme as useAppearance } from '@calipartner/ui/theme';
 import React from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import type { MealSection, RoomReactionType } from '@calipartner/core';
 import { radius, space, Text, Button, HiddenMetric } from '@calipartner/ui';
@@ -51,6 +52,7 @@ export function PartnerMealSheet({
   onSendReaction,
 }: PartnerMealSheetProps): React.JSX.Element {
   const { colors: dark } = useAppearance();
+  const insets = useSafeAreaInsets();
   const styles = createStyles(dark);
 
   const sectionTitle = mealSection.charAt(0).toUpperCase() + mealSection.slice(1);
@@ -59,7 +61,10 @@ export function PartnerMealSheet({
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.backdrop}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Dismiss" />
-        <View style={styles.sheet} testID="sheet-partner-meal">
+        <View
+          style={[styles.sheet, { paddingBottom: Math.max(space[7], insets.bottom + space[3]) }]}
+          testID="sheet-partner-meal"
+        >
           <View style={styles.grabber} />
 
           {/* Header */}
