@@ -45,7 +45,7 @@ export async function shareChallengeImage(
   ctx.fillStyle = dark.bg0;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   if (chapter) {
-    ctx.strokeStyle = dark.iris;
+    ctx.strokeStyle = dark.apricot;
     ctx.lineWidth = layout.shareFrameStroke;
     ctx.strokeRect(
       layout.shareFrameInset,
@@ -53,7 +53,7 @@ export async function shareChallengeImage(
       layout.shareWidth - layout.shareFrameInset * 2,
       layout.shareHeight - layout.shareFrameInset * 2,
     );
-    ctx.fillStyle = dark.iris;
+    ctx.fillStyle = dark.apricot;
     ctx.font = `${layout.shareBodySize}px ${onboardingType.body.fontFamily}`;
     ctx.fillText(chapter, layout.shareInset, layout.shareChapterY);
   }
@@ -65,7 +65,7 @@ export async function shareChallengeImage(
     layout.shareTitleY,
     layout.shareWidth - layout.shareInset * 2,
   );
-  ctx.fillStyle = dark.iris;
+  ctx.fillStyle = dark.apricot;
   ctx.font = `${layout.shareScoreSize}px ${onboardingType.numeralL.fontFamily}`;
   ctx.fillText(score, layout.shareInset, layout.shareScoreY);
   ctx.fillStyle = dark.textMid;

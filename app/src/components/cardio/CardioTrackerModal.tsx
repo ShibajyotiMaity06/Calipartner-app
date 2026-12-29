@@ -51,6 +51,7 @@ import { readDeviceSteps, watchWalkingSteps } from '@/services/stepIntegrationSe
 import { watchCardioLocation } from '@/services/cardioLocation';
 import { newWorkoutSessionRequest, saveNewWorkoutSession } from '@/services/workoutSessionService';
 import { RouteMap } from './RouteMap';
+import { CardioRouteShareSheet } from './CardioRouteShareSheet';
 import { useCardioGoalSound } from './useCardioGoalSound';
 
 export interface CardioTrackerModalProps {
@@ -144,6 +145,7 @@ export function CardioTrackerModal({
   const [error, setError] = useState<TranslationKey | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [manualSteps, setManualSteps] = useState(false);
+  const [shareRouteOpen, setShareRouteOpen] = useState(false);
   const [sessionDay, setSessionDay] = useState(day);
   const daily = useSteps(phase === 'idle' ? day : sessionDay);
   const { currentGoalProfile } = useTargets();
@@ -775,11 +777,25 @@ export function CardioTrackerModal({
                 />
               </View>
             ) : phase === 'saved' ? (
-              <Button
-                label={t('ownerPolish.viewHistory')}
-                onPress={reset}
-                testID="cardio-view-history"
-              />
+              <>
+                <Button
+                  label={t(
+                    mode === 'cycling'
+                      ? 'shareMoments.shareRideCard'
+                      : mode === 'steps'
+                        ? 'shareMoments.shareWalkCard'
+                        : 'shareMoments.shareRunCard',
+                  )}
+                  onPress={() => setShareRouteOpen(true)}
+                  testID="cardio-open-share-card"
+                />
+                <Button
+                  variant="secondary"
+                  label={t('ownerPolish.viewHistory')}
+                  onPress={reset}
+                  testID="cardio-view-history"
+                />
+              </>
             ) : (
               <>
                 {(active || phase === 'paused') && (
@@ -814,6 +830,30 @@ export function CardioTrackerModal({
             visible
             onClose={() => setManualSteps(false)}
             onSave={daily.logManualSteps}
+          />
+        )}
+        {shareRouteOpen && (
+          <CardioRouteShareSheet
+            visible
+            mode={mode}
+            primaryStat={
+              walking
+                ? stepsLabel(displayed.step_count ?? 0)
+                : distanceLabel((displayed.distance_m ?? 0) / 1000)
+            }
+            durationLabel={clock(displayed.duration_seconds)}
+            paceOrSpeedLabel={
+              walking
+                ? undefined
+                : speedLabel(
+                    mode,
+                    speedKmh((displayed.distance_m ?? 0) / 1000, displayed.duration_seconds),
+                  )
+            }
+            dateLabel={dateLabel(sessionDay)}
+            points={metric.segments.flat()}
+            segments={metric.segments}
+            onClose={() => setShareRouteOpen(false)}
           />
         )}
       </SafeAreaView>

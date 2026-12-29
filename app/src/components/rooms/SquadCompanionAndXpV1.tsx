@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as RN from 'react-native';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import Svg, { Circle, Rect, Text as SvgText } from 'react-native-svg';
+import * as Haptics from 'expo-haptics';
 import {
   COMPANION_CATALOG,
   COMPANION_IDS,
@@ -23,6 +25,7 @@ import {
   PrimaryButton,
   ProgressBar,
   ScreenTitle,
+  SecondaryButton,
   Segmented,
   Sheet,
   Text,
@@ -38,6 +41,7 @@ import { Companion } from '@/components/companions/Companion';
 import { useBrowserModalBack } from '@/hooks/useBrowserModalBack';
 import { useCompanion } from '@/hooks/useCompanion';
 import { useSubscription } from '@/hooks/useSubscription';
+import { escapeXml, shareSvgMarkupAsPng, shareSvgRefAsPng } from '@/services/shareCard';
 import {
   fetchGlobalSquadLeaderboard,
   fetchSquadCharacterState,
@@ -495,11 +499,21 @@ export function SquadLevelUpModalV1({
 }: SquadLevelUpModalV1Props): React.JSX.Element {
   useBrowserModalBack(visible, onClose);
   const { reduceMotion } = useCompanion();
+  const companionDef = getCompanionDefinition(companionId);
   const unlockedGear = getNewGearForLevel(level);
+  const svgRef = useRef<Svg>(null);
+  const [sharingCard, setSharingCard] = useState(false);
+  const [shareError, setShareError] = useState(false);
   const AnimatedApi = Object.prototype.hasOwnProperty.call(RN, 'Animated')
     ? RN.Animated
     : undefined;
   const pulse = useRef(AnimatedApi?.Value ? new AnimatedApi.Value(1) : null).current;
+
+  useEffect(() => {
+    if (!visible) return;
+    setShareError(false);
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+  }, [visible]);
 
   useEffect(() => {
     if (!visible || reduceMotion || !AnimatedApi || !pulse) {
@@ -518,22 +532,218 @@ export function SquadLevelUpModalV1({
     };
   }, [visible, reduceMotion, AnimatedApi, pulse]);
 
+  const storyW = 1080;
+  const storyH = 1920;
+  const cx = storyW / 2;
+  const gearBlock = unlockedGear
+    ? `<rect x="200" y="1320" width="680" height="170" rx="34" fill="${colors.s2}" stroke="${colors.hairlineLit}" stroke-width="2"/>` +
+      `<text x="${cx}" y="1384" text-anchor="middle" font-size="24" font-weight="700" font-family="${fonts.bold}, sans-serif" letter-spacing="5" fill="${colors.apricot}">${escapeXml(t('companionsV1.squadLevelUpNewGear'))}</text>` +
+      `<text x="${cx}" y="1444" text-anchor="middle" font-size="44" font-family="${fonts.display}, Georgia, serif" fill="${colors.textHi}">${escapeXml(unlockedGear.name)}</text>`
+    : '';
+
+  const buildStorySvg = () => `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${storyW}" height="${storyH}" viewBox="0 0 ${storyW} ${storyH}">
+  <rect width="${storyW}" height="${storyH}" fill="${colors.bg0}"/>
+  <rect x="44" y="44" width="${storyW - 88}" height="${storyH - 88}" rx="64" fill="none" stroke="${colors.hairline}" stroke-width="3"/>
+  <circle cx="${cx}" cy="760" r="320" fill="none" stroke="${colors.apricot}" stroke-width="2" stroke-opacity="0.14"/>
+  <circle cx="${cx}" cy="760" r="240" fill="none" stroke="${colors.apricot}" stroke-width="3" stroke-opacity="0.24"/>
+  <circle cx="${cx}" cy="760" r="185" fill="${colors.s2}" stroke="${colors.apricot}" stroke-width="10"/>
+  <text x="${cx}" y="300" text-anchor="middle" font-size="34" font-weight="700" font-family="${fonts.bold}, sans-serif" letter-spacing="8" fill="${colors.apricot}">${escapeXml(t('shareMoments.levelUpCardEyebrow'))}</text>
+  <text x="${cx}" y="790" text-anchor="middle" font-size="136" font-family="${fonts.display}, Georgia, serif" fill="${colors.apricot}">${level}</text>
+  <text x="${cx}" y="860" text-anchor="middle" font-size="28" font-weight="700" font-family="${fonts.bold}, sans-serif" letter-spacing="6" fill="${colors.textLo}">LEVEL</text>
+  <text x="${cx}" y="1090" text-anchor="middle" font-size="68" font-family="${fonts.display}, Georgia, serif" fill="${colors.textHi}">${escapeXml(`${companionName} · ${companionDef.species}`)}</text>
+  <text x="${cx}" y="1175" text-anchor="middle" font-size="40" font-family="${fonts.medium}, sans-serif" fill="${colors.textMid}">${escapeXml(t('companionsV1.squadLevelUpSub', { squad: squadName }))}</text>
+  ${gearBlock}
+  <text x="${cx}" y="1720" text-anchor="middle" font-size="38" font-weight="700" font-family="${fonts.bold}, sans-serif" letter-spacing="6" fill="${colors.apricot}">CALIPARTNER</text>
+</svg>`;
+
+  const handleShareStoryCard = async () => {
+    if (sharingCard) return;
+    setSharingCard(true);
+    setShareError(false);
+    const fallback = `${companionName} grew to Level ${level} with ${squadName}${unlockedGear ? ` · Unlocked ${unlockedGear.name}` : ''} — CaliPartner`;
+    try {
+      const fileName = `calipartner-${companionId}-level-${level}.png`;
+      if (Platform.OS === 'web') {
+        await shareSvgMarkupAsPng(
+          buildStorySvg(),
+          storyW,
+          storyH,
+          fileName,
+          `${companionName} Level ${level}`,
+          fallback,
+        );
+      } else {
+        await shareSvgRefAsPng(svgRef, fileName, `${companionName} Level ${level}`, fallback);
+      }
+    } catch {
+      setShareError(true);
+    } finally {
+      setSharingCard(false);
+    }
+  };
+
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.levelUpOverlay} testID="modal-squad-level-up">
-        <View style={styles.levelUpCenter}>
-          {AnimatedApi?.View && pulse ? (
-            <AnimatedApi.View
-              style={[styles.levelUpRing, { transform: [{ scale: pulse }] }]}
-              testID="level-up-animated-ring"
+        {/* Offscreen crisp 9:16 Story SVG for native PNG export */}
+        <View pointerEvents="none" style={styles.offscreenSvgWrap}>
+          <Svg ref={svgRef} width={270} height={480} viewBox={`0 0 ${storyW} ${storyH}`}>
+            <Rect width={storyW} height={storyH} fill={colors.bg0} />
+            <Rect
+              x={44}
+              y={44}
+              width={storyW - 88}
+              height={storyH - 88}
+              rx={64}
+              fill="none"
+              stroke={colors.hairline}
+              strokeWidth={3}
+            />
+            <Circle
+              cx={cx}
+              cy={760}
+              r={320}
+              fill="none"
+              stroke={colors.apricot}
+              strokeWidth={2}
+              strokeOpacity={0.14}
+            />
+            <Circle
+              cx={cx}
+              cy={760}
+              r={240}
+              fill="none"
+              stroke={colors.apricot}
+              strokeWidth={3}
+              strokeOpacity={0.24}
+            />
+            <Circle
+              cx={cx}
+              cy={760}
+              r={185}
+              fill={colors.s2}
+              stroke={colors.apricot}
+              strokeWidth={10}
+            />
+            <SvgText
+              x={cx}
+              y={300}
+              textAnchor="middle"
+              fontSize={34}
+              fontFamily={fonts.bold}
+              letterSpacing={8}
+              fill={colors.apricot}
             >
-              <Companion character={companionId} state="run" size={116} priority={10} />
-            </AnimatedApi.View>
-          ) : (
-            <View style={styles.levelUpRing}>
-              <Companion character={companionId} state="run" size={116} priority={10} />
+              {t('shareMoments.levelUpCardEyebrow')}
+            </SvgText>
+            <SvgText
+              x={cx}
+              y={790}
+              textAnchor="middle"
+              fontSize={136}
+              fontFamily={fonts.display}
+              fill={colors.apricot}
+            >
+              {String(level)}
+            </SvgText>
+            <SvgText
+              x={cx}
+              y={860}
+              textAnchor="middle"
+              fontSize={28}
+              fontFamily={fonts.bold}
+              letterSpacing={6}
+              fill={colors.textLo}
+            >
+              LEVEL
+            </SvgText>
+            <SvgText
+              x={cx}
+              y={1090}
+              textAnchor="middle"
+              fontSize={68}
+              fontFamily={fonts.display}
+              fill={colors.textHi}
+            >
+              {`${companionName} · ${companionDef.species}`}
+            </SvgText>
+            <SvgText
+              x={cx}
+              y={1175}
+              textAnchor="middle"
+              fontSize={40}
+              fontFamily={fonts.medium}
+              fill={colors.textMid}
+            >
+              {t('companionsV1.squadLevelUpSub', { squad: squadName })}
+            </SvgText>
+            {unlockedGear ? (
+              <>
+                <Rect
+                  x={200}
+                  y={1320}
+                  width={680}
+                  height={170}
+                  rx={34}
+                  fill={colors.s2}
+                  stroke={colors.hairlineLit}
+                  strokeWidth={2}
+                />
+                <SvgText
+                  x={cx}
+                  y={1384}
+                  textAnchor="middle"
+                  fontSize={24}
+                  fontFamily={fonts.bold}
+                  letterSpacing={5}
+                  fill={colors.apricot}
+                >
+                  {t('companionsV1.squadLevelUpNewGear')}
+                </SvgText>
+                <SvgText
+                  x={cx}
+                  y={1444}
+                  textAnchor="middle"
+                  fontSize={44}
+                  fontFamily={fonts.display}
+                  fill={colors.textHi}
+                >
+                  {unlockedGear.name}
+                </SvgText>
+              </>
+            ) : null}
+            <SvgText
+              x={cx}
+              y={1720}
+              textAnchor="middle"
+              fontSize={38}
+              fontFamily={fonts.bold}
+              letterSpacing={6}
+              fill={colors.apricot}
+            >
+              CALIPARTNER
+            </SvgText>
+          </Svg>
+        </View>
+
+        <View style={styles.levelUpCenter}>
+          <View style={styles.levelUpHaloOuter}>
+            <View style={styles.levelUpHaloInner}>
+              {AnimatedApi?.View && pulse ? (
+                <AnimatedApi.View
+                  style={[styles.levelUpRing, { transform: [{ scale: pulse }] }]}
+                  testID="level-up-animated-ring"
+                >
+                  <Companion character={companionId} state="run" size={116} priority={10} />
+                </AnimatedApi.View>
+              ) : (
+                <View style={styles.levelUpRing}>
+                  <Companion character={companionId} state="run" size={116} priority={10} />
+                </View>
+              )}
             </View>
-          )}
+          </View>
 
           <Text variant="eyebrow" color="apricot" style={styles.mtMd}>
             {t('companionsV1.squadLevelUpEyebrow')}
@@ -565,11 +775,23 @@ export function SquadLevelUpModalV1({
             </Card>
           ) : null}
 
+          {shareError ? (
+            <Text variant="meta" color="danger" accessibilityRole="alert" style={styles.mtSm}>
+              {t('shareMoments.shareError')}
+            </Text>
+          ) : null}
+
           <View style={styles.levelUpActions}>
             <PrimaryButton
               title={t('companionsV1.squadLevelUpShare')}
               onPress={onShareWithSquad}
               testID="btn-level-up-share"
+            />
+            <SecondaryButton
+              title={sharingCard ? t('shareMoments.sharing') : t('shareMoments.shareStoryCard')}
+              disabled={sharingCard}
+              onPress={() => void handleShareStoryCard()}
+              testID="btn-level-up-share-card"
             />
             <Pressable
               onPress={onClose}
@@ -721,6 +943,34 @@ const styles = StyleSheet.create({
   levelUpCenter: {
     alignItems: 'center',
     gap: space.xs,
+  },
+  offscreenSvgWrap: {
+    position: 'absolute',
+    width: 270,
+    height: 480,
+    opacity: 0.01,
+    left: 0,
+    top: 0,
+  },
+  levelUpHaloOuter: {
+    width: 204,
+    height: 204,
+    borderRadius: radius.full,
+    borderWidth: borders.width,
+    borderColor: colors.apricotGlowHigh,
+    backgroundColor: colors.apricotGlowSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  levelUpHaloInner: {
+    width: 168,
+    height: 168,
+    borderRadius: radius.full,
+    borderWidth: borders.width,
+    borderColor: colors.apricotHalo,
+    backgroundColor: colors.apricotGlowLow,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   levelUpRing: {
     width: 132,

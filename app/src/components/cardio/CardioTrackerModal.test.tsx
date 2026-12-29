@@ -33,6 +33,7 @@ vi.mock('expo-haptics', () => ({
   notificationAsync: sensor.haptic,
 }));
 vi.mock('./RouteMap', () => ({ RouteMap: 'RouteMap' }));
+vi.mock('./CardioRouteShareSheet', () => ({ CardioRouteShareSheet: 'CardioRouteShareSheet' }));
 vi.mock('@expo/vector-icons', () => ({ Ionicons: 'Icon' }));
 vi.mock('react-native-safe-area-context', () => ({ SafeAreaView: 'SafeAreaView' }));
 vi.mock('react-native', () => ({

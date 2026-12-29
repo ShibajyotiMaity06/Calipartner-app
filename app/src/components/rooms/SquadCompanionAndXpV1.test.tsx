@@ -12,10 +12,28 @@ vi.mock('react-native', () => ({
   ActivityIndicator: 'ActivityIndicator',
   Modal: ({ visible, children }: { visible?: boolean; children?: React.ReactNode }) =>
     visible ? React.createElement('ModalRoot', null, children) : null,
+  Platform: { OS: 'android' },
   Pressable: 'Pressable',
   ScrollView: 'ScrollView',
+  Share: { share: vi.fn() },
   StyleSheet: { create: (v: unknown) => v },
   View: 'View',
+}));
+vi.mock('react-native-svg', () => ({
+  default: 'Svg',
+  Svg: 'Svg',
+  Circle: 'Circle',
+  Rect: 'Rect',
+  Text: 'SvgText',
+}));
+vi.mock('expo-haptics', () => ({
+  NotificationFeedbackType: { Success: 'success' },
+  notificationAsync: async () => undefined,
+}));
+vi.mock('@/services/shareCard', () => ({
+  escapeXml: (s: string) => s,
+  shareSvgMarkupAsPng: vi.fn(),
+  shareSvgRefAsPng: vi.fn(),
 }));
 
 vi.mock('@calipartner/ui/v1', () => {
@@ -62,6 +80,7 @@ vi.mock('@calipartner/ui/v1', () => {
     PrimaryButton: passThrough('PrimaryButton'),
     ProgressBar: 'ProgressBar',
     ScreenTitle: passThrough('ScreenTitle'),
+    SecondaryButton: passThrough('SecondaryButton'),
     Segmented: ({
       options,
       onChange,
@@ -96,11 +115,17 @@ vi.mock('@calipartner/ui/v1', () => {
     borders: { hair: 1 },
     colors: {
       textHi: '#FFF',
+      textMid: '#DDD',
       textLo: '#AAA',
       apricot: '#F4B67D',
+      apricotGlowHigh: 'rgba(244,182,125,0.28)',
+      apricotGlowSoft: 'rgba(244,182,125,0.06)',
+      apricotGlowLow: 'rgba(244,182,125,0.12)',
+      apricotHalo: 'rgba(244,182,125,0.20)',
       bg0: '#0E0B08',
       s2: '#241E18',
       hairline: '#3A3228',
+      hairlineLit: '#85755F',
     },
     fonts: {},
     layout: { screenX: 20 },
