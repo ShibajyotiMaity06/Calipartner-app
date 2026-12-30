@@ -11,6 +11,7 @@ import {
 import { getDb } from '@/db';
 import { createLogger } from '@/lib/logger';
 import { AUTH_STORAGE_KEY, getSupabase, sessionStorage } from '@/lib/supabase';
+import { env } from '@/lib/env';
 import { secureStoreAdapter } from '@/lib/secureStore';
 import { readOfflineSession } from '@/services/sessionPersistence';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
@@ -433,6 +434,49 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const supabase = getSupabase();
       const redirectTo = getAuthRedirectUrl();
       if (Platform.OS !== 'web') {
+        try {
+          const { GoogleSignin } = await import('@react-native-google-signin/google-signin');
+          if (env.googleWebClientId) {
+            GoogleSignin.configure({
+              webClientId: env.googleWebClientId,
+              iosClientId: Platform.OS === 'ios' ? env.googleIosClientId : undefined,
+            });
+            if (Platform.OS === 'android') {
+              await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+            }
+            const response = await GoogleSignin.signIn();
+            if (response.type === 'cancelled') {
+              return { error: new Error('GOOGLE_SIGN_IN_CANCELLED') };
+            }
+            const idToken = response.data.idToken;
+            if (!idToken) {
+              return { error: new Error('GOOGLE_ID_TOKEN_MISSING') };
+            }
+            const { data, error } = await supabase.auth.signInWithIdToken({
+              provider: 'google',
+              token: idToken,
+            });
+            if (error) return { error: new Error(error.message) };
+            if (data.session?.user) {
+              setSession(data.session);
+              setUser(data.session.user);
+              setIsGuest(false);
+              await fetchProfile(data.session.user.id);
+            }
+            return { error: null };
+          }
+        } catch (nativeErr: unknown) {
+          const msg = nativeErr instanceof Error ? nativeErr.message : String(nativeErr);
+          const code =
+            nativeErr && typeof nativeErr === 'object' && 'code' in nativeErr
+              ? String((nativeErr as { code?: unknown }).code)
+              : '';
+          if (code === 'SIGN_IN_CANCELLED' || code === '12501') {
+            return { error: new Error('GOOGLE_SIGN_IN_CANCELLED') };
+          }
+          log.warn('native Google sign-in unavailable, falling back to browser OAuth', code || msg);
+        }
+
         const { data, error } = await supabase.auth.signInWithOAuth({
           provider: 'google',
           options: {
@@ -455,7 +499,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch (e: unknown) {
       return { error: e instanceof Error ? e : new Error(String(e)) };
     }
-  }, []);
+  }, [fetchProfile]);
 
   const signInWithApple = useCallback(async () => {
     try {
@@ -491,6 +535,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    try {
+      if (Platform.OS !== 'web') {
+        const { GoogleSignin } = await import('@react-native-google-signin/google-signin');
+        await GoogleSignin.signOut().catch(() => {});
+      }
+    } catch {
+      // Ignore if native module is unavailable
+    }
     try {
       const supabase = getSupabase();
       await supabase.auth.signOut();

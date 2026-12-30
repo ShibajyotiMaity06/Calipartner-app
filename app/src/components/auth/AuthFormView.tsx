@@ -148,7 +148,12 @@ export function AuthFormView({
       if (result.error) {
         if (googleTimer.current) clearTimeout(googleTimer.current);
         setGoogleWaiting(false);
-        setErrorMessage(t('publicSite.browserHelp'));
+        if (result.error.message !== 'GOOGLE_SIGN_IN_CANCELLED') {
+          setErrorMessage(t('publicSite.browserHelp'));
+        }
+      } else if (Platform.OS !== 'web') {
+        if (googleTimer.current) clearTimeout(googleTimer.current);
+        setGoogleWaiting(false);
       }
     } catch {
       if (attempt !== googleAttempt.current) return;

@@ -134,6 +134,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         enableBackgroundPlayback: false,
       },
     ],
+    [
+      '@react-native-google-signin/google-signin',
+      {
+        iosUrlScheme: 'com.googleusercontent.apps.922839537961-ff6r4k6vgi5fmrc484eduk224njdr876',
+      },
+    ],
   ],
   experiments: { typedRoutes: true },
   extra: {
@@ -145,5 +151,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     supabaseAnonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '',
     revenueCatAppleKey: process.env.EXPO_PUBLIC_REVENUECAT_APPLE_KEY ?? '',
     revenueCatGoogleKey: process.env.EXPO_PUBLIC_REVENUECAT_GOOGLE_KEY ?? '',
+    googleWebClientId:
+      process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ??
+      '922839537961-nr9rpof91i7548c5k2n9g2b4edenseai.apps.googleusercontent.com',
+    googleIosClientId:
+      process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ??
+      '922839537961-ff6r4k6vgi5fmrc484eduk224njdr876.apps.googleusercontent.com',
   },
 });

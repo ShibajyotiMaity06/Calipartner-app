@@ -8,6 +8,8 @@ interface Extra {
   supabaseAnonKey?: string;
   revenueCatAppleKey?: string;
   revenueCatGoogleKey?: string;
+  googleWebClientId?: string;
+  googleIosClientId?: string;
 }
 
 const extra = (Constants.expoConfig?.extra ?? {}) as Extra;
@@ -24,6 +26,14 @@ export const env = {
     process.env.EXPO_PUBLIC_REVENUECAT_APPLE_KEY ?? extra.revenueCatAppleKey ?? '',
   revenueCatGoogleKey:
     process.env.EXPO_PUBLIC_REVENUECAT_GOOGLE_KEY ?? extra.revenueCatGoogleKey ?? '',
+  googleWebClientId:
+    process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ??
+    extra.googleWebClientId ??
+    '922839537961-nr9rpof91i7548c5k2n9g2b4edenseai.apps.googleusercontent.com',
+  googleIosClientId:
+    process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ??
+    extra.googleIosClientId ??
+    '922839537961-ff6r4k6vgi5fmrc484eduk224njdr876.apps.googleusercontent.com',
 } as const;
 
 export function isSupabaseConfigured(): boolean {

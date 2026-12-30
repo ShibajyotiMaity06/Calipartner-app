@@ -8,19 +8,13 @@ import {
 } from '@calipartner/core';
 import {
   Badge,
-  BarcodeIcon,
-  BookmarkIcon,
-  CameraIcon,
-  CheckIcon,
   ChevronRightIcon,
   CloseIcon,
   DropletIcon,
   DumbbellIcon,
-  HistoryClockIcon,
   IconButton,
   LinkButton,
   MicIcon,
-  PlusIcon,
   PulseIcon,
   ScaleIcon,
   SearchIcon,
@@ -28,8 +22,6 @@ import {
   Text,
   borders,
   colors,
-  elevation,
-  fonts,
   layout,
   radius,
   space,
@@ -51,7 +43,7 @@ import {
 import { CardioHub } from '@/components/workouts/CardioHub';
 import { WorkoutHubModal } from '@/components/workouts/WorkoutHubModal';
 import { useAuth } from '@/contexts/AuthContext';
-import { useBrowserModalBack, closeBrowserModalsThen } from '@/hooks/useBrowserModalBack';
+import { useBrowserModalBack } from '@/hooks/useBrowserModalBack';
 import { useCurrentLocalDate } from '@/hooks/useCurrentLocalDate';
 import { useAddEntry } from '@/hooks/useFoodEntries';
 import { useTrackingPreferences } from '@/hooks/useTrackingPreferences';
@@ -87,8 +79,6 @@ export interface LogSheetModalV1Props {
   onClose: () => void;
 }
 
-const MEAL_SECTIONS: readonly MealSection[] = ['breakfast', 'lunch', 'dinner', 'snacks'];
-
 export function LogSheetModalV1({
   visible,
   initialFlow = 'picker',
@@ -103,7 +93,6 @@ export function LogSheetModalV1({
     getMealSectionForTime(new Date(), profile?.timezone),
   );
   const [narrow, setNarrow] = useState(false);
-  const [mealMenuOpen, setMealMenuOpen] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [flows, setFlows] = useState<LogFlowState[]>([initialFlow]);
   const [weightHistoryOpen, setWeightHistoryOpen] = useState(false);
@@ -126,7 +115,6 @@ export function LogSheetModalV1({
       closing.current = false;
       if (!preserveStackWhileHidden) {
         setFlows([initialFlow]);
-        setMealMenuOpen(false);
         setWeightHistoryOpen(false);
         setEditingWeight(null);
         setCurrentSection(getMealSectionForTime(new Date(), profile?.timezone));
@@ -163,7 +151,6 @@ export function LogSheetModalV1({
     setFlows(['picker']);
     setWeightHistoryOpen(false);
     setEditingWeight(null);
-    setMealMenuOpen(false);
     setCustomizeOpen(false);
     onClose();
   };
@@ -208,8 +195,6 @@ export function LogSheetModalV1({
     depth: Number(Boolean(editingWeight)),
     onDepthChange: () => setEditingWeight(null),
   });
-
-  const currentSectionLabel = t(`diary.sections.${currentSection}` as Parameters<typeof t>[0]);
 
   return (
     <>
@@ -283,170 +268,7 @@ export function LogSheetModalV1({
             <Badge variant="pro" label={t('onboardingV1.paywallColPro')} mini />
           </Pressable>
 
-          {/* FOOD SECTION */}
-          <View style={styles.foodSectionAnchor}>
-            <View style={styles.sectionHeaderRow}>
-              <Text variant="eyebrow" color="textLo">
-                {t('homeV1.foodEyebrow')}
-              </Text>
-              <Pressable
-                onPress={() => setMealMenuOpen((prev) => !prev)}
-                accessibilityRole="button"
-                accessibilityLabel={currentSectionLabel}
-                accessibilityState={{ expanded: mealMenuOpen }}
-                style={styles.mealDropdown}
-                testID="log-meal-section-picker"
-              >
-                <Text variant="label" color="textHi">
-                  {`${currentSectionLabel} ▾`}
-                </Text>
-              </Pressable>
-            </View>
-
-            {mealMenuOpen ? (
-              <View style={styles.mealDropdownMenu} testID="log-meal-options">
-                {MEAL_SECTIONS.map((sec, idx) => {
-                  const selected = sec === currentSection;
-                  return (
-                    <Pressable
-                      key={sec}
-                      onPress={() => {
-                        setCurrentSection(sec);
-                        setMealMenuOpen(false);
-                      }}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected }}
-                      style={({ pressed }) => [
-                        styles.mealDropdownOption,
-                        idx < MEAL_SECTIONS.length - 1 ? styles.mealDropdownDivider : null,
-                        pressed ? styles.pressedSurface : null,
-                      ]}
-                      testID={`log-meal-option-${sec}`}
-                    >
-                      <Text variant="label" color={selected ? 'apricot' : 'textHi'}>
-                        {t(`diary.sections.${sec}` as Parameters<typeof t>[0])}
-                      </Text>
-                      {selected ? <CheckIcon size={14} color={colors.apricot} /> : null}
-                    </Pressable>
-                  );
-                })}
-              </View>
-            ) : null}
-          </View>
-
-          <View style={[styles.bentoGrid, narrow && styles.stackedGrid]}>
-            {/* Left tall Scan meal tile */}
-            <Pressable
-              onPress={() => openFlow('photo')}
-              accessibilityRole="button"
-              accessibilityLabel={t('homeV1.scanMeal')}
-              style={({ pressed }) => [
-                styles.heroScanTile,
-                narrow && styles.wideScan,
-                pressed ? styles.heroScanTilePressed : null,
-              ]}
-              testID="log-tile-photo"
-            >
-              <View style={styles.tileTopRow}>
-                <CameraIcon size={22} color={colors.onBrand} strokeWidth={2} />
-                <Badge variant="invertedPro" label={t('onboardingV1.paywallColPro')} mini />
-              </View>
-              <View style={styles.heroScanBottom}>
-                <Text variant="titleS" color="onBrand" style={styles.heroScanTitle}>
-                  {t('homeV1.scanMeal')}
-                </Text>
-                <Text variant="meta" color="onBrand" style={styles.heroScanSubtitle}>
-                  {t('homeV1.scanMealDesc')}
-                </Text>
-              </View>
-            </Pressable>
-
-            {/* Right Food grid (Barcode top, Saved + Recent below) */}
-            <View style={[styles.rightBentoCol, narrow && styles.stackedFood]}>
-              <View style={styles.rightBentoRow}>
-                <Pressable
-                  onPress={() => openFlow('scan')}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('homeV1.barcode')}
-                  style={({ pressed }) => [
-                    styles.compactTile,
-                    styles.barcodeRowTile,
-                    pressed ? styles.pressedSurface : null,
-                  ]}
-                  testID="log-tile-scan"
-                >
-                  <BarcodeIcon size={18} color={colors.textMid} />
-                  <Text variant="label" color="textHi" style={styles.compactTileLabel}>
-                    {t('homeV1.barcode')}
-                  </Text>
-                </Pressable>
-              </View>
-
-              <View style={styles.rightBentoRow}>
-                <Pressable
-                  onPress={() => openFlow('saved')}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('homeV1.saved')}
-                  style={({ pressed }) => [
-                    styles.compactTile,
-                    pressed ? styles.pressedSurface : null,
-                  ]}
-                  testID="log-tile-saved"
-                >
-                  <BookmarkIcon size={16} color={colors.textMid} />
-                  <Text variant="label" color="textHi" style={styles.compactTileLabel}>
-                    {t('homeV1.saved')}
-                  </Text>
-                </Pressable>
-
-                <Pressable
-                  onPress={() => openFlow('food')}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('homeV1.recent')}
-                  style={({ pressed }) => [
-                    styles.compactTile,
-                    pressed ? styles.pressedSurface : null,
-                  ]}
-                  testID="log-tile-recent"
-                >
-                  <HistoryClockIcon size={16} color={colors.textMid} />
-                  <Text variant="label" color="textHi" style={styles.compactTileLabel}>
-                    {t('homeV1.recent')}
-                  </Text>
-                </Pressable>
-              </View>
-            </View>
-          </View>
-
-          <View style={styles.manualRow}>
-            <Pressable
-              onPress={() => openFlow('quick_calories')}
-              accessibilityRole="button"
-              accessibilityLabel={t('homeV1.quickAdd')}
-              style={({ pressed }) => [styles.manualTile, pressed ? styles.pressedSurface : null]}
-              testID="log-tile-quick-calories"
-            >
-              <PlusIcon size={16} color={colors.apricot} />
-              <Text variant="label" color="textHi">
-                {t('homeV1.quickAdd')}
-              </Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => openFlow('create_food')}
-              accessibilityRole="button"
-              accessibilityLabel={t('homeV1.createFood')}
-              style={({ pressed }) => [styles.manualTile, pressed ? styles.pressedSurface : null]}
-              testID="log-tile-create-food"
-            >
-              <PlusIcon size={16} color={colors.textMid} />
-              <Text variant="label" color="textHi">
-                {t('homeV1.createFood')}
-              </Text>
-            </Pressable>
-          </View>
-
-          {/* TRACK SECTION */}
+          {/* TRACK SECTION — 2x2 grid for Workout, Cardio, Water, Weight */}
           <View style={styles.sectionHeaderRow}>
             <Text variant="eyebrow" color="textLo">
               {t('homeV1.trackEyebrow')}
@@ -465,22 +287,22 @@ export function LogSheetModalV1({
                 {
                   id: 'workout' as const,
                   label: t('homeV1.trackWorkout'),
-                  icon: <DumbbellIcon size={18} color={colors.textHi} />,
+                  icon: <DumbbellIcon size={20} color={colors.textHi} />,
                 },
                 {
                   id: 'cardio' as const,
                   label: t('homeV1.trackCardio'),
-                  icon: <PulseIcon size={18} color={colors.textHi} />,
+                  icon: <PulseIcon size={20} color={colors.textHi} />,
                 },
                 {
                   id: 'water' as const,
                   label: t('homeV1.trackWater'),
-                  icon: <DropletIcon size={18} color={colors.textHi} />,
+                  icon: <DropletIcon size={20} color={colors.textHi} />,
                 },
                 {
                   id: 'weight' as const,
                   label: t('homeV1.trackWeight'),
-                  icon: <ScaleIcon size={18} color={colors.textHi} />,
+                  icon: <ScaleIcon size={20} color={colors.textHi} />,
                 },
               ] as const
             ).map((item) => (
@@ -497,7 +319,7 @@ export function LogSheetModalV1({
                 testID={`log-tile-${item.id}`}
               >
                 {item.icon}
-                <Text variant="micro" color="textMid">
+                <Text variant="label" color="textHi">
                   {item.label}
                 </Text>
               </Pressable>
@@ -750,26 +572,15 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   sheetInner: {
-    gap: space.optical10,
+    gap: space.md,
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  searchBar: {
-    minHeight: 48,
-    borderRadius: radius.input,
-    backgroundColor: colors.s2,
-    borderWidth: borders.width,
-    borderColor: colors.hairline,
-    paddingHorizontal: space.lg,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-  },
   voiceRow: {
-    minHeight: 56,
+    minHeight: 58,
     borderRadius: radius.input,
     backgroundColor: colors.s1,
     borderWidth: borders.width,
@@ -781,18 +592,14 @@ const styles = StyleSheet.create({
     gap: space.md,
   },
   voiceIconTile: {
-    width: 36,
-    height: 36,
+    width: 38,
+    height: 38,
     borderRadius: radius.full,
     backgroundColor: colors.s2,
     borderWidth: borders.width,
     borderColor: colors.hairlineLit,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  foodSectionAnchor: {
-    position: 'relative',
-    zIndex: 30,
   },
   sectionHeaderRow: {
     flexDirection: 'row',
@@ -800,108 +607,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginTop: space.xs,
   },
-  mealDropdown: {
-    backgroundColor: colors.s2,
-    borderWidth: borders.width,
-    borderColor: colors.hairline,
-    borderRadius: radius.full,
-    paddingHorizontal: space.md,
-    paddingVertical: space.xs + 2,
-    minHeight: layout.minTouchTarget,
-    justifyContent: 'center',
-  },
-  mealDropdownMenu: {
-    position: 'absolute',
-    top: '100%',
-    right: 0,
-    marginTop: space.xs,
-    minWidth: 164,
-    backgroundColor: colors.s2,
-    borderWidth: borders.width,
-    borderColor: colors.hairlineLit,
-    borderRadius: radius.chip,
-    overflow: 'hidden',
-    zIndex: 40,
-    ...elevation.notificationPreview,
-  },
-  mealDropdownOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: space.md,
-    paddingVertical: space.optical10,
-    minHeight: 40,
-  },
-  mealDropdownDivider: {
-    borderBottomWidth: borders.width,
-    borderBottomColor: colors.hairline,
-  },
-  stackedGrid: { flexDirection: 'column' },
-  stackedFood: { flex: 0 },
-  wideScan: { flex: 0, minHeight: layout.minTouchTarget * 2, gap: space.sm },
-  wideTrack: { flexBasis: '28%', flexGrow: 1 },
-  bentoGrid: {
-    flexDirection: 'row',
-    gap: space.sm,
-  },
-  heroScanTile: {
-    flex: 0.86,
-    backgroundColor: colors.apricot,
-    borderRadius: radius.bento,
-    padding: space.md,
-    justifyContent: 'space-between',
-    minHeight: 152,
-  },
-  heroScanTilePressed: {
-    backgroundColor: colors.apricotPressed,
-  },
-  tileTopRow: {
-    flexWrap: 'wrap',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: space.xs,
-  },
-  heroScanBottom: {
-    gap: 2,
-  },
-  heroScanTitle: {
-    fontFamily: fonts.bold,
-    fontSize: 19,
-    lineHeight: 23,
-  },
-  heroScanSubtitle: {
-    color: colors.onBrand,
-    opacity: 0.82,
-    fontSize: 12,
-  },
-  rightBentoCol: {
-    flex: 1.2,
-    gap: space.sm,
-  },
-  rightBentoRow: {
-    flexGrow: 1,
-    flexDirection: 'row',
-    gap: space.sm,
-  },
-  compactTile: {
-    flex: 1,
-    minWidth: 0,
-    backgroundColor: colors.s2,
-    borderWidth: borders.width,
-    borderColor: colors.hairline,
-    borderRadius: radius.chip,
-    paddingVertical: space.md,
-    paddingHorizontal: space.optical10,
-    justifyContent: 'space-between',
-    minHeight: 72,
-  },
-  compactTileLabel: {
-    fontSize: 13,
-    lineHeight: 16,
-  },
+  wideTrack: { flexBasis: '100%' },
   logFoodBtn: {
-    minHeight: 58,
+    minHeight: 62,
     borderRadius: radius.input,
     backgroundColor: colors.s2,
     borderWidth: borders.width,
@@ -916,37 +624,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.s3,
   },
   logFoodIconCircle: {
-    width: 38,
-    height: 38,
+    width: 40,
+    height: 40,
     borderRadius: radius.full,
     backgroundColor: colors.apricot,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  manualRow: {
-    flexDirection: 'row',
-    gap: space.sm,
-    marginTop: space.xs,
-  },
-  manualTile: {
-    flex: 1,
-    minHeight: layout.minTouchTarget,
-    borderRadius: radius.chip,
-    backgroundColor: colors.s2,
-    borderWidth: borders.width,
-    borderColor: colors.hairline,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.xs + 2,
-    paddingHorizontal: space.md,
-  },
-  barcodeRowTile: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-start',
-    gap: space.sm,
-    paddingHorizontal: space.md,
   },
   trackStrip: {
     flexWrap: 'wrap',
@@ -954,17 +637,19 @@ const styles = StyleSheet.create({
     gap: space.sm,
   },
   trackTile: {
-    flex: 1,
+    flexBasis: '46%',
+    flexGrow: 1,
     backgroundColor: colors.s2,
     borderWidth: borders.width,
     borderColor: colors.hairline,
     borderRadius: radius.chip,
-    paddingVertical: space.md,
-    paddingHorizontal: space.xs,
+    paddingVertical: space.lg,
+    paddingHorizontal: space.md,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.xs + 2,
-    minHeight: 68,
+    justifyContent: 'flex-start',
+    gap: space.sm,
+    minHeight: 64,
   },
   pressedSurface: {
     backgroundColor: colors.s3,

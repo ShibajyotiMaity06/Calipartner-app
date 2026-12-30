@@ -31,12 +31,32 @@ import { loadAppFonts, hideSplashScreen } from '@/theme/fontLoader';
 import { cancelRetiredActivityReminders } from '@/services/localNotificationService';
 
 const log = createLogger('root');
+const OPENING_SPLASH_SEEN_KEY = 'opening_video_splash_v1_seen';
 
 function AppInitializationGate({ children }: { children: React.ReactNode }) {
   const { colors } = useAppearance();
   const [initError, setInitError] = useState(false);
-  const [splashDone, setSplashDone] = useState(false);
-  const handleSplashFinished = useCallback(() => setSplashDone(true), []);
+  const [splashDone, setSplashDone] = useState<boolean | null>(null);
+  const handleSplashFinished = useCallback(() => {
+    setSplashDone(true);
+    void secureStoreAdapter.setItem(OPENING_SPLASH_SEEN_KEY, '1').catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void secureStoreAdapter
+      .getItem(OPENING_SPLASH_SEEN_KEY)
+      .then((seen) => {
+        if (!active) return;
+        setSplashDone(seen === '1');
+      })
+      .catch(() => {
+        if (active) setSplashDone(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const init = useCallback(() => {
     setInitError(false);
@@ -60,7 +80,20 @@ function AppInitializationGate({ children }: { children: React.ReactNode }) {
   return (
     <>
       {children}
-      {!splashDone ? <OpeningVideoSplash onFinished={handleSplashFinished} /> : null}
+      {splashDone === null ? (
+        <View
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: colors.bg0,
+          }}
+        />
+      ) : !splashDone ? (
+        <OpeningVideoSplash onFinished={handleSplashFinished} />
+      ) : null}
       {initError && (
         <View
           style={{
