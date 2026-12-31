@@ -18,6 +18,7 @@ import {
 } from '@/types/rooms';
 import { generateClientUuid } from './foodService';
 import { getOrGenerateDeviceHash } from './deviceService';
+import { getLocalSessionUserId } from '@/lib/localAuth';
 
 /**
  * List all active rooms the authenticated user belongs to.
@@ -142,11 +143,10 @@ export async function getRequestsInbox(client: SupabaseClient): Promise<{
   outgoing: RoomRequestWithDetails[];
 }> {
   try {
-    const { data: userData, error: userError } = await client.auth.getUser();
-    if (userError || !userData?.user) {
+    const userId = await getLocalSessionUserId(client);
+    if (!userId) {
       throw parseRoomError('UNAUTHENTICATED');
     }
-    const userId = userData.user.id;
 
     const { data, error } = await client
       .from('room_requests')
@@ -425,8 +425,8 @@ export async function getPrivacySettings(
   roomId: string,
 ): Promise<RoomPrivacySettings> {
   try {
-    const { data: userData, error: userError } = await client.auth.getUser();
-    if (userError || !userData?.user) {
+    const userId = await getLocalSessionUserId(client);
+    if (!userId) {
       throw parseRoomError('UNAUTHENTICATED');
     }
 
@@ -434,7 +434,7 @@ export async function getPrivacySettings(
       .from('room_members')
       .select('privacy_settings')
       .eq('room_id', roomId)
-      .eq('user_id', userData.user.id)
+      .eq('user_id', userId)
       .single();
 
     if (error) {

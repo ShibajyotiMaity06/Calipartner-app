@@ -116,7 +116,7 @@ export function createWebDb(storage?: {
         release = resolve;
       });
       await previous;
-      const snapshot = JSON.stringify(memory);
+      const snapshot = inTransaction ? JSON.stringify(memory) : lastSaved;
       inTransaction = true;
       try {
         const result = await action();
@@ -147,6 +147,17 @@ export function createWebDb(storage?: {
           const values = valuesMatch[1]!.split(',').map((value) => value.trim());
           const parameterCount = values.filter((value) => value === '?').length;
           const rowCount = Math.max(1, Math.floor(params.length / parameterCount));
+          const conflict = sql
+            .match(/on conflict\s*\(([^)]+)\)/i)?.[1]
+            ?.split(',')
+            .map((key) => key.trim());
+          // Index single-column ON CONFLICT keys once per INSERT so multi-row seeding is O(N) instead of O(N^2).
+          const singleConflictKey = conflict?.length === 1 ? conflict[0]! : null;
+          const conflictIndex = singleConflictKey
+            ? new Map<unknown, Record<string, unknown>>(
+                list.map((item) => [item[singleConflictKey], item]),
+              )
+            : null;
 
           for (let r = 0; r < rowCount; r++) {
             const row: Record<string, unknown> = {};
@@ -196,14 +207,14 @@ export function createWebDb(storage?: {
                 continue;
               }
             }
-            const conflict = sql
-              .match(/on conflict\s*\(([^)]+)\)/i)?.[1]
-              ?.split(',')
-              .map((key) => key.trim());
-            const existing =
-              conflict && list.find((item) => conflict.every((key) => item[key] === row[key]));
+            const existing = conflictIndex
+              ? conflictIndex.get(row[singleConflictKey!])
+              : conflict && list.find((item) => conflict.every((key) => item[key] === row[key]));
             if (existing) Object.assign(existing, row);
-            else list.push(row);
+            else {
+              list.push(row);
+              if (conflictIndex) conflictIndex.set(row[singleConflictKey!], row);
+            }
           }
           await persist();
           return { lastInsertRowId: list.length, changes: rowCount };

@@ -13,9 +13,15 @@ const state = vi.hoisted(() => ({
   setParams: vi.fn(),
   refresh: vi.fn().mockResolvedValue(undefined),
   chat: vi.fn(),
+  appState: 'active',
   back: undefined as (() => boolean) | undefined,
 }));
 vi.mock('react-native', () => ({
+  AppState: {
+    get currentState() {
+      return state.appState;
+    },
+  },
   View: 'View',
   Pressable: 'Pressable',
   ScrollView: 'ScrollView',
@@ -351,9 +357,9 @@ it('opens the Squad Member sheet when tapping a member on Today without leaving 
   expect(tree.root.findByType('SquadVisibilityControls' as React.ElementType).props.roomId).toBe(
     'room',
   );
-  expect(
-    tree.root.findByProps({ testID: 'member-sheet-steps-value' }).props.children,
-  ).toBe('4,000 steps');
+  expect(tree.root.findByProps({ testID: 'member-sheet-steps-value' }).props.children).toBe(
+    '4,000 steps',
+  );
   expect(state.push).not.toHaveBeenCalled();
   expect(state.navigate).not.toHaveBeenCalled();
 });
@@ -392,8 +398,18 @@ it('keeps pending rooms in the acceptance state and polls until another person j
   );
   expect(rows()).toHaveLength(0);
   state.refresh.mockClear();
+  state.appState = 'background';
+  await act(async () => {
+    vi.advanceTimersByTime(15000);
+  });
+  expect(state.refresh).not.toHaveBeenCalled();
+  state.appState = 'active';
   await act(async () => {
     vi.advanceTimersByTime(5000);
+  });
+  expect(state.refresh).not.toHaveBeenCalled();
+  await act(async () => {
+    vi.advanceTimersByTime(10000);
   });
   expect(state.refresh).toHaveBeenCalled();
   state.count = 2;
@@ -401,7 +417,7 @@ it('keeps pending rooms in the acceptance state and polls until another person j
   await act(async () => tree.update(<RoomScreen />));
   state.refresh.mockClear();
   await act(async () => {
-    vi.advanceTimersByTime(5000);
+    vi.advanceTimersByTime(15000);
   });
   expect(state.refresh).not.toHaveBeenCalled();
 });

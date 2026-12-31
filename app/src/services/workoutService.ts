@@ -644,13 +644,52 @@ export async function getWorkoutsForDate(
     `SELECT * FROM local_workouts WHERE user_id = ? AND local_date = ? AND deleted_at IS NULL ORDER BY created_at ASC`,
     [userId, localDate],
   );
+  if (!workouts.length) return [];
 
-  const result: WorkoutWithDetails[] = [];
-  for (const w of workouts) {
-    const full = await getWorkoutById(db, w.id);
-    if (full) result.push(full);
+  const workoutIds = workouts.map((w) => w.id);
+  const placeholders = workoutIds.map(() => '?').join(', ');
+  const [allExercises, allRawSets] = await Promise.all([
+    db.getAllAsync<WorkoutExercise>(
+      `SELECT * FROM local_workout_exercises WHERE workout_id IN (${placeholders}) AND deleted_at IS NULL ORDER BY order_in_workout ASC`,
+      workoutIds,
+    ),
+    db.getAllAsync<{
+      id: string;
+      workout_exercise_id: string;
+      workout_id: string;
+      user_id: string;
+      set_number: number;
+      reps: number | null;
+      weight_kg: number | null;
+      duration_seconds: number | null;
+      distance_meters: number | null;
+      is_warmup: number;
+      completed: number;
+      created_at: string;
+      updated_at: string;
+    }>(
+      `SELECT * FROM local_workout_sets WHERE workout_id IN (${placeholders}) AND deleted_at IS NULL ORDER BY set_number ASC`,
+      workoutIds,
+    ),
+  ]);
+
+  const setsByExercise = new Map<string, WorkoutSet[]>();
+  for (const s of allRawSets) {
+    const list = setsByExercise.get(s.workout_exercise_id) || [];
+    list.push({ ...s, is_warmup: s.is_warmup === 1, completed: s.completed === 1 });
+    setsByExercise.set(s.workout_exercise_id, list);
   }
-  return result;
+  const exercisesByWorkout = new Map<string, Array<WorkoutExercise & { sets: WorkoutSet[] }>>();
+  for (const ex of allExercises) {
+    const list = exercisesByWorkout.get(ex.workout_id) || [];
+    list.push({ ...ex, sets: setsByExercise.get(ex.id) || [] });
+    exercisesByWorkout.set(ex.workout_id, list);
+  }
+
+  return workouts.map((w) => ({
+    ...w,
+    exercises: exercisesByWorkout.get(w.id) || [],
+  }));
 }
 
 export async function getWorkoutsHistory(

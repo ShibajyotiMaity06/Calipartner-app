@@ -49,80 +49,149 @@ export function isValidUuid(value?: string | null): boolean {
   return typeof value === 'string' && UUID_REGEX.test(value);
 }
 
-/**
- * Initializes local bundled foods if local_foods is currently empty.
- * Populates from bundled_foods.json (2,351 Indian foods & barcodes) shipped inside the app bundle,
- * with DEV_100_FOOD_SEED fallback.
- */
-export async function ensureBundledFoodsSeeded(db: LocalDb): Promise<number> {
-  const existing = new Set(
-    (await db.getAllAsync<{ id: string }>('SELECT id FROM local_foods')).map((food) => food.id),
-  );
-  const bundled =
-    Array.isArray(bundledFoodsJson) && bundledFoodsJson.length
-      ? bundledFoodsJson
-      : DEV_100_FOOD_SEED;
-  const foodsToSeed = (
-    [
+let canonicalCaloriesMap: Map<string, number> | null = null;
+function getCanonicalCalories(id: string): number | undefined {
+  if (!canonicalCaloriesMap) {
+    canonicalCaloriesMap = new Map<string, number>();
+    for (const food of bundledFoodsJson) {
+      if (food.id) canonicalCaloriesMap.set(food.id, Number(food.calories_per_100g) || 0);
+    }
+    for (const food of suppliedFoodsJson) {
+      if (food.id && !canonicalCaloriesMap.has(food.id)) {
+        canonicalCaloriesMap.set(food.id, Number(food.calories_per_100g) || 0);
+      }
+    }
+  }
+  return canonicalCaloriesMap.get(id);
+}
+
+let allBundledFoodsCache: CreateFoodInput[] | null = null;
+function getAllBundledFoods(): CreateFoodInput[] {
+  if (!allBundledFoodsCache) {
+    const bundled =
+      Array.isArray(bundledFoodsJson) && bundledFoodsJson.length
+        ? bundledFoodsJson
+        : DEV_100_FOOD_SEED;
+    allBundledFoodsCache = [
       ...bundled,
       ...suppliedFoodsJson,
       ...suppliedProductsJson,
       ...suppliedRegionalJson,
       ...suppliedTopFoodsJson,
-    ] as CreateFoodInput[]
-  ).filter((food) => !existing.has(food.id!));
-  if (!foodsToSeed.length) return 0;
+    ] as CreateFoodInput[];
+  }
+  return allBundledFoodsCache;
+}
 
-  const now = new Date().toISOString();
-  let inserted = 0;
-  const BATCH_SIZE = 40;
+const inFlightSeeds = new WeakMap<LocalDb, Promise<number>>();
+const seededDbPublicCounts = new WeakMap<LocalDb, number>();
 
-  for (let i = 0; i < foodsToSeed.length; i += BATCH_SIZE) {
-    const chunk = foodsToSeed.slice(i, i + BATCH_SIZE);
-    const placeholders: string[] = [];
-    const values: unknown[] = [];
+/**
+ * Initializes local bundled foods if local_foods is missing bundled rows.
+ * Deduplicates concurrent runs per LocalDb, uses an O(1) COUNT(*) fast path on repeat calls,
+ * and inserts missing rows in a single transaction with larger chunks so native SQLite fsyncs
+ * once and Web DB serializes once.
+ */
+export function ensureBundledFoodsSeeded(db: LocalDb): Promise<number> {
+  const inFlight = inFlightSeeds.get(db);
+  if (inFlight) return inFlight.then(() => 0);
 
-    for (const f of chunk) {
-      const foodId = f.id || `f-bundled-${inserted + 1}`;
-      const unitsJson = JSON.stringify(f.serving_units ?? [{ unit: 'g', grams: 1 }]);
-      placeholders.push(
-        "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, NULL, 'synced', ?)",
+  const task = (async () => {
+    const lastPublicCount = seededDbPublicCounts.get(db);
+    if (lastPublicCount !== undefined) {
+      const countRows = await db.getAllAsync<{ cnt: number }>(
+        'SELECT COUNT(*) AS cnt FROM local_foods WHERE owner_id IS NULL',
       );
-      values.push(
-        foodId,
-        f.source ?? 'ifct',
-        f.name,
-        f.brand ?? null,
-        f.barcode ?? null,
-        unitsJson,
-        f.calories_per_100g,
-        f.protein_per_100g,
-        f.carbs_per_100g,
-        f.fat_per_100g,
-        f.fiber_per_100g ?? 0,
-        f.sugar_per_100g ?? 0,
-        f.sodium_mg_per_100g ?? 0,
-        f.attribution ?? null,
-        now,
-        now,
-        f.nutrition_details ? JSON.stringify(f.nutrition_details) : null,
-      );
-      inserted += 1;
+      const currentCount = countRows[0]?.cnt;
+      if (typeof currentCount === 'number' && currentCount >= lastPublicCount) {
+        return 0;
+      }
     }
 
-    const sql = `INSERT INTO local_foods (
-      id, source, name, brand, barcode, serving_units,
-      calories_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g,
-      fiber_per_100g, sugar_per_100g, sodium_mg_per_100g,
-      owner_id, attribution, created_at, updated_at, deleted_at, sync_state, nutrition_details
-    ) VALUES ${placeholders.join(', ')}
-    ON CONFLICT (id) DO NOTHING`;
+    const existingRows = await db.getAllAsync<{ id: string }>('SELECT id FROM local_foods');
+    const existing = new Set(existingRows.map((food) => food.id));
+    const foodsToSeed = getAllBundledFoods().filter((food) => !existing.has(food.id!));
+    if (!foodsToSeed.length) {
+      const countRows = await db.getAllAsync<{ cnt: number }>(
+        'SELECT COUNT(*) AS cnt FROM local_foods WHERE owner_id IS NULL',
+      );
+      if (typeof countRows[0]?.cnt === 'number') {
+        seededDbPublicCounts.set(db, countRows[0].cnt);
+      }
+      return 0;
+    }
 
-    await db.runAsync(sql, ...values);
-  }
+    const now = new Date().toISOString();
+    let inserted = 0;
+    const BATCH_SIZE = 100;
 
-  log.info(`Seeded ${inserted} bundled foods into local SQLite`);
-  return inserted;
+    const runInserts = async () => {
+      for (let i = 0; i < foodsToSeed.length; i += BATCH_SIZE) {
+        const chunk = foodsToSeed.slice(i, i + BATCH_SIZE);
+        const placeholders: string[] = [];
+        const values: unknown[] = [];
+
+        for (const f of chunk) {
+          const foodId = f.id || `f-bundled-${inserted + 1}`;
+          const unitsJson = JSON.stringify(f.serving_units ?? [{ unit: 'g', grams: 1 }]);
+          placeholders.push(
+            "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, NULL, 'synced', ?)",
+          );
+          values.push(
+            foodId,
+            f.source ?? 'ifct',
+            f.name,
+            f.brand ?? null,
+            f.barcode ?? null,
+            unitsJson,
+            f.calories_per_100g,
+            f.protein_per_100g,
+            f.carbs_per_100g,
+            f.fat_per_100g,
+            f.fiber_per_100g ?? 0,
+            f.sugar_per_100g ?? 0,
+            f.sodium_mg_per_100g ?? 0,
+            f.attribution ?? null,
+            now,
+            now,
+            f.nutrition_details ? JSON.stringify(f.nutrition_details) : null,
+          );
+          inserted += 1;
+        }
+
+        const sql = `INSERT INTO local_foods (
+          id, source, name, brand, barcode, serving_units,
+          calories_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g,
+          fiber_per_100g, sugar_per_100g, sodium_mg_per_100g,
+          owner_id, attribution, created_at, updated_at, deleted_at, sync_state, nutrition_details
+        ) VALUES ${placeholders.join(', ')}
+        ON CONFLICT (id) DO NOTHING`;
+
+        await db.runAsync(sql, ...values);
+      }
+    };
+
+    if (db.withTransactionAsync) {
+      await db.withTransactionAsync(runInserts);
+    } else {
+      await runInserts();
+    }
+
+    const postCountRows = await db.getAllAsync<{ cnt: number }>(
+      'SELECT COUNT(*) AS cnt FROM local_foods WHERE owner_id IS NULL',
+    );
+    if (typeof postCountRows[0]?.cnt === 'number') {
+      seededDbPublicCounts.set(db, postCountRows[0].cnt);
+    }
+
+    log.info(`Seeded ${inserted} bundled foods into local SQLite`);
+    return inserted;
+  })().finally(() => {
+    inFlightSeeds.delete(db);
+  });
+
+  inFlightSeeds.set(db, task);
+  return task;
 }
 
 export interface RawFoodRow {
@@ -151,12 +220,10 @@ export interface RawFoodRow {
  * Parses raw local_foods row into typed Food object.
  */
 export function mapRowToFood(row: RawFoodRow): Food {
-  // Upgrade old public read-cache rows whose energy field was absent when imported.
+  // Upgrade old public read-cache rows whose energy field was absent when imported (O(1) Map lookup).
   if (!row.owner_id && !Number(row.calories_per_100g)) {
-    const canonical = [...bundledFoodsJson, ...suppliedFoodsJson].find(
-      (food) => food.id === row.id,
-    );
-    if (canonical) row = { ...row, calories_per_100g: canonical.calories_per_100g };
+    const calories = getCanonicalCalories(row.id);
+    if (calories !== undefined) row = { ...row, calories_per_100g: calories };
   }
   let servingUnits: Food['serving_units'] = [];
   try {
@@ -859,16 +926,34 @@ export async function getPreviouslyLoggedItems(
   userId: string,
   clearedBefore?: string | null,
 ): Promise<Array<{ stats: UserFoodStats; food: Food }>> {
-  const [statsRows, foods, entries] = await Promise.all([
+  const [statsRows, entries] = await Promise.all([
     db.getAllAsync<UserFoodStats>('SELECT * FROM local_user_food_stats WHERE user_id = ?', [
       userId,
     ]),
-    db.getAllAsync<RawFoodRow>('SELECT * FROM local_foods'),
     db.getAllAsync<FoodEntry>(
       'SELECT * FROM local_food_entries WHERE user_id = ? AND deleted_at IS NULL ORDER BY logged_at DESC',
       [userId],
     ),
   ]);
+  const neededFoodIds = new Set<string>();
+  for (const row of statsRows) {
+    if (!row.hidden && row.food_id) neededFoodIds.add(row.food_id);
+  }
+  for (const entry of entries) {
+    if (!entry.deleted_at && entry.food_id) neededFoodIds.add(entry.food_id);
+  }
+  const foods: RawFoodRow[] = [];
+  const idList = [...neededFoodIds];
+  const CHUNK_SIZE = 200;
+  for (let i = 0; i < idList.length; i += CHUNK_SIZE) {
+    const chunk = idList.slice(i, i + CHUNK_SIZE);
+    const placeholders = chunk.map(() => '?').join(', ');
+    const rows = await db.getAllAsync<RawFoodRow>(
+      `SELECT * FROM local_foods WHERE id IN (${placeholders})`,
+      chunk,
+    );
+    foods.push(...rows);
+  }
   const catalog = new Map(
     foods
       .filter((food) => !food.deleted_at && (!food.owner_id || food.owner_id === userId))

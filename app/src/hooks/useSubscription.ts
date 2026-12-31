@@ -19,6 +19,7 @@ import {
   sponsorRoom,
 } from '@/services/subscriptionService';
 import { getSupabase, sessionStorage, AUTH_STORAGE_KEY } from '@/lib/supabase';
+import { getLocalSessionUserId } from '@/lib/localAuth';
 import { createLogger } from '@/lib/logger';
 import { secureStoreAdapter } from '@/lib/secureStore';
 import { isDeviceOffline } from '@/services/networkService';
@@ -45,7 +46,7 @@ export function useSubscription(ownerId?: string) {
       const client = getSupabase();
       const userId = offline
         ? (await readOfflineSession(sessionStorage, AUTH_STORAGE_KEY).catch(() => null))?.user?.id
-        : (await client.auth.getUser()).data?.user?.id;
+        : await getLocalSessionUserId(client);
 
       if (userId) {
         const cachedRaw = await secureStoreAdapter
@@ -96,10 +97,10 @@ export function useSubscription(ownerId?: string) {
     let channel: ReturnType<typeof client.channel> | null = null;
     let isMounted = true;
 
-    void client.auth.getUser().then(({ data: { user } }) => {
-      if (!user || !isMounted) return;
+    void getLocalSessionUserId(client).then((userId) => {
+      if (!userId || !isMounted) return;
 
-      const channelName = `entitlements:${user.id}:${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+      const channelName = `entitlements:${userId}:${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
       channel = client
         .channel(channelName)
         .on(
@@ -108,7 +109,7 @@ export function useSubscription(ownerId?: string) {
             event: '*',
             schema: 'public',
             table: 'entitlements',
-            filter: `user_id=eq.${user.id}`,
+            filter: `user_id=eq.${userId}`,
           },
           (payload) => {
             logger.info('Realtime entitlement update received', { payload });
@@ -170,11 +171,9 @@ export function useSubscription(ownerId?: string) {
       setLoading(true);
       setError(null);
       const client = getSupabase();
-      const {
-        data: { user },
-      } = await client.auth.getUser();
-      if (!user) throw new Error(t('fixes.signInPayment'));
-      if (!(await initPurchases(user.id))) throw new Error(t('fixes.storeNotReady'));
+      const userId = await getLocalSessionUserId(client);
+      if (!userId) throw new Error(t('fixes.signInPayment'));
+      if (!(await initPurchases(userId))) throw new Error(t('fixes.storeNotReady'));
       const result = await purchasePackage(pkg, {
         isUpgrade,
         oldProductIdentifier: oldProductId,
@@ -184,7 +183,7 @@ export function useSubscription(ownerId?: string) {
         if (attempt) await new Promise((resolve) => setTimeout(resolve, 1000));
         const latest = await fetchUserEntitlement(client);
         if (
-          latest?.user_id === user.id &&
+          latest?.user_id === userId &&
           latest.store_product_id === result.productIdentifier &&
           (checkHasPlan(latest) ||
             (latest.status === 'trial' &&

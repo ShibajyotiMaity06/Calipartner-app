@@ -1,4 +1,5 @@
 import { getSupabase } from '@/lib/supabase';
+import { getLocalSessionUser, getLocalSessionUserId } from '@/lib/localAuth';
 import { isDeviceOffline } from './networkService';
 import {
   type AiWorkoutInputs,
@@ -31,8 +32,8 @@ async function resolveWorkoutUserId(): Promise<string | null> {
     }
   }
   try {
-    const { data } = await supabase.auth.getUser();
-    if (data?.user?.id) return data.user.id;
+    const userId = await getLocalSessionUserId(supabase);
+    if (userId) return userId;
   } catch {
     // Fall back to cached offline session on transient auth fetch errors.
   }
@@ -295,8 +296,7 @@ export const workoutRedesignService = {
 
   async fallbackEligibilityCheck(): Promise<WorkoutEligibilityResponse> {
     const supabase = getSupabase();
-    const { data: authData } = await supabase.auth.getUser();
-    const user = authData?.user;
+    const user = await getLocalSessionUser(supabase);
     if (!user) {
       return {
         eligible: false,
@@ -477,8 +477,7 @@ export const workoutRedesignService = {
         throw err;
       }
       // Verify user has Pro access before doing local generation
-      const { data: authData } = await supabase.auth.getUser();
-      const user = authData?.user;
+      const user = await getLocalSessionUser(supabase);
       if (user && user.email !== 'shibajyoti.maity06@gmail.com') {
         const { data: ent } = await supabase
           .from('entitlements')
@@ -601,8 +600,7 @@ export const workoutRedesignService = {
       }
     }
 
-    const { data: authData } = await supabase.auth.getUser();
-    const user = authData?.user;
+    const user = await getLocalSessionUser(supabase);
     if (user && user.email !== 'shibajyoti.maity06@gmail.com') {
       const { data: ent } = await supabase
         .from('entitlements')
@@ -674,11 +672,11 @@ export const workoutRedesignService = {
   async updateWorkoutSettings(updates: Partial<WorkoutSettings>): Promise<WorkoutSettings> {
     localSettings = { ...localSettings, ...updates };
     const supabase = getSupabase();
-    const { data: authData } = await supabase.auth.getUser();
-    if (!authData?.user) return localSettings;
+    const userId = await getLocalSessionUserId(supabase);
+    if (!userId) return localSettings;
 
     await supabase.from('workout_settings').upsert({
-      user_id: authData.user.id,
+      user_id: userId,
       weight_unit: localSettings.weight_unit === 'lbs' ? 'lb' : 'kg',
       rest_sound: localSettings.rest_timer_sound,
       rest_haptics: localSettings.rest_timer_vibrate,
@@ -778,9 +776,8 @@ export const workoutRedesignService = {
     ai_inputs?: AiWorkoutInputs,
   ): Promise<GeneratedWorkoutPlan> {
     const supabase = getSupabase();
-    const { data: authData } = await supabase.auth.getUser();
-    if (!authData?.user) throw new Error('Not authenticated');
-    const userId = authData.user.id;
+    const userId = await getLocalSessionUserId(supabase);
+    if (!userId) throw new Error('Not authenticated');
 
     // Archive existing active plans
     await supabase
@@ -857,17 +854,17 @@ export const workoutRedesignService = {
 
   async fetchActiveSession(): Promise<ActiveWorkoutSession | null> {
     const supabase = getSupabase();
-    const { data: authData } = await supabase.auth.getUser();
-    if (!authData?.user) return null;
-    if (sessionOwner !== authData.user.id) inMemoryActiveSession = null;
-    sessionOwner = authData.user.id;
+    const authUserId = await getLocalSessionUserId(supabase);
+    if (!authUserId) return null;
+    if (sessionOwner !== authUserId) inMemoryActiveSession = null;
+    sessionOwner = authUserId;
     if (inMemoryActiveSession?.status === 'in_progress') return inMemoryActiveSession;
 
     deletedSets.clear();
     const { data: workout, error: workoutError } = await supabase
       .from('workouts')
       .select('id, name, local_date, status, started_at, effort, plan_day_id')
-      .eq('user_id', authData.user.id)
+      .eq('user_id', authUserId)
       .eq('status', 'in_progress')
       .is('deleted_at', null)
       .order('started_at', { ascending: false })
@@ -933,7 +930,7 @@ export const workoutRedesignService = {
     const savedOrigin = await readWorkoutCache<{
       workoutId: string;
       origin: ActiveWorkoutSession['programOrigin'];
-    }>(authData.user.id, 'program_origin');
+    }>(authUserId, 'program_origin');
     inMemoryActiveSession = {
       id: workout.id,
       programOrigin: savedOrigin?.workoutId === workout.id ? savedOrigin?.origin : undefined,
@@ -960,12 +957,12 @@ export const workoutRedesignService = {
     if (exerciseNames.length === 0) return result;
     const supabase = getSupabase();
     try {
-      const { data: authData } = await supabase.auth.getUser();
-      if (!authData?.user) return result;
+      const authUserId = await getLocalSessionUserId(supabase);
+      if (!authUserId) return result;
       const { data: prevExercises } = await supabase
         .from('workout_exercises')
         .select('id, exercise_name, workout_id, created_at')
-        .eq('user_id', authData.user.id)
+        .eq('user_id', authUserId)
         .in('exercise_name', exerciseNames)
         .order('created_at', { ascending: false });
 
@@ -1024,8 +1021,8 @@ export const workoutRedesignService = {
     programOrigin?: ActiveWorkoutSession['programOrigin'],
   ): Promise<ActiveWorkoutSession> {
     const supabase = getSupabase();
-    const { data: authData } = await supabase.auth.getUser();
-    const userId = authData?.user?.id || '00000000-0000-0000-0000-000000000001';
+    const authUserId = await getLocalSessionUserId(supabase);
+    const userId = authUserId || '00000000-0000-0000-0000-000000000001';
 
     const prevMap = await this.fetchPreviousPerformanceMap(day.exercises.map((e) => e.name));
     const workoutId = generateClientUuid();
@@ -1076,7 +1073,7 @@ export const workoutRedesignService = {
       exercises: sessionExercises,
     };
 
-    if (!authData.user) throw new Error('UNAUTHENTICATED');
+    if (!authUserId) throw new Error('UNAUTHENTICATED');
     await saveSessionRows(userId, activeSession);
     if (programOrigin)
       await writeWorkoutCache(userId, 'program_origin', { workoutId, origin: programOrigin });
@@ -1091,8 +1088,7 @@ export const workoutRedesignService = {
     catalogExercises: CatalogExercise[],
   ): Promise<SessionExercise[]> {
     const supabase = getSupabase();
-    const { data: authData } = await supabase.auth.getUser();
-    const userId = authData?.user?.id;
+    const userId = await getLocalSessionUserId(supabase);
     if (!userId) throw new Error('UNAUTHENTICATED');
     const currentCount = inMemoryActiveSession?.exercises.length ?? 0;
     const prevMap = await this.fetchPreviousPerformanceMap(catalogExercises.map((e) => e.name));
@@ -1130,7 +1126,7 @@ export const workoutRedesignService = {
       };
     });
 
-    if (!authData?.user?.id || sessionOwner !== userId || inMemoryActiveSession?.id !== workoutId)
+    if (sessionOwner !== userId || inMemoryActiveSession?.id !== workoutId)
       throw new Error('UNAUTHENTICATED');
     await saveSessionRows(userId, inMemoryActiveSession, added, false);
     inMemoryActiveSession = {
@@ -1323,8 +1319,7 @@ export const workoutRedesignService = {
     }
 
     const supabase = getSupabase();
-    const { data: authData } = await supabase.auth.getUser();
-    const activeUserId = authData?.user?.id;
+    const activeUserId = await getLocalSessionUserId(supabase);
     if (!activeUserId) throw new Error('UNAUTHENTICATED');
     const workoutId = generateClientUuid();
     const weId = generateClientUuid();
@@ -1371,7 +1366,7 @@ export const workoutRedesignService = {
     inMemoryActiveSession = null;
 
     try {
-      if (authData?.user) {
+      if (activeUserId) {
         await supabase.from('workouts').insert({
           id: workoutId,
           user_id: activeUserId,
@@ -1439,8 +1434,8 @@ export const workoutRedesignService = {
     exerciseId?: string | null,
   ): Promise<void> {
     const supabase = getSupabase();
-    const { data: authData } = await supabase.auth.getUser();
-    if (!authData?.user) return;
+    const authUserId = await getLocalSessionUserId(supabase);
+    if (!authUserId) return;
 
     let resolvedId =
       exerciseId &&
@@ -1472,14 +1467,14 @@ export const workoutRedesignService = {
     const { data: existing } = await supabase
       .from('personal_bests')
       .select('exercise_id, best_weight_kg, best_reps')
-      .eq('user_id', authData.user.id)
+      .eq('user_id', authUserId)
       .eq('exercise_id', resolvedId)
       .maybeSingle();
 
     const currentBest = Number(existing?.best_weight_kg ?? 0);
     if (!existing || weightKg > currentBest) {
       await supabase.from('personal_bests').upsert({
-        user_id: authData.user.id,
+        user_id: authUserId,
         exercise_id: resolvedId,
         best_weight_kg: weightKg,
         best_reps: reps,
@@ -1544,12 +1539,12 @@ export const workoutRedesignService = {
   async fetchUserCustomExercises(): Promise<CatalogExercise[]> {
     const supabase = getSupabase();
     try {
-      const { data: authData } = await supabase.auth.getUser();
-      if (!authData?.user) return [];
+      const authUserId = await getLocalSessionUserId(supabase);
+      if (!authUserId) return [];
       const { data } = await supabase
         .from('exercises')
         .select('id, name, muscle_group, equipment')
-        .eq('owner_id', authData.user.id)
+        .eq('owner_id', authUserId)
         .order('name');
       if (!Array.isArray(data)) return [];
       return data.map((row) => ({
@@ -1571,7 +1566,7 @@ export const workoutRedesignService = {
     equipment: string;
   }): Promise<CatalogExercise> {
     const supabase = getSupabase();
-    const { data: authData } = await supabase.auth.getUser();
+    const authUserId = await getLocalSessionUserId(supabase);
     const cleanName = input.name.trim();
     if (!cleanName) throw new Error('Exercise name is required.');
     const normalizeLabel = (raw: string, field: string) => {
@@ -1582,14 +1577,14 @@ export const workoutRedesignService = {
     const muscleGroup = normalizeLabel(input.muscle_group, 'Muscle group');
     const equipment = normalizeLabel(input.equipment, 'Equipment');
     const id = generateClientUuid();
-    if (authData?.user) {
+    if (authUserId) {
       const { error } = await supabase.from('exercises').insert({
         id,
         name: cleanName,
         muscle_group: muscleGroup,
         equipment,
         type: 'strength',
-        owner_id: authData.user.id,
+        owner_id: authUserId,
       });
       if (error) throw new Error(error.message || 'Could not save exercise.');
     }
@@ -1611,8 +1606,8 @@ export const workoutRedesignService = {
     notes?: string,
   ): Promise<ActivityLogItem> {
     const supabase = getSupabase();
-    const { data: authData } = await supabase.auth.getUser();
-    const userId = authData?.user?.id || '00000000-0000-0000-0000-000000000001';
+    const authUserId = await getLocalSessionUserId(supabase);
+    const userId = authUserId || '00000000-0000-0000-0000-000000000001';
     const actId = generateClientUuid();
 
     const item: ActivityLogItem = {
@@ -1627,7 +1622,7 @@ export const workoutRedesignService = {
     };
 
     try {
-      if (authData?.user) {
+      if (authUserId) {
         await supabase.from('activity_logs').insert({
           id: actId,
           user_id: userId,

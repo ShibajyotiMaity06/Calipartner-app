@@ -1,4 +1,5 @@
 import { isDeviceOffline } from './networkService';
+import { getLocalSessionUserId } from '@/lib/localAuth';
 import { getSupabase } from '@/lib/supabase';
 import { beforeAccountWrite } from './accountDataGate';
 import { diaryEvents } from './diaryEvents';
@@ -21,7 +22,13 @@ export interface DataClient {
       options: { body: Record<string, unknown> },
     ): Promise<{ data: unknown; error: unknown }>;
   };
-  auth?: { getUser(): Promise<{ data: { user: { id: string } | null }; error?: unknown }> };
+  auth?: {
+    getSession?(): Promise<{
+      data: { session: { user: { id: string } | null } | null };
+      error?: unknown;
+    }>;
+    getUser(): Promise<{ data: { user: { id: string } | null }; error?: unknown }>;
+  };
   from(table: string): {
     upsert(
       values: Record<string, unknown> | Array<Record<string, unknown>>,
@@ -85,11 +92,11 @@ async function commitChanges(
 ): Promise<void> {
   if (!changes.length) return;
   if (!accountChecked && (await beforeAccountWrite())) throw new Error('ACCOUNT_DATA_RESET');
-  const actor = await client.auth?.getUser();
-  if (actor?.error || !actor?.data.user) throw new Error('ACCOUNT_CHANGED');
+  const actorUserId = await getLocalSessionUserId(client);
+  if (!actorUserId) throw new Error('ACCOUNT_CHANGED');
   for (const change of changes) {
     const owner = change.payload.user_id ?? change.payload.owner_id ?? change.payload.sender_id;
-    if (owner && owner !== actor.data.user.id) throw new Error('ACCOUNT_CHANGED');
+    if (owner && owner !== actorUserId) throw new Error('ACCOUNT_CHANGED');
   }
   if (!client.rpc) throw new Error('SAVE_API_REQUIRED');
   const result = await client.rpc('save_tracking_changes', { p_changes: changes });
@@ -106,9 +113,8 @@ export async function flushOfflineQueue(
   activeFlush = (async () => {
     if (await isDeviceOffline()) return 0;
     const resolvedClient = client ?? getSupabase();
-    const actor = await resolvedClient.auth?.getUser();
-    if (actor?.error || !actor?.data.user) return 0;
-    const userId = actor.data.user.id;
+    const userId = await getLocalSessionUserId(resolvedClient);
+    if (!userId) return 0;
     if (targetUserId && userId !== targetUserId) return 0;
     const queued = await readOfflineWrites(userId);
     if (!queued.length) return 0;

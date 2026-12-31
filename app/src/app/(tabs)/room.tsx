@@ -1,6 +1,7 @@
 import { getOrCreateDirectThread } from '@/services/directMessageService';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AppState,
   Share,
   BackHandler,
   RefreshControl,
@@ -422,7 +423,9 @@ export default function RoomScreen() {
 
   useEffect(() => {
     if (!waiting) return;
-    const timer = setInterval(() => void refresh(), 5000);
+    const timer = setInterval(() => {
+      if (AppState.currentState === 'active') void refresh();
+    }, 15000);
     return () => clearInterval(timer);
   }, [waiting, refresh]);
 

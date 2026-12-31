@@ -17,6 +17,7 @@ import {
 } from '@calipartner/core';
 import { env } from '@/lib/env';
 import { t } from '@/i18n';
+import { getLocalSessionUserId } from '@/lib/localAuth';
 import { getSupabase } from '@/lib/supabase';
 import { createLogger } from '@/lib/logger';
 
@@ -189,19 +190,15 @@ export async function fetchUserEntitlement(
   client: SupabaseClient = getSupabase(),
 ): Promise<Entitlement | null> {
   try {
-    const {
-      data: { user },
-      error: userErr,
-    } = await client.auth.getUser();
-
-    if (userErr || !user) {
+    const userId = await getLocalSessionUserId(client);
+    if (!userId) {
       return null;
     }
 
     const { data, error } = await client
       .from('entitlements')
       .select('*')
-      .eq('user_id', user.id)
+      .eq('user_id', userId)
       .maybeSingle();
 
     if (error) {
