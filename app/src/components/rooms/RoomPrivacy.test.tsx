@@ -3,6 +3,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 const state = vi.hoisted(() => ({ get: vi.fn(), set: vi.fn() }));
 vi.mock('react-native', () => ({
+  Platform: { OS: 'web', select: (x: Record<string, unknown>) => x?.web ?? x?.default },
   View: 'View',
   Switch: 'Switch',
   ScrollView: 'ScrollView',

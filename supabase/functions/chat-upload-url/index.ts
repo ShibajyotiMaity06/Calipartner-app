@@ -129,16 +129,23 @@ export async function handleChatUploadUrl(
       );
     }
 
-    // 6. Image rate limit check (30 images / hour)
-    const { data: rateAllowed } = await adminClient.rpc('check_rate_limit', {
+    // 6. Image rate limit check (30 images / hour, fail closed)
+    const { data: rateAllowed, error: rateErr } = await adminClient.rpc('check_rate_limit', {
       p_key: `chat_img:${user.id}`,
       p_max_requests: 30,
       p_window_seconds: 3600,
     });
-    if (rateAllowed === false) {
+    if (rateErr || rateAllowed !== true) {
       return new Response(
-        JSON.stringify({ error: 'RATE_LIMIT_EXCEEDED: Maximum 30 images per hour' }),
-        { status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+        JSON.stringify({
+          error: rateErr
+            ? 'RATE_LIMIT_UNAVAILABLE'
+            : 'RATE_LIMIT_EXCEEDED: Maximum 30 images per hour',
+        }),
+        {
+          status: rateErr ? 503 : 429,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        },
       );
     }
 

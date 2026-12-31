@@ -260,11 +260,19 @@ export async function applyDodoWorkoutCommerce(
     throw new Error('WORKOUT_ORDER_NOT_READY');
   }
 
+  const cart = Array.isArray(payment.product_cart) ? payment.product_cart : [];
+  const productMatches =
+    !cart.length ||
+    cart.some(
+      (item: { product_id?: string; quantity?: number }) =>
+        item.product_id === order.product_id && (item.quantity ?? 1) === 1,
+    );
   if (
     payment.subscription_id ||
     payment.checkout_session_id !== order.provider_ref ||
     payment.currency !== order.currency ||
     payment.total_amount < order.amount ||
+    !productMatches ||
     (!refund && payment.status !== 'succeeded')
   ) {
     throw new Error('INVALID_WORKOUT_PAYMENT');
@@ -297,6 +305,11 @@ export async function applyRazorpayWorkoutCommerce(
     .maybeSingle();
   if (error) throw error;
   if (!order) return false;
+
+  if (refund) {
+    const refunded = Number(payment.amount_refunded ?? payment.amount ?? 0);
+    if (refunded < order.amount) return true;
+  }
 
   if (
     payment.currency !== order.currency ||

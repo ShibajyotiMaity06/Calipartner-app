@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   getMealSectionForTime,
   weightChange,
@@ -86,6 +87,7 @@ export function LogSheetModalV1({
   onClose,
 }: LogSheetModalV1Props): React.JSX.Element {
   const { user, profile } = useAuth();
+  const insets = useSafeAreaInsets();
   const { localDate: todayDate } = useCurrentLocalDate();
   const tracking = useTrackingPreferences();
 
@@ -372,19 +374,19 @@ export function LogSheetModalV1({
           onClose={closeFlow}
           onSaveOnly={() => {
             diaryEvents.emitChange();
-            closeFlow();
           }}
           onCreated={async (food, section) => {
+            const unit = food.serving_units?.[0]?.unit ?? 'g';
+            const quantity = unit === 'g' || unit === 'ml' ? 100 : 1;
             await addEntry({
               food,
-              quantity: 1,
-              unit: food.serving_units?.[0]?.unit ?? 'g',
+              quantity,
+              unit,
               mealSection: section ?? currentSection,
               localDate: todayDate,
               source: 'search',
             });
             diaryEvents.emitChange();
-            closeFlow();
           }}
         />
       ) : null}
@@ -530,7 +532,7 @@ export function LogSheetModalV1({
           presentationStyle="pageSheet"
           onRequestClose={closeFlow}
         >
-          <View style={styles.recipeContainer}>
+          <View style={[styles.recipeContainer, { paddingTop: Math.max(insets.top, 12) }]}>
             <RecipeBrowseView
               showBackOrClose
               onBackOrClose={closeFlow}

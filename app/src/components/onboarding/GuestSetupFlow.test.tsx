@@ -170,6 +170,7 @@ vi.mock('./ProTeaserStep', () => ({ ProTeaserStep: 'ProTeaserStep' }));
 vi.mock('./PaywallV1Step', () => ({ PaywallV1Step: 'PaywallV1Step' }));
 vi.mock('./ProfileSetupStep', () => ({ ProfileSetupStep: 'ProfileSetupStep' }));
 vi.mock('./AllSetStep', () => ({ AllSetStep: 'AllSetStep' }));
+vi.mock('@/services/onboardingStatus', () => ({ isUserOnboarded: async () => false }));
 vi.mock('@/components/auth/AuthFormView', () => ({ AuthFormView: 'AuthFormView' }));
 
 import OnboardingScreen from '@/app/onboarding';
@@ -263,7 +264,10 @@ it('carries a finished guest questionnaire through Reminders (16), Auth (17), Pr
 
   // Guest authenticates -> draft migrates -> auto-advances past auth to 19 Pro Coach
   state.user = { id: 'owner' };
-  await act(async () => tree.update(<OnboardingScreen />));
+  await act(async () => {
+    tree.update(<OnboardingScreen />);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  });
   expect(find('ProTeaserStep').props.slide).toBe('pro_coach');
   expect(state.drafts.has('guest-user')).toBe(false);
   expect(state.drafts.get('owner')?.goalProfileId).toBe(guest?.goalProfileId);

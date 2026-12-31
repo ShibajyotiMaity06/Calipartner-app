@@ -58,8 +58,8 @@ export async function setHealthSyncPreferences(next: HealthSyncPreferences): Pro
 
 export async function getNativeHealthPermission(): Promise<StepPermissionStatus> {
   if (Platform.OS === 'web') return 'unavailable';
-  if ((await SecureStore.getItemAsync(DISABLED)) === 'true') return 'not_requested';
   try {
+    if ((await SecureStore.getItemAsync(DISABLED)) === 'true') return 'not_requested';
     if (Platform.OS === 'android') {
       const health = await import('react-native-health-connect');
       if (!(await health.initialize())) return 'unavailable';
@@ -110,13 +110,24 @@ export async function requestNativeHealthPermission(): Promise<StepPermissionSta
 }
 
 export async function disconnectNativeHealth(): Promise<void> {
-  await SecureStore.setItemAsync(DISABLED, 'true');
+  try {
+    await SecureStore.setItemAsync(DISABLED, 'true');
+  } catch {
+    // non-fatal Keystore error
+  }
 }
 
 export async function openNativeHealthSettings(): Promise<void> {
   if (Platform.OS === 'android') {
-    const health = await import('react-native-health-connect');
-    health.openHealthConnectSettings();
+    try {
+      const health = await import('react-native-health-connect');
+      await health.initialize();
+      health.openHealthConnectSettings();
+    } catch {
+      await Linking.openURL('market://details?id=com.google.android.apps.healthdata').catch(() =>
+        Linking.openSettings(),
+      );
+    }
   } else await Linking.openSettings();
 }
 

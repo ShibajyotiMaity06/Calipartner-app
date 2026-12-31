@@ -38,9 +38,10 @@ function useGuardedPress(
     const res = onPress(event);
     if (res && typeof (res as PromiseLike<unknown>).then === 'function') {
       inFlightRef.current = true;
-      Promise.resolve(res).finally(() => {
+      const done = () => {
         inFlightRef.current = false;
-      });
+      };
+      Promise.resolve(res).then(done, done);
     }
   };
 }

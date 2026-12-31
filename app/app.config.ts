@@ -20,6 +20,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     bundleIdentifier: 'app.calipartner.mobile',
     googleServicesFile: process.env.GOOGLE_SERVICES_INFO_PLIST ?? './GoogleService-Info.plist',
     infoPlist: {
+      ITSAppUsesNonExemptEncryption: false,
       NSMotionUsageDescription:
         'CaliPartner uses your motion sensors to count your steps during walking and running workouts.',
       NSLocationWhenInUseUsageDescription:
@@ -53,6 +54,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       {
         icon: './assets/android-icon-monochrome.png',
         color: '#F48C46',
+        defaultChannel: 'calipartner_default',
       },
     ],
     'expo-router',
@@ -72,7 +74,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       },
     ],
     'react-native-health-connect',
-    ['expo-build-properties', { android: { minSdkVersion: 26 } }],
+    [
+      'expo-build-properties',
+      { android: { minSdkVersion: 26 }, ios: { deploymentTarget: '16.4' } },
+    ],
     [
       '@kingstinct/react-native-healthkit',
       {
@@ -89,7 +94,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
           'Choose food photos, private progress photos, product barcodes, or room media.',
         cameraPermission:
           'Photograph your food, scan a product barcode, or take a photo to share with your room.',
-        microphonePermission: false,
       },
     ],
     'expo-dev-client',

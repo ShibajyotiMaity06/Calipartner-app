@@ -273,6 +273,8 @@ export function QuantityModal({
           try {
             await onDelete(initialEntry.id);
             onClose();
+          } catch {
+            setSaveFailed(true);
           } finally {
             inFlight.current = false;
             setSaving(false);

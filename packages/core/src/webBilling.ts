@@ -6,12 +6,7 @@ import {
 } from './subscriptions';
 import type { DodoCatalogProduct, DodoProductKey } from './dodoBilling';
 
-export const RAZORPAY_PRODUCT_KEYS = [
-  'pro_annual',
-  'pro_semiannual',
-  'pro_quarterly',
-  'pro_monthly',
-] as const;
+export const RAZORPAY_PRODUCT_KEYS = ['pro_annual', 'pro_semiannual', 'pro_quarterly'] as const;
 
 export function razorpayProductKey(tier: unknown, duration: unknown): DodoProductKey | null {
   const key = `${tier}_${duration}`;

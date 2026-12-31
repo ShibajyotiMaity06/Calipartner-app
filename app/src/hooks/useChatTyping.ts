@@ -28,6 +28,7 @@ export function useChatTyping(
     },
     [roomId, userId, visible],
   );
+  const typingInstance = useRef(`${Date.now()}_${Math.random().toString(36).slice(2, 7)}`);
   useEffect(() => {
     let current = true;
     setPeople([]);
@@ -63,7 +64,7 @@ export function useChatTyping(
         }, 700);
     };
     const channel = client
-      .channel(`typing:${roomId}:${userId}`)
+      .channel(`typing:${roomId}:${userId}:${typingInstance.current}`)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'chat_typing', filter: `room_id=eq.${roomId}` },
@@ -77,8 +78,10 @@ export function useChatTyping(
       if (scheduled) clearTimeout(scheduled);
       if (expiry) clearTimeout(expiry);
 
-      void client.removeChannel(channel);
-      void client.rpc('set_chat_typing', { p_room_id: roomId, p_is_typing: false });
+      void Promise.resolve(client.removeChannel(channel)).catch(() => {});
+      void Promise.resolve(
+        client.rpc('set_chat_typing', { p_room_id: roomId, p_is_typing: false }),
+      ).catch(() => {});
       lastSent.current = { room: '', at: 0, typing: false };
     };
   }, [roomId, userId, visible]);

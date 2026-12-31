@@ -47,6 +47,7 @@ export async function encodeReel(reel: ProgressReel) {
       ctx.textBaseline = 'middle';
       const textWidth = ctx.measureText(frame.date).width + 48;
       ctx.globalAlpha = 0.8;
+      ctx.fillStyle = colors.bg0;
       ctx.beginPath();
       ctx.roundRect((w - textWidth) / 2, h / 2 - 40, textWidth, 80, 20);
       ctx.fill();

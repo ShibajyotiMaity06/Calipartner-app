@@ -31,7 +31,7 @@ export function ProgressBar({
   testID,
   style,
 }: ProgressBarProps): React.JSX.Element {
-  const clamped = Math.max(0, Math.min(1, progress));
+  const clamped = Number.isFinite(progress) ? Math.max(0, Math.min(1, progress)) : 0;
   const barRadius = Math.round(height / 2);
 
   return (
@@ -146,7 +146,7 @@ export function Ring({
   style,
 }: RingProps): React.JSX.Element {
   const { reduceMotion } = useTheme();
-  const target = Math.max(0, Math.min(1, progress));
+  const target = Number.isFinite(progress) ? Math.max(0, Math.min(1, progress)) : 0;
   const stroke = strokeWidth ?? defaultRingStroke(size);
   const track = trackColor ?? (size <= 56 ? colors.s3 : colors.s2);
 
@@ -182,7 +182,8 @@ export function Ring({
   const center = size / 2;
   const r = Math.max(1, center - stroke / 2);
   const circumference = 2 * Math.PI * r;
-  const offset = circumference * (1 - Math.max(0, Math.min(1, rendered)));
+  const safeRendered = Number.isFinite(rendered) ? Math.max(0, Math.min(1, rendered)) : 0;
+  const offset = circumference * (1 - safeRendered);
 
   return (
     <View
@@ -245,14 +246,17 @@ export function AvatarRing({
   const resolvedColor = color ?? (isSelf ? colors.apricot : colors.hairlineLit);
   const innerSize = Math.round((size * 34) / 48);
 
+  const safeProgress = Number.isFinite(progress) ? Math.max(0, Math.min(1, progress)) : 0;
   return (
     <Ring
-      progress={progress}
+      progress={safeProgress}
       size={size}
       strokeWidth={Math.max(3, Math.round((size * 4) / 48))}
       color={resolvedColor}
       trackColor={colors.s3}
-      accessibilityLabel={accessibilityLabel ?? `${cleanInitial}, ${Math.round(progress * 100)}%`}
+      accessibilityLabel={
+        accessibilityLabel ?? `${cleanInitial}, ${Math.round(safeProgress * 100)}%`
+      }
       testID={testID}
       style={style}
     >

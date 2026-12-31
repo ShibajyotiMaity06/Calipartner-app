@@ -55,8 +55,12 @@ export function challengeDuelOutcome(snapshot: ChallengeSnapshot): {
   if (playing.some((p) => !['completed', 'finished'].includes(p.status)))
     return { kind: 'running' };
   if (playing.length < 2) return { kind: 'running' };
-  const highest = Math.max(...playing.map((p) => Number(p.overall_percent)));
-  const leaders = playing.filter((p) => p.overall_percent === highest);
+  const numericPercents = playing
+    .map((p) => Number(p.overall_percent))
+    .filter((v) => Number.isFinite(v));
+  if (numericPercents.length < 2) return { kind: 'running' };
+  const highest = Math.max(...numericPercents);
+  const leaders = playing.filter((p) => Number(p.overall_percent) === highest);
   return leaders.length === 1
     ? { kind: 'leader', name: leaders[0]!.name ?? undefined }
     : { kind: 'tie' };

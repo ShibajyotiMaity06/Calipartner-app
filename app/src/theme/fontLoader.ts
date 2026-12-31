@@ -35,6 +35,22 @@ export const DESIGN_SYSTEM_V1_FONTS = {
   Manrope_800ExtraBold,
 };
 
+export async function loadHindiFonts(): Promise<boolean> {
+  if (hindiFontsLoaded) return true;
+  try {
+    await Font.loadAsync({
+      AnekDevanagari_400: AnekDevanagari400,
+      AnekDevanagari_500: AnekDevanagari500,
+      AnekDevanagari_600: AnekDevanagari600,
+    });
+    hindiFontsLoaded = true;
+    return true;
+  } catch (error) {
+    log.error('Failed to load Hindi fonts', error instanceof Error ? error.message : String(error));
+    return false;
+  }
+}
+
 export async function loadAppFonts(): Promise<boolean> {
   try {
     if (!baseFontsLoaded) {
@@ -47,13 +63,8 @@ export async function loadAppFonts(): Promise<boolean> {
     }
 
     // Load Anek Devanagari only when language is Hindi
-    if (getLocale() === 'hi' && !hindiFontsLoaded) {
-      await Font.loadAsync({
-        AnekDevanagari_400: AnekDevanagari400,
-        AnekDevanagari_500: AnekDevanagari500,
-        AnekDevanagari_600: AnekDevanagari600,
-      });
-      hindiFontsLoaded = true;
+    if (getLocale() === 'hi') {
+      await loadHindiFonts();
     }
 
     return true;

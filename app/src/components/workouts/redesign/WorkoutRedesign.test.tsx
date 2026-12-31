@@ -539,11 +539,11 @@ describe('Workout Redesign (S00 - S32)', () => {
     expect(JSON.stringify(tree.toJSON())).toContain('Why is there a cooldown?');
   });
 
-  it('Owner shibajyoti.maity06@gmail.com bypasses cooldown check in service fallback', async () => {
+  it('Does not allow hardcoded owner email to bypass Pro check in service fallback', async () => {
     const res = await workoutRedesignService.fallbackEligibilityCheck();
-    // User email in mock is shibajyoti.maity06@gmail.com, so eligible is true with state ready
-    expect(res.eligible).toBe(true);
-    expect(res.state).toBe('ready');
+    // Email-based backdoor was removed; eligibility requires a real Pro entitlement.
+    expect(res.eligible).toBe(false);
+    expect(res.reason).toBe('pro_required');
   });
 
   it('Non-owner free user receives pro_required and cannot generate AI plan', async () => {

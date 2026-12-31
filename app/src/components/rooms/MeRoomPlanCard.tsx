@@ -41,12 +41,22 @@ export function MeRoomPlanCard({
       await openDodoPortal().catch(() => setRestoreMessage(t('fixes.storeNotReady')));
       return;
     }
+    if (entitlement?.source === 'none') {
+      onChangePlan();
+      return;
+    }
     const storeUrl =
-      Platform.OS === 'android'
-        ? 'https://play.google.com/store/account/subscriptions'
-        : Platform.OS === 'ios' || entitlement?.source === 'apple'
-          ? 'https://apps.apple.com/account/subscriptions'
-          : 'https://play.google.com/store/account/subscriptions';
+      entitlement?.source === 'apple'
+        ? 'https://apps.apple.com/account/subscriptions'
+        : entitlement?.source === 'google'
+          ? 'https://play.google.com/store/account/subscriptions'
+          : Platform.OS === 'ios'
+            ? 'https://apps.apple.com/account/subscriptions'
+            : 'https://play.google.com/store/account/subscriptions';
+    if (Platform.OS === 'web' && !entitlement?.source) {
+      setRestoreMessage(t('fixes.nativeManagement'));
+      return;
+    }
     await Linking.openURL(storeUrl).catch(() => setRestoreMessage(t('fixes.nativeManagement')));
   };
 

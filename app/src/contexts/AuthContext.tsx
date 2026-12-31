@@ -168,6 +168,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [fetchProfile, user?.id]);
 
+  const isOnlineRef = useRef(isOnline);
+  useEffect(() => {
+    isOnlineRef.current = isOnline;
+  }, [isOnline]);
+  const fetchProfileRef = useRef(fetchProfile);
+  useEffect(() => {
+    fetchProfileRef.current = fetchProfile;
+  }, [fetchProfile]);
+  const handledInitialUrlRef = useRef<string | null>(null);
+
   useEffect(() => {
     let mounted = true;
     const supabase = getSupabase();
@@ -191,7 +201,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const restoreSession = async () => {
       try {
-        if (isOnline === false) {
+        if (isOnlineRef.current === false) {
           applySession(await readOfflineSession(sessionStorage, AUTH_STORAGE_KEY));
           return;
         }
@@ -249,7 +259,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         : null;
     if (Platform.OS !== 'web') {
       void Linking.getInitialURL()
-        .then((initialUrl) => completeOAuthUrl(initialUrl))
+        .then((initialUrl) => {
+          if (initialUrl && handledInitialUrlRef.current !== initialUrl) {
+            handledInitialUrlRef.current = initialUrl;
+            return completeOAuthUrl(initialUrl);
+          }
+          return undefined;
+        })
         .catch(() => {});
     }
 
@@ -257,15 +273,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (state === 'active') {
         // Checking storage also enforces the inactivity window after a long background period.
         void restoreSession();
-        if (activeUserId.current && isOnline !== false) void fetchProfile(activeUserId.current);
-        if (isOnline !== false) supabase.auth.startAutoRefresh();
+        if (activeUserId.current && isOnlineRef.current !== false)
+          void fetchProfileRef.current(activeUserId.current);
+        if (isOnlineRef.current !== false) supabase.auth.startAutoRefresh();
       } else {
         supabase.auth.stopAutoRefresh();
       }
     };
     const appStateListener =
       Platform.OS === 'web' ? null : AppState.addEventListener('change', handleAppState);
-    if (Platform.OS !== 'web' && AppState.currentState === 'active' && isOnline !== false) {
+    if (
+      Platform.OS !== 'web' &&
+      AppState.currentState === 'active' &&
+      isOnlineRef.current !== false
+    ) {
       supabase.auth.startAutoRefresh();
     }
 
@@ -276,7 +297,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       urlSub?.remove();
       if (Platform.OS !== 'web') supabase.auth.stopAutoRefresh();
     };
-  }, [isOnline, fetchProfile]);
+  }, []);
 
   useEffect(() => {
     setProfile(null);
@@ -458,6 +479,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             });
             if (error) return { error: new Error(error.message) };
             if (data.session?.user) {
+              activeUserId.current = data.session.user.id;
               setSession(data.session);
               setUser(data.session.user);
               setIsGuest(false);
@@ -535,6 +557,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    const signingOutUserId = activeUserId.current;
+    try {
+      if (Platform.OS !== 'web') {
+        const { unregisterPushDevice } = await import('@/services/deviceService');
+        await unregisterPushDevice().catch(() => {});
+      }
+    } catch {
+      // Ignore push cleanup error on offline sign-out
+    }
+    try {
+      const { logOutPurchases } = await import('@/services/subscriptionService');
+      await logOutPurchases().catch(() => {});
+    } catch {
+      // Ignore RevenueCat cleanup error
+    }
+    try {
+      const { clearNotificationSettingsCache } =
+        await import('@/services/notificationSettingsService');
+      clearNotificationSettingsCache();
+    } catch {
+      // Ignore cache cleanup error
+    }
     try {
       if (Platform.OS !== 'web') {
         const { GoogleSignin } = await import('@react-native-google-signin/google-signin');
@@ -545,10 +589,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     try {
       const supabase = getSupabase();
-      await supabase.auth.signOut();
+      const { error } = await supabase.auth.signOut();
+      if (error) await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
     } catch (e) {
       log.warn('signOut error', String(e));
+      try {
+        await getSupabase()
+          .auth.signOut({ scope: 'local' })
+          .catch(() => {});
+      } catch {
+        // Ignore
+      }
     } finally {
+      invalidateReadCache();
+      if (signingOutUserId) {
+        await secureStoreAdapter
+          .removeItem(`calipartner.profile.${signingOutUserId}`)
+          .catch(() => {});
+      }
       activeUserId.current = null;
       setSession(null);
       setUser(null);

@@ -136,8 +136,8 @@ export const PRICING_PLANS = Object.freeze({
     inr: {
       terms: {
         annual: { amount: 1499, monthlyEquivalent: 125 },
-        semiannual: { amount: 999, monthlyEquivalent: 166 },
-        quarterly: { amount: 599, monthlyEquivalent: 199 },
+        semiannual: { amount: 999, monthlyEquivalent: 167 },
+        quarterly: { amount: 599, monthlyEquivalent: 200 },
       },
       monthly: '₹249 / mo',
       annual: '₹1,499 / yr',
@@ -262,13 +262,13 @@ export function mapProductIdToTierAndPeriod(
   const normalized = productId.toLowerCase();
 
   let tier: RoomTier | null = null;
-  if (normalized.includes('community')) {
+  if (/(^|[_.:-])community($|[_.:-])/.test(normalized)) {
     tier = 'community';
-  } else if (normalized.includes('pro')) {
+  } else if (/(^|[_.:-])pro($|[_.:-])/.test(normalized)) {
     tier = 'pro';
-  } else if (normalized.includes('plus')) {
+  } else if (/(^|[_.:-])plus($|[_.:-])/.test(normalized)) {
     tier = 'plus';
-  } else if (normalized.includes('basic')) {
+  } else if (/(^|[_.:-])basic($|[_.:-])/.test(normalized)) {
     tier = 'basic';
   }
 

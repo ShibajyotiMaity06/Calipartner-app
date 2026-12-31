@@ -257,7 +257,9 @@ export async function prefetchCompanionAssets(
   }
 
   if (Platform.OS === 'web') {
-    const expiresAt = Date.now() + 25 * 60 * 1000;
+    const rawTtl = (data as unknown as { expiresInSeconds?: number }).expiresInSeconds;
+    const ttlSeconds = typeof rawTtl === 'number' ? Math.max(60, rawTtl) : 600;
+    const expiresAt = Date.now() + Math.max(30, ttlSeconds - 60) * 1000;
     for (const state of SIGNED_STATES) {
       const signed = data.files[state];
       if (signed) {
@@ -325,7 +327,16 @@ export async function purchaseCompanion(
     const targetProductId = `companion_${character}`;
     const PurchasesModule = await import('react-native-purchases');
     const Purchases = PurchasesModule.default;
-    const { purchasePackage, purchaseStoreProduct } = await import('./subscriptionService');
+    const { initPurchases, purchasePackage, purchaseStoreProduct } =
+      await import('./subscriptionService');
+    const { getLocalSessionUserId } = await import('@/lib/localAuth');
+    const activeUserId = await getLocalSessionUserId(getSupabase());
+    if (!activeUserId) {
+      throw new Error(t('fixes.signInPayment'));
+    }
+    if (!(await initPurchases(activeUserId))) {
+      throw new Error(t('fixes.storeNotReady'));
+    }
     const offerings = await Purchases.getOfferings();
     const allPkgs = Object.values(offerings.all ?? {}).flatMap((o) => o.availablePackages ?? []);
     const pkg =
@@ -352,8 +363,13 @@ export async function purchaseCompanion(
         purchasedId = result.productIdentifier;
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
-      if (msg.includes('cancel')) return { status: 'cancelled' };
+      const userCancelled = Boolean(
+        err &&
+        typeof err === 'object' &&
+        'userCancelled' in err &&
+        (err as { userCancelled?: unknown }).userCancelled === true,
+      );
+      if (userCancelled) return { status: 'cancelled' };
       throw err;
     }
 
@@ -371,8 +387,7 @@ export async function purchaseCompanion(
       }
       await new Promise((r) => setTimeout(r, 1500));
     }
-    await prefetchCompanionAssets(character).catch(() => {});
-    return { status: 'paid' };
+    return { status: 'pending' };
   }
 
   const {
@@ -418,9 +433,13 @@ export async function purchaseCompanion(
 }
 
 export async function restoreCompanionPurchases(): Promise<MyCompanionState> {
-  if (Platform.OS !== 'web') {
-    const { restorePurchases } = await import('./subscriptionService');
-    await restorePurchases().catch(() => null);
+  if (Platform.OS !== 'web' && !isDirectApk()) {
+    const { initPurchases, restorePurchases } = await import('./subscriptionService');
+    const { getLocalSessionUserId } = await import('@/lib/localAuth');
+    const activeUserId = await getLocalSessionUserId(getSupabase());
+    if (!activeUserId) throw new Error(t('fixes.signInPayment'));
+    if (!(await initPurchases(activeUserId))) throw new Error(t('fixes.storeNotReady'));
+    await restorePurchases();
   }
   return fetchMyCompanionState();
 }

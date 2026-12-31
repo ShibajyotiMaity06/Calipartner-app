@@ -8,12 +8,12 @@ import {
   Linking,
   Modal,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import type { PurchasesPackage } from 'react-native-purchases';
 import { Button, Card, controls, space, Text, useReducedMotion } from '@calipartner/ui';
@@ -97,11 +97,7 @@ function formatMoney(amount: number, currency: string): string {
   }).format(amount);
 }
 
-const DEFAULT_FALLBACK_PRODUCTS: DodoCatalogProduct[] = [
-  { key: 'pro_annual', currency: 'INR', amount: 999, trialDays: 0 },
-  { key: 'pro_semiannual', currency: 'INR', amount: 699, trialDays: 0 },
-  { key: 'pro_quarterly', currency: 'INR', amount: 449, trialDays: 0 },
-];
+const DEFAULT_FALLBACK_PRODUCTS: DodoCatalogProduct[] = [];
 
 export function PaywallModal({
   onContinueFree,
@@ -232,10 +228,13 @@ export function PaywallModal({
         setShowSuccessModal(true);
         return;
       }
-      if (++attempts < 15)
+      if (++attempts < 15) {
         timer = setTimeout(() => {
           void check();
         }, 2000);
+      } else {
+        setStatusMessage(t('fixes.paymentPending'));
+      }
     };
     void check();
     return () => {
@@ -298,10 +297,7 @@ export function PaywallModal({
     const checkoutQ = Platform.OS === 'web' && !webProd ? null : quote('pro', duration);
     return {
       ...meta,
-      formattedTotal:
-        nativePkg?.product.priceString ??
-        checkoutQ?.total ??
-        (webProd ? formatMoney(webProd.amount, webProd.currency) : null),
+      formattedTotal: nativePkg?.product.priceString ?? checkoutQ?.total ?? null,
     };
   };
 
@@ -422,6 +418,10 @@ export function PaywallModal({
             setManagement(await fetchRazorpayManagement());
           } else setStatusMessage(t('webBilling.webManagement'));
         } else if (entitlement?.source === 'dodo') await openDodoPortal();
+        else if (entitlement?.source === 'apple')
+          await Linking.openURL('https://apps.apple.com/account/subscriptions');
+        else if (entitlement?.source === 'google')
+          await Linking.openURL('https://play.google.com/store/account/subscriptions');
         else if (Platform.OS === 'web') setStatusMessage(t('fixes.nativeManagement'));
         else
           await Linking.openURL(

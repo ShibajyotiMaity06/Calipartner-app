@@ -1,6 +1,7 @@
 import { withOnlineSave } from './accountDataService';
 import {
   calculateGoalProgressPercent,
+  getLocalDateString,
   isValidWeightDate,
   calculateProjectedDate,
   calculateWeeklyPace,
@@ -61,6 +62,15 @@ function mapRowToWeightLog(row: RawWeightRow): WeightLog {
 /**
  * Saves directly with server acknowledgement.
  */
+function localTodayDate(): string {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    return getLocalDateString(new Date(), tz);
+  } catch {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
+
 export async function logWeight(
   db: LocalDb,
   userId: string,
@@ -68,7 +78,7 @@ export async function logWeight(
   localDate?: string,
   loggedAt?: string,
   notes?: string | null,
-  today = new Date().toISOString().slice(0, 10),
+  today = localTodayDate(),
   clientId = generateClientUuid(),
 ): Promise<WeightLog> {
   return withOnlineSave(db, async (db) => {
@@ -213,7 +223,7 @@ export async function getWeightSummary(
 
     const weeklyPace = calculateWeeklyPace(trendHistory);
 
-    const today = new Date().toISOString().split('T')[0]!;
+    const today = localTodayDate();
     const targetWeight = profile?.targetWeightKg ?? null;
 
     const projection =

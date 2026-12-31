@@ -64,9 +64,14 @@ export function avoidedWorkoutMuscles(notes: string): WorkoutMuscle[] {
   const exclusions = notes
     .split(/[.;,\n]+/)
     .map((clause) => {
-      if (!/^\s*(focus|prioriti[sz]e|target)\b/i.test(clause)) return clause;
-      const start = clause.search(/\b(no|avoid|skip|exclude|without)\b/i);
-      return start < 0 ? '' : clause.slice(start);
+      if (
+        /^\s*(focus|prioriti[sz]e|target)\b/i.test(clause) ||
+        /\b(want|build|grow|bigger|stronger|improve|gain|develop)\b/i.test(clause)
+      ) {
+        const start = clause.search(/\b(no|avoid|skip|exclude|without)\b/i);
+        return start < 0 ? '' : clause.slice(start);
+      }
+      return clause;
     })
     .join(' ');
   return WORKOUT_MUSCLES.filter((muscle) => regions[muscle].test(exclusions));

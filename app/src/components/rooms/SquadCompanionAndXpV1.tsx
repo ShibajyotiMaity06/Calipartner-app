@@ -161,8 +161,10 @@ export function SquadCharacterDetailSheetV1({
   const { currentTier, hasActiveAccess, isTrial } = useSubscription();
   const isPro = currentTier === 'pro' && hasActiveAccess && !isTrial;
   const [buyingId, setBuyingId] = useState<CompanionId | null>(null);
+  const loc = getLocale().toLowerCase();
   const isInr =
-    !getLocale().startsWith('en-US') ||
+    loc.startsWith('en-in') ||
+    loc.startsWith('hi') ||
     (() => {
       try {
         const tz = Intl.DateTimeFormat().resolvedOptions().timeZone ?? '';

@@ -160,3 +160,34 @@ verify_jwt = false
 [functions.cron-room-maintenance]
 # Verifies x-cron-secret or service_role bearer token server-side.
 verify_jwt = false
+
+[functions.cron-streaks-and-scores]
+# Verifies x-cron-secret or service_role bearer token server-side.
+verify_jwt = false
+
+[functions.app-command]
+verify_jwt = false
+
+[functions.quick-note-parse]
+verify_jwt = false
+
+[functions.voice-transcribe]
+verify_jwt = false
+
+[functions.chat-image-moderation]
+verify_jwt = false
+
+[functions.chat-upload-url]
+verify_jwt = false
+
+[functions.workout-ai-eligibility]
+verify_jwt = false
+
+[functions.workout-ai-generate]
+verify_jwt = false
+
+[functions.workout-ai-confirm]
+verify_jwt = false
+
+[functions.workout-commerce-checkout]
+verify_jwt = false

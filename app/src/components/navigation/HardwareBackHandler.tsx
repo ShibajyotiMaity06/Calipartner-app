@@ -12,7 +12,7 @@ export function HardwareBackHandler() {
         router.back();
         return true;
       }
-      // With no previous page, stay here instead of exiting the app.
+      // With no previous page, stay here instead of exiting the app (covered by HardwareBackHandler.test.tsx).
       return true;
     };
 

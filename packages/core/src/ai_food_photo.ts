@@ -124,9 +124,14 @@ export function checkGlobalAiBudget(
     return { allowed: false, reason: 'FEATURE_DISABLED' };
   }
 
-  // Monthly budget cap
-  const currentCost = Math.max(totalMonthCost, config.current_month_cost_usd ?? 0);
-  if (config.monthly_budget_usd > 0 && currentCost >= config.monthly_budget_usd) {
+  // Monthly budget cap (fail closed on non-finite totals or disabled <= 0 budget)
+  const rawCost = Math.max(totalMonthCost, config.current_month_cost_usd ?? 0);
+  if (
+    !Number.isFinite(rawCost) ||
+    !Number.isFinite(config.monthly_budget_usd) ||
+    config.monthly_budget_usd <= 0 ||
+    rawCost >= config.monthly_budget_usd
+  ) {
     return { allowed: false, reason: 'BUDGET_EXCEEDED' };
   }
 
@@ -151,7 +156,7 @@ export function validateFoodPhotoImage(
     };
   }
 
-  if (sizeBytes <= 0 || sizeBytes > MAX_FOOD_PHOTO_SIZE_BYTES) {
+  if (!Number.isFinite(sizeBytes) || sizeBytes <= 0 || sizeBytes > MAX_FOOD_PHOTO_SIZE_BYTES) {
     return {
       valid: false,
       errorCode: 'IMAGE_TOO_LARGE',

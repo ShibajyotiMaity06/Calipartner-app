@@ -39,7 +39,6 @@ export async function handleGenerate(req: Request, dependencies: { admin?: Supab
 
     const user = authData.user;
     const userId = user.id;
-    const isOwnerTestBypass = user.email?.toLowerCase() === 'shibajyoti.maity06@gmail.com';
 
     const raw = await req.json();
     const ai_inputs: AiWorkoutInputs = raw?.ai_inputs ?? raw;
@@ -82,20 +81,18 @@ export async function handleGenerate(req: Request, dependencies: { admin?: Supab
       admin.from('entitlements').select('*').eq('user_id', userId).maybeSingle(),
     ]);
 
-    // 0. Pro Subscription Check (AI Plan generation requires Pro, except owner test bypass)
+    // 0. Pro Subscription Check (AI Plan generation requires Pro)
     const entitlement = entitlementRes.data;
-    const isPro =
-      isOwnerTestBypass ||
-      Boolean(
-        entitlement &&
-        entitlement.tier === 'pro' &&
-        (['active', 'paid', 'grace'].includes(entitlement.status) ||
-          (entitlement.status === 'trial' &&
-            (!entitlement.period_end || new Date(entitlement.period_end).getTime() > Date.now())) ||
-          (entitlement.period_end &&
-            new Date(entitlement.period_end).getTime() > Date.now() &&
-            !['expired', 'revoked', 'refunded'].includes(entitlement.status))),
-      );
+    const isPro = Boolean(
+      entitlement &&
+      entitlement.tier === 'pro' &&
+      (['active', 'paid', 'grace'].includes(entitlement.status) ||
+        (entitlement.status === 'trial' &&
+          (!entitlement.period_end || new Date(entitlement.period_end).getTime() > Date.now())) ||
+        (entitlement.period_end &&
+          new Date(entitlement.period_end).getTime() > Date.now() &&
+          !['expired', 'revoked', 'refunded'].includes(entitlement.status))),
+    );
 
     if (!isPro) {
       return reply(403, { error: 'not_eligible', reason: 'pro_required' });
@@ -125,17 +122,15 @@ export async function handleGenerate(req: Request, dependencies: { admin?: Supab
     const retriesRemaining = aiState?.retries_remaining ?? 1;
     const rebuildCredits = aiState?.rebuild_credits ?? 0;
     const cooldownActive = Boolean(
-      !isOwnerTestBypass &&
-      aiState?.next_available_at &&
-      new Date(aiState.next_available_at).getTime() > Date.now(),
+      aiState?.next_available_at && new Date(aiState.next_available_at).getTime() > Date.now(),
     );
 
     if (requestedMode === 'retry') {
-      if (!isOwnerTestBypass && retriesRemaining <= 0) {
+      if (retriesRemaining <= 0) {
         return reply(403, { error: 'not_eligible', reason: 'retry_exhausted' });
       }
     } else if (requestedMode === 'credit_rebuild') {
-      if (!isOwnerTestBypass && rebuildCredits <= 0) {
+      if (rebuildCredits <= 0) {
         return reply(403, { error: 'not_eligible', reason: 'no_rebuild_credits' });
       }
     } else if (cooldownActive) {
@@ -159,9 +154,8 @@ export async function handleGenerate(req: Request, dependencies: { admin?: Supab
 
       const defaultNextAvailable = addCooldownMonths(new Date()).toISOString();
       const preservedNextAvailable = aiState?.next_available_at ?? defaultNextAvailable;
-      const next_available_at = isOwnerTestBypass
-        ? null
-        : requestedMode === 'retry' || requestedMode === 'credit_rebuild'
+      const next_available_at =
+        requestedMode === 'retry' || requestedMode === 'credit_rebuild'
           ? preservedNextAvailable
           : defaultNextAvailable;
 
@@ -288,7 +282,8 @@ export async function handleGenerate(req: Request, dependencies: { admin?: Supab
       unmatched_limitations: plan.unmatched_limitations,
     });
   } catch (err) {
-    return reply(500, { error: 'generation_failed', details: String(err) });
+    console.error('workout-ai-generate error:', err);
+    return reply(500, { error: 'generation_failed' });
   }
 }
 

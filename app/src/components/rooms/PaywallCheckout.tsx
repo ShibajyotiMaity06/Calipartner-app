@@ -31,7 +31,7 @@ export function checkoutPrice(
   const amount = webProduct?.amount ?? product?.price;
 
   const fallbackCurrency =
-    getLocale().startsWith('en-IN') || getLocale().startsWith('hi') ? 'INR' : 'INR';
+    getLocale().startsWith('en-IN') || getLocale().startsWith('hi') ? 'INR' : 'USD';
   const getApproved = (cur: 'INR' | 'USD') =>
     duration === 'monthly'
       ? {

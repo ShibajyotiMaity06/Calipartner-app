@@ -23,7 +23,13 @@ export async function cachedRead<T>(
       'SELECT * FROM local_social_cache WHERE owner_id = ? AND cache_key = ?',
       [owner, key],
     );
-    if (row) return JSON.parse(row.payload) as T;
+    if (row) {
+      try {
+        return JSON.parse(row.payload) as T;
+      } catch {
+        // Ignore corrupt cache row
+      }
+    }
     throw new Error('NETWORK_UNAVAILABLE');
   }
   return memoryRead(owner, key, async () => {
@@ -44,7 +50,9 @@ export async function cachedRead<T>(
         for (const entry of entries) {
           const [kind, roomId] = entry.cache_key.split(':');
           if (
-            ['squad', 'squad-details', 'room-snapshot', 'chat'].includes(kind ?? '') &&
+            ['squad', 'squad-details', 'squad-activity', 'room-snapshot', 'chat'].includes(
+              kind ?? '',
+            ) &&
             !allowed.has(roomId)
           ) {
             invalidateReadCache(entry.cache_key, owner);
@@ -76,9 +84,27 @@ export async function cachedRead<T>(
           'SELECT * FROM local_social_cache WHERE owner_id = ? AND cache_key = ?',
           [owner, key],
         );
-        if (row) return JSON.parse(row.payload) as T;
-      } else {
-        // A permission/entitlement response is authoritative. Never serve an older projection for it.
+        if (row) {
+          try {
+            return JSON.parse(row.payload) as T;
+          } catch {
+            // Fall through to rethrow original error
+          }
+        }
+      } else if (
+        msg.includes('unauthenticated') ||
+        msg.includes('not_room_member') ||
+        msg.includes('not_a_room_member') ||
+        msg.includes('room_locked') ||
+        msg.includes('forbidden') ||
+        msg.includes('permission') ||
+        msg.includes('revoked') ||
+        msg.includes('plus_required') ||
+        msg.includes('pro_required') ||
+        msg.includes('401') ||
+        msg.includes('403')
+      ) {
+        // Only wipe cached social projections on authoritative auth/permission responses.
         invalidateReadCache('', owner);
         await db.runAsync('DELETE FROM local_social_cache WHERE owner_id = ?', [owner]);
       }

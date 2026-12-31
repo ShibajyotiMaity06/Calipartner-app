@@ -59,15 +59,18 @@ function predicate(
         if (tokens[position] === ')') depth--;
         position++;
       }
-      const sub = tokens.slice(start, position).join(' ');
+      const sub = tokens.slice(start, position).join(' ').trim();
       const count = tokens.slice(start, position).filter((token) => token === '?').length;
-      const values = /^select/i.test(sub)
-        ? selectRows(tables, sub, parameters.slice(index, index + count))
-        : sub.split(',').map((value) => ({
-            id: value.trim() === '?' ? parameters[index++] : literal(value, {}),
-          }));
+      const values = !sub
+        ? []
+        : /^select/i.test(sub)
+          ? selectRows(tables, sub, parameters.slice(index, index + count))
+          : sub.split(',').map((value) => ({
+              id: value.trim() === '?' ? parameters[index++] : literal(value, {}),
+            }));
       if (/^select/i.test(sub)) index += count;
       position++;
+      if (!values.length) return () => false;
       const column = sub.match(/^select\s+(\w+)/i)?.[1] ?? 'id';
       return (row) => values.some((value) => value[column] === left(row));
     }
@@ -87,14 +90,14 @@ function predicate(
                   .replace(/%/g, '.*')
                   .replace(/_/g, '.') +
                 '$',
-              's',
+              'si',
             ).test(String(a))
           );
         case '=':
-          return a === b;
+          return a != null && b != null && a === b;
         case '!=':
         case '<>':
-          return a !== b;
+          return a != null && b != null && a !== b;
         case '<':
           return a != null && b != null && a < b;
         case '>':

@@ -237,15 +237,16 @@ export function calculateMacros(dailyKcal: number, weightKg: number, goal: Goal)
   const targetFatKcal = dailyKcal * 0.25;
   let fatGrams = Math.round(targetFatKcal / 9);
   const minFatGrams = Math.round(0.6 * weightKg);
-  if (fatGrams < minFatGrams) {
+  const hitFatFloor = fatGrams < minFatGrams;
+  if (hitFatFloor) {
     fatGrams = minFatGrams;
   }
-  const fatKcal = Math.round(targetFatKcal);
+  const fatKcal = hitFatFloor ? fatGrams * 9 : Math.round(targetFatKcal);
 
   // 3. Carbohydrates: remainder of calories
   const remainingKcal = dailyKcal - proteinKcal - fatKcal;
   const carbGrams = Math.max(0, Math.round(remainingKcal / 4));
-  const carbKcal = remainingKcal;
+  const carbKcal = Math.max(0, remainingKcal);
 
   return {
     proteinGrams,

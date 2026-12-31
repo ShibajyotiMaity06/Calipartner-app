@@ -370,6 +370,7 @@ export function calculateFastingStats(sessions: FastingSession[]): FastingStats 
   let completedCount = 0;
   let endedEarlyCount = 0;
   let totalDurationMinutes = 0;
+  let finishedDurationMinutes = 0;
   let longestFastMinutes = 0;
   let finishedCount = 0;
 
@@ -381,6 +382,7 @@ export function calculateFastingStats(sessions: FastingSession[]): FastingStats 
       const endMs = new Date(session.end_at).getTime();
       durationMins = Math.max(0, Math.round((endMs - startMs) / 60000));
       finishedCount++;
+      finishedDurationMinutes += durationMins;
 
       if (session.status === 'completed' || durationMins >= session.planned_minutes) {
         completedCount++;
@@ -401,7 +403,7 @@ export function calculateFastingStats(sessions: FastingSession[]): FastingStats 
   const total = sessions.length;
   const completionRate =
     finishedCount > 0 ? Math.round((completedCount / finishedCount) * 1000) / 10 : 0;
-  const avgMins = finishedCount > 0 ? Math.round(totalDurationMinutes / finishedCount) : 0;
+  const avgMins = finishedCount > 0 ? Math.round(finishedDurationMinutes / finishedCount) : 0;
   const avgHours = Math.round((avgMins / 60) * 10) / 10;
   const totalHours = Math.round((totalDurationMinutes / 60) * 10) / 10;
 
@@ -431,7 +433,7 @@ export function calculateFastingStats(sessions: FastingSession[]): FastingStats 
  */
 export function calculateFastingStreak(
   sessions: FastingSession[],
-  _timezone = 'UTC',
+  timezone = 'UTC',
   referenceDate?: string | Date,
 ): FastingStreak {
   if (!sessions || sessions.length === 0) {
@@ -467,34 +469,30 @@ export function calculateFastingStreak(
   const sortedDates = Array.from(completedDatesSet).sort();
   const lastCompletedDate = sortedDates[sortedDates.length - 1] ?? null;
 
-  // Determine today's local date
+  // Determine today's local date in the user's timezone
   const now = referenceDate ? new Date(referenceDate) : new Date();
-  const todayStr = now.toISOString().slice(0, 10);
-
-  // Compute yesterday string
-  const yesterday = new Date(now);
-  yesterday.setUTCDate(yesterday.getUTCDate() - 1);
-  const yesterdayStr = yesterday.toISOString().slice(0, 10);
+  const safeTz = (() => {
+    try {
+      new Intl.DateTimeFormat('en-CA', { timeZone: timezone });
+      return timezone;
+    } catch {
+      return 'UTC';
+    }
+  })();
+  const todayStr = getLocalDateString(now, safeTz);
+  const yesterdayStr = addDaysToDateString(todayStr, -1);
 
   // Calculate current streak
   let currentStreak = 0;
-  let checkDate: Date | null = new Date(now);
+  let cursor: string | null = completedDatesSet.has(todayStr)
+    ? todayStr
+    : completedDatesSet.has(yesterdayStr)
+      ? yesterdayStr
+      : null;
 
-  if (completedDatesSet.has(todayStr)) {
-    // Start checking backwards from today
-  } else if (completedDatesSet.has(yesterdayStr)) {
-    // Today not completed yet, but yesterday was -> streak is still alive
-    checkDate.setUTCDate(checkDate.getUTCDate() - 1);
-  } else {
-    // Neither today nor yesterday had a completed fast -> streak is 0
-    checkDate = null;
-  }
-
-  if (checkDate) {
-    while (completedDatesSet.has(checkDate.toISOString().slice(0, 10))) {
-      currentStreak++;
-      checkDate.setUTCDate(checkDate.getUTCDate() - 1);
-    }
+  while (cursor && completedDatesSet.has(cursor)) {
+    currentStreak++;
+    cursor = addDaysToDateString(cursor, -1);
   }
 
   // Calculate longest streak across all history
@@ -544,8 +542,8 @@ export function evaluateFastingGating(params: {
 }): FastingGatingResult {
   const { age, healthScreening, lowIntakeFlagActive } = params;
 
-  // 1. Age gate (18+)
-  if (age < 18) {
+  // 1. Age gate (18+, fail closed on non-finite age)
+  if (!Number.isFinite(age) || age < 18) {
     return {
       canAccess: false,
       isPaused: false,
@@ -808,9 +806,13 @@ export function calculateFastingProgress(
 ): IndividualFastingProgress {
   const startMs = new Date(`${startDate}T00:00:00.000Z`).getTime();
   const endMs = new Date(`${endDate}T23:59:59.999Z`).getTime();
-  const totalDays = Math.max(1, Math.round((endMs - startMs) / (86400 * 1000)));
+  const totalDays =
+    Number.isFinite(startMs) && Number.isFinite(endMs)
+      ? Math.max(1, Math.round((endMs - startMs) / (86400 * 1000)))
+      : 1;
 
   const filteredSessions = sessions.filter((s) => {
+    if (s.local_date) return s.local_date >= startDate && s.local_date <= endDate;
     const sessionStartMs = new Date(s.start_at).getTime();
     return sessionStartMs >= startMs && sessionStartMs <= endMs;
   });

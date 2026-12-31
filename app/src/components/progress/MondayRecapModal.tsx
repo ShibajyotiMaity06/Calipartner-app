@@ -68,14 +68,17 @@ export function MondayRecapModal({
 
   if (!visible) return null;
 
-  const safeLogged = Math.max(0, Math.min(7, Math.round(loggedDays)));
-  const safeGoal = Math.max(0, Math.min(7, Math.round(goalDays)));
-  const pct = Math.max(0, Math.min(100, score));
+  const safeLogged = Number.isFinite(loggedDays)
+    ? Math.max(0, Math.min(7, Math.round(loggedDays)))
+    : 0;
+  const safeGoal = Number.isFinite(goalDays) ? Math.max(0, Math.min(7, Math.round(goalDays))) : 0;
+  const pct = Number.isFinite(score) ? Math.max(0, Math.min(100, score)) : 0;
   const dashOffset = RING_C * (1 - pct / 100);
+  const safeDiff = Number.isFinite(scoreDiff) ? scoreDiff : 0;
   const diffLabel =
-    scoreDiff >= 0
-      ? t('shareMoments.recapDeltaUp', { diff: scoreDiff.toFixed(1) })
-      : t('shareMoments.recapDeltaDown', { diff: scoreDiff.toFixed(1) });
+    safeDiff >= 0
+      ? t('shareMoments.recapDeltaUp', { diff: safeDiff.toFixed(1) })
+      : t('shareMoments.recapDeltaDown', { diff: safeDiff.toFixed(1) });
   const cx = STORY_W / 2;
   const ringCy = 860;
   const dots = Array.from({ length: 7 }, (_, i) => i < safeLogged);

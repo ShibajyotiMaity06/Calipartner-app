@@ -93,6 +93,7 @@ vi.mock('@calipartner/ui/v1', async () => {
     RulerPicker: (props: Record<string, unknown>) => React.createElement('RulerPicker', props),
     ScaleIcon: 'ScaleIcon',
     SearchIcon: 'SearchIcon',
+    UtensilsIcon: 'UtensilsIcon',
     SecondaryButton: (props: Record<string, unknown>) =>
       React.createElement('SecondaryButton', props),
     Segmented: (props: Record<string, unknown>) => React.createElement('Segmented', props),

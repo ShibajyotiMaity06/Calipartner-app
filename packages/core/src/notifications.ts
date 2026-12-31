@@ -410,7 +410,7 @@ export function buildLocalReminderSchedules(
         title: 'Weekly weigh-in',
         body: 'Step on the scale and log your weight to keep your trend accurate.',
         trigger: {
-          weekday: settings.weigh_in_day_of_week || 1, // 1 = Monday
+          weekday: settings.weigh_in_day_of_week ?? 1, // 0 = Sunday, 1 = Monday
           hour: h,
           minute: m,
           repeats: true,

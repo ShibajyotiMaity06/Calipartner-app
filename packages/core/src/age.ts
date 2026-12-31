@@ -3,9 +3,16 @@
  * Evaluated relative to referenceDate (defaulting to current UTC date).
  */
 export function calculateAge(dob: string | Date, referenceDate: Date = new Date()): number {
-  const birthDate = typeof dob === 'string' ? new Date(dob + 'T00:00:00Z') : dob;
-  if (isNaN(birthDate.getTime())) {
-    return -1;
+  let birthDate: Date;
+  if (typeof dob === 'string') {
+    const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(dob);
+    birthDate = new Date(dateOnly ? `${dob}T00:00:00Z` : dob);
+    if (isNaN(birthDate.getTime())) return -1;
+    // Reject impossible calendar dates like 2000-02-30 that roll over in JS Date.
+    if (dateOnly && birthDate.toISOString().slice(0, 10) !== dob) return -1;
+  } else {
+    birthDate = dob;
+    if (isNaN(birthDate.getTime())) return -1;
   }
 
   const refYear = referenceDate.getUTCFullYear();

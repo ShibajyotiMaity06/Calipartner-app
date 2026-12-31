@@ -27,8 +27,8 @@ export interface CustomFoodModalProps {
   initialBarcode?: string | null;
   defaultSection?: MealSection;
   onClose: () => void;
-  onCreated: (food: Food, section?: MealSection) => void;
-  onSaveOnly?: (food: Food) => void;
+  onCreated: (food: Food, section?: MealSection) => Promise<void> | void;
+  onSaveOnly?: (food: Food) => Promise<void> | void;
 }
 
 const MEAL_SECTIONS: readonly MealSection[] = ['breakfast', 'lunch', 'dinner', 'snacks'];
@@ -154,9 +154,9 @@ export function CustomFoodModal({
       if (!newFood) throw new Error('SAVE_UNCONFIRMED');
       resetForm();
       if (!addAfterSave && onSaveOnly) {
-        onSaveOnly(newFood);
+        await onSaveOnly(newFood);
       } else {
-        onCreated(newFood, selectedSection);
+        await onCreated(newFood, selectedSection);
       }
       onClose();
     } catch {

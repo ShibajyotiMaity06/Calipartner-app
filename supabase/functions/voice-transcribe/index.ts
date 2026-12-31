@@ -141,25 +141,55 @@ export async function handleVoiceTranscribe(
       return aiAccessResponse('CONSENT_REQUIRED', 'voice_transcribe', corsHeaders);
     }
 
+    const contentLengthHeader = req.headers.get('content-length');
+    const maxRequestBytes = Math.ceil(MAX_VOICE_CLIP_BYTES * 1.45) + 65536;
+    if (contentLengthHeader) {
+      const contentLength = Number(contentLengthHeader);
+      if (Number.isFinite(contentLength) && contentLength > maxRequestBytes) {
+        return Response.json(
+          { code: 'AUDIO_TOO_LARGE', error: 'Recording is too long. Keep clips under 60 seconds.' },
+          { status: 413, headers: corsHeaders },
+        );
+      }
+    }
+
     let bytes: Uint8Array | null = null;
     let rawMime = '';
     let requestedFilename = '';
+    let clientRequestId = '';
 
     const contentType = (req.headers.get('content-type') || '').toLowerCase();
     if (contentType.includes('multipart/form-data')) {
       const form = await req.formData();
       const file = form.get('file');
+      const rid = form.get('request_id');
+      if (typeof rid === 'string') clientRequestId = rid.trim();
       if (file instanceof File) {
         rawMime = file.type || 'audio/mp4';
         requestedFilename = file.name || '';
         bytes = new Uint8Array(await file.arrayBuffer());
       }
     } else {
-      const body = (await req.json().catch(() => null)) as {
-        audio_base64?: unknown;
-        mime_type?: unknown;
-        filename?: unknown;
-      } | null;
+      const rawText = await req.text();
+      if (rawText.length > maxRequestBytes) {
+        return Response.json(
+          { code: 'AUDIO_TOO_LARGE', error: 'Recording is too long. Keep clips under 60 seconds.' },
+          { status: 413, headers: corsHeaders },
+        );
+      }
+      const body = (() => {
+        try {
+          return JSON.parse(rawText) as {
+            audio_base64?: unknown;
+            mime_type?: unknown;
+            filename?: unknown;
+            request_id?: unknown;
+          };
+        } catch {
+          return null;
+        }
+      })();
+      if (body && typeof body.request_id === 'string') clientRequestId = body.request_id.trim();
       if (body && typeof body.audio_base64 === 'string') {
         rawMime = typeof body.mime_type === 'string' ? body.mime_type : 'audio/mp4';
         requestedFilename = typeof body.filename === 'string' ? body.filename : '';
@@ -192,14 +222,63 @@ export async function handleVoiceTranscribe(
       ? requestedFilename.replace(/[^a-z0-9._-]/gi, '_').slice(0, 48)
       : `note.${ext}`;
 
+    // Acquire the quota lease BEFORE calling Groq Whisper so concurrent requests cannot bypass the 1000/month cap.
+    const uuidPattern =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    const requestId = uuidPattern.test(clientRequestId) ? clientRequestId : crypto.randomUUID();
+    const digest = await crypto.subtle.digest(
+      'SHA-256',
+      new TextEncoder().encode(`${userId}:${requestId}:${bytes.byteLength}`),
+    );
+    const inputHash = Array.from(new Uint8Array(digest), (b) =>
+      b.toString(16).padStart(2, '0'),
+    ).join('');
+    const { data: begunRaw, error: beginErr } = await adminClient.rpc('begin_ai_request', {
+      p_user_id: userId,
+      p_request_id: requestId,
+      p_feature: 'voice_transcribe',
+      p_input_hash: inputHash,
+    });
+    const begun = begunRaw as {
+      lease_id?: string;
+      status?: string;
+      allowed?: boolean;
+      code?: string;
+      response?: { body?: unknown; status?: number };
+    } | null;
+    if (beginErr || !begun) {
+      return aiAccessResponse('ALLOWANCE_UNAVAILABLE', 'voice_transcribe', corsHeaders);
+    }
+    if (begun.status === 'completed' && begun.response?.body) {
+      return Response.json(begun.response.body, {
+        status: begun.response.status ?? 200,
+        headers: corsHeaders,
+      });
+    }
+    if (begun.allowed === false || !begun.lease_id) {
+      return aiAccessResponse(begun.code ?? 'QUOTA_EXCEEDED', 'voice_transcribe', corsHeaders);
+    }
+
     let transcript: string | null = null;
-    if (dependencies.transcribe) {
-      transcript = await dependencies.transcribe(bytes, mimeType, filename);
-    } else {
-      for (const key of [Deno.env.get('GROQ_API_KEY'), Deno.env.get('GROQ_API_KEY_FALLBACK')]) {
-        if (!key?.trim()) continue;
-        transcript = await callGroqWhisper(key.trim(), bytes, mimeType, filename);
-        if (transcript !== null) break;
+    try {
+      if (dependencies.transcribe) {
+        transcript = await dependencies.transcribe(bytes, mimeType, filename);
+      } else {
+        for (const key of [Deno.env.get('GROQ_API_KEY'), Deno.env.get('GROQ_API_KEY_FALLBACK')]) {
+          if (!key?.trim()) continue;
+          transcript = await callGroqWhisper(key.trim(), bytes, mimeType, filename);
+          if (transcript !== null) break;
+        }
+      }
+    } finally {
+      if (transcript === null) {
+        await adminClient
+          .rpc('release_ai_request', {
+            p_user_id: userId,
+            p_request_id: requestId,
+            p_lease_id: begun.lease_id,
+          })
+          .catch(() => undefined);
       }
     }
 
@@ -210,32 +289,14 @@ export async function handleVoiceTranscribe(
       );
     }
 
-    // Count this transcription toward the 1000/month voice_transcribe quota (idempotent via lease).
-    const requestId = crypto.randomUUID();
-    const digest = await crypto.subtle.digest(
-      'SHA-256',
-      new TextEncoder().encode(`${userId}:${requestId}:${bytes.byteLength}`),
-    );
-    const inputHash = Array.from(new Uint8Array(digest), (b) =>
-      b.toString(16).padStart(2, '0'),
-    ).join('');
-    const { data: begunRaw } = await adminClient.rpc('begin_ai_request', {
+    await adminClient.rpc('finish_ai_request', {
       p_user_id: userId,
       p_request_id: requestId,
-      p_feature: 'voice_transcribe',
-      p_input_hash: inputHash,
+      p_lease_id: begun.lease_id,
+      p_response: { body: { text: transcript }, status: 200 },
+      p_tokens: 0,
+      p_cost: 0.0002,
     });
-    const begun = begunRaw as { lease_id?: string } | null;
-    if (begun?.lease_id) {
-      await adminClient.rpc('finish_ai_request', {
-        p_user_id: userId,
-        p_request_id: requestId,
-        p_lease_id: begun.lease_id,
-        p_response: { body: { counted: true }, status: 200 },
-        p_tokens: 0,
-        p_cost: 0.0002,
-      });
-    }
 
     return Response.json({ text: transcript }, { status: 200, headers: corsHeaders });
   } catch {

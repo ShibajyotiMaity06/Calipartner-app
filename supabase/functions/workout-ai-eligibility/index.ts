@@ -30,7 +30,6 @@ export async function handleEligibility(
 
     const user = authData.user;
     const userId = user.id;
-    const isOwnerTestBypass = user.email?.toLowerCase() === 'shibajyoti.maity06@gmail.com';
 
     const [profileRes, screeningRes, aiStateRes, entitlementRes, activePlanRes, freeProgRes] =
       await Promise.all([
@@ -76,19 +75,17 @@ export async function handleEligibility(
     const current_week = aiState?.current_week ?? 1;
     const has_active_plan = Boolean(activePlanRes.data);
 
-    // 0. Pro Subscription Check (AI Plan requires Pro, except owner test bypass)
-    const isPro =
-      isOwnerTestBypass ||
-      Boolean(
-        entitlement &&
-        entitlement.tier === 'pro' &&
-        (['active', 'paid', 'grace'].includes(entitlement.status) ||
-          (entitlement.status === 'trial' &&
-            (!entitlement.period_end || new Date(entitlement.period_end).getTime() > Date.now())) ||
-          (entitlement.period_end &&
-            new Date(entitlement.period_end).getTime() > Date.now() &&
-            !['expired', 'revoked', 'refunded'].includes(entitlement.status))),
-      );
+    // 0. Pro Subscription Check (AI Plan requires Pro)
+    const isPro = Boolean(
+      entitlement &&
+      entitlement.tier === 'pro' &&
+      (['active', 'paid', 'grace'].includes(entitlement.status) ||
+        (entitlement.status === 'trial' &&
+          (!entitlement.period_end || new Date(entitlement.period_end).getTime() > Date.now())) ||
+        (entitlement.period_end &&
+          new Date(entitlement.period_end).getTime() > Date.now() &&
+          !['expired', 'revoked', 'refunded'].includes(entitlement.status))),
+    );
 
     const free_program_available = isPro && !freeProgRes.data;
     const baseMeta = {
@@ -197,13 +194,14 @@ export async function handleEligibility(
       eligible: true,
       reason: null,
       state,
-      next_available_at: isOwnerTestBypass ? null : next_available_at,
+      next_available_at,
       previews_used,
       projected_next_available_at,
       ...baseMeta,
     });
   } catch (err) {
-    return reply(500, { error: 'INTERNAL_ERROR', details: String(err) });
+    console.error('workout-ai-eligibility error:', err);
+    return reply(500, { error: 'INTERNAL_ERROR' });
   }
 }
 

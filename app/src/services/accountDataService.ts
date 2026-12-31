@@ -263,23 +263,23 @@ async function readAccountTable(db: LocalDb, entity: string, userId: string): Pr
     const remaining = await readOfflineWrites(userId);
     if (remaining.length > 0) return;
   }
-  const session = await client.auth.getSession();
-  if (session.error || session.data.session?.user?.id !== userId)
-    throw new Error('ACCOUNT_CHANGED');
+  const sessionUserId = await getLocalSessionUserId(client);
+  if (sessionUserId !== userId) throw new Error('ACCOUNT_CHANGED');
   const remoteRows: Record<string, unknown>[] = [];
   for (let offset = 0; ; offset += 500) {
     let query = client.from(entity).select('*');
     if (entity !== 'foods' && entity !== 'exercises') query = query.eq('user_id', userId);
-    const result = await query
-      .order(
-        entity === 'fasting_settings'
-          ? 'user_id'
-          : entity === 'recipe_favorites'
-            ? 'created_at'
-            : 'updated_at',
-        { ascending: true },
-      )
-      .range(offset, offset + 499);
+    const orderCol =
+      entity === 'fasting_settings'
+        ? 'user_id'
+        : entity === 'recipe_favorites'
+          ? 'created_at'
+          : 'updated_at';
+    query = query.order(orderCol, { ascending: true });
+    if (entity !== 'fasting_settings' && entity !== 'recipe_favorites') {
+      query = query.order('id', { ascending: true });
+    }
+    const result = await query.range(offset, offset + 499);
     if (result.error) throw result.error;
     remoteRows.push(...(result.data ?? []));
     if ((result.data?.length ?? 0) < 500) break;

@@ -120,9 +120,10 @@ export function PlanBillingModal({
       try {
         const { data: unlockRows } = await supabase
           .from('user_program_unlocks')
-          .select('id, program_id, source, granted_at')
+          .select('id, program_id, source, unlocked_at')
           .eq('user_id', user.id)
-          .order('granted_at', { ascending: false })
+          .is('revoked_at', null)
+          .order('unlocked_at', { ascending: false })
           .limit(20);
         if (Array.isArray(unlockRows) && unlockRows.length > 0) {
           for (const u of unlockRows) {

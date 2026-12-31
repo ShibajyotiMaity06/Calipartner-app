@@ -308,19 +308,7 @@ export const workoutRedesignService = {
       };
     }
 
-    // shibajyoti.maity06@gmail.com bypass: never blocked by cooldown or test profile incompleteness
-    if (user.email === 'shibajyoti.maity06@gmail.com') {
-      return {
-        eligible: true,
-        reason: null,
-        state: 'ready',
-        next_available_at: null,
-        previews_used: 0,
-        projected_next_available_at: null,
-      };
-    }
-
-    // Check Pro entitlement for AI workout plans
+    // 0. Pro Subscription Check (AI Plan requires Pro)
     const { data: ent } = await supabase
       .from('entitlements')
       .select('tier, status, period_end')
@@ -476,43 +464,8 @@ export const workoutRedesignService = {
       if (msg.includes('Pro') || msg.includes('pro_required')) {
         throw err;
       }
-      // Verify user has Pro access before doing local generation
-      const user = await getLocalSessionUser(supabase);
-      if (user && user.email !== 'shibajyoti.maity06@gmail.com') {
-        const { data: ent } = await supabase
-          .from('entitlements')
-          .select('tier, status, period_end')
-          .eq('user_id', user.id)
-          .maybeSingle();
-
-        const isPro = Boolean(
-          ent &&
-          ent.tier === 'pro' &&
-          (['active', 'paid', 'grace'].includes(ent.status) ||
-            (ent.status === 'trial' &&
-              (!ent.period_end || new Date(ent.period_end).getTime() > Date.now())) ||
-            (ent.period_end &&
-              new Date(ent.period_end).getTime() > Date.now() &&
-              !['expired', 'revoked', 'refunded'].includes(ent.status))),
-        );
-
-        if (!isPro) {
-          throw new Error('AI workout plans require CaliPartner Pro.');
-        }
-      }
-
-      // Local pure fallback generation for entitled users
-      const plan = generateWorkoutPlan(inputs);
-      const validation = validateGeneratedWorkoutPlan(plan, inputs);
-      if (!validation.valid) {
-        throw new Error(`Generation validation failed: ${validation.errors.join(', ')}`);
-      }
-      return {
-        draft_id: generateClientUuid(),
-        plan,
-        excluded: plan.excluded,
-        unmatched_limitations: plan.unmatched_limitations,
-      };
+      // Fail closed on AI plan generation errors: never bypass server quota/safety checks locally.
+      throw err instanceof Error ? err : new Error('AI Plan generation failed');
     }
   },
 
@@ -600,38 +553,8 @@ export const workoutRedesignService = {
       }
     }
 
-    const user = await getLocalSessionUser(supabase);
-    if (user && user.email !== 'shibajyoti.maity06@gmail.com') {
-      const { data: ent } = await supabase
-        .from('entitlements')
-        .select('tier, status, period_end')
-        .eq('user_id', user.id)
-        .maybeSingle();
-      const isPro = Boolean(
-        ent &&
-        ent.tier === 'pro' &&
-        (['active', 'paid', 'grace'].includes(ent.status) ||
-          (ent.period_end && new Date(ent.period_end).getTime() > Date.now())),
-      );
-      if (!isPro) {
-        throw new Error('AI workout plans require CaliPartner Pro.');
-      }
-    }
-
-    const plan = generateWorkoutPlan(inputs);
-    const validation = validateGeneratedWorkoutPlan(plan, inputs);
-    if (!validation.valid) {
-      throw new Error(`Generation validation failed: ${validation.errors.join(', ')}`);
-    }
-    await this.saveCustomPlan(plan.name, plan.days, 'ai', inputs);
-    const nextAvailable = addCooldownMonths(new Date()).toISOString();
-    workoutEvents.emitChange();
-    return {
-      plan,
-      next_available_at: nextAvailable,
-      retries_remaining: mode === 'retry' ? 0 : 1,
-      rebuild_credits: 0,
-    };
+    // Fail closed if server plan generation fails; never bypass server checks locally.
+    throw new Error('AI workout plans require an active CaliPartner Pro connection.');
   },
 
   async fetchWorkoutSettings(): Promise<WorkoutSettings> {

@@ -49,7 +49,18 @@ export function formatShortSquadDate(iso?: string | null): string {
 }
 
 function getProQuoteStrings(): { monthlyAnnual: string; annualTotal: string } {
-  const isInr = !getLocale().startsWith('en-US');
+  const loc = getLocale().toLowerCase();
+  const isInr =
+    loc.startsWith('en-in') ||
+    loc.startsWith('hi') ||
+    (() => {
+      try {
+        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone ?? '';
+        return tz.includes('Kolkata') || tz.includes('Calcutta');
+      } catch {
+        return false;
+      }
+    })();
   const plan = isInr ? PRICING_PLANS.pro.inr : PRICING_PLANS.pro.usd;
   return {
     monthlyAnnual: plan.perMonthAnnual,

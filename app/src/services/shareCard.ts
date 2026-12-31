@@ -27,22 +27,42 @@ export async function shareSvgRefAsPng(
     return;
   }
 
-  const base64 = await new Promise<string>((resolve, reject) => {
-    if (!svgRef.current) return reject(new Error('IMAGE_UNAVAILABLE'));
-    svgRef.current.toDataURL(resolve);
-  });
+  let base64: string;
+  try {
+    base64 = await new Promise<string>((resolve, reject) => {
+      if (!svgRef.current) return reject(new Error('IMAGE_UNAVAILABLE'));
+      const timer = setTimeout(() => reject(new Error('IMAGE_TIMEOUT')), 5000);
+      try {
+        svgRef.current.toDataURL((data) => {
+          clearTimeout(timer);
+          resolve(data);
+        });
+      } catch (err) {
+        clearTimeout(timer);
+        reject(err);
+      }
+    });
+  } catch {
+    await Share.share({ message: fallbackText });
+    return;
+  }
 
-  const safeName = fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
-  const file = new File(Paths.cache, safeName.endsWith('.png') ? safeName : `${safeName}.png`);
-  file.write(base64, { encoding: 'base64' });
+  const cleanBase64 = base64.replace(/^data:image\/png;base64,/, '').replace(/\s+/g, '');
+  const baseName = fileName.replace(/\.png$/i, '').replace(/[^a-zA-Z0-9._-]/g, '_');
+  const uniqueName = `${baseName}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.png`;
+  const file = new File(Paths.cache, uniqueName);
+  file.write(cleanBase64, { encoding: 'base64' });
   try {
     await Sharing.shareAsync(file.uri, { mimeType: 'image/png', dialogTitle });
   } finally {
-    try {
-      file.delete();
-    } catch {
-      // non-fatal cache cleanup
-    }
+    // Delay cleanup briefly so Android targets reading FileProvider lazily don't race deletion.
+    setTimeout(() => {
+      try {
+        file.delete();
+      } catch {
+        // non-fatal cache cleanup
+      }
+    }, 30000);
   }
 }
 

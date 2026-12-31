@@ -91,9 +91,11 @@ export function formatCompanionPrice(id: CompanionId, currency: 'INR' | 'USD'): 
   const def = COMPANION_CATALOG[id];
   if (def.free) return 'Free';
   if (currency === 'INR') {
-    return `₹${Math.round(def.priceInrMinor / 100)}`;
+    const inr = def.priceInrMinor / 100;
+    return `₹${def.priceInrMinor % 100 === 0 ? inr : inr.toFixed(2)}`;
   }
-  return `$${Math.round(def.priceUsdMinor / 100)}`;
+  const usd = def.priceUsdMinor / 100;
+  return `$${def.priceUsdMinor % 100 === 0 ? usd : usd.toFixed(2)}`;
 }
 
 export function calculateSquadLevelProgress(xpTotal: number): {

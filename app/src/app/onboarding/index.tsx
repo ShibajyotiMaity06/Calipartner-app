@@ -223,10 +223,29 @@ function Questionnaire({ ownerId }: { ownerId: string }) {
   };
 
   useEffect(() => {
-    if (user && snapshot?.currentStep === 'auth' && machine) {
-      machine.goToStep('pro_coach');
-      update();
-    }
+    if (!user?.id || snapshot?.currentStep !== 'auth' || !machine) return;
+    let active = true;
+    void import('@/services/onboardingStatus')
+      .then(async ({ isUserOnboarded }) => {
+        const onboarded = await isUserOnboarded(user.id);
+        if (!active) return;
+        if (onboarded) {
+          const { afterSetupDestination } = await import('@/services/pairOnboardingService');
+          const dest = await afterSetupDestination(user.id);
+          if (active) router.replace(dest as never);
+          return;
+        }
+        machine.goToStep('pro_coach');
+        update();
+      })
+      .catch(() => {
+        if (!active) return;
+        machine.goToStep('pro_coach');
+        update();
+      });
+    return () => {
+      active = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, snapshot?.currentStep, machine]);
 
@@ -517,6 +536,25 @@ function Questionnaire({ ownerId }: { ownerId: string }) {
           onModeChange={setAuthMode}
           onBack={back}
           onAuthenticated={() => {
+            if (user?.id) {
+              void import('@/services/onboardingStatus')
+                .then(async ({ isUserOnboarded }) => {
+                  const onboarded = await isUserOnboarded(user.id);
+                  if (onboarded) {
+                    const { afterSetupDestination } =
+                      await import('@/services/pairOnboardingService');
+                    router.replace((await afterSetupDestination(user.id)) as never);
+                    return;
+                  }
+                  machine.goToStep('pro_coach');
+                  update();
+                })
+                .catch(() => {
+                  machine.goToStep('pro_coach');
+                  update();
+                });
+              return;
+            }
             machine.goToStep('pro_coach');
             update();
           }}

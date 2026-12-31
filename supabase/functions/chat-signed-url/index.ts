@@ -14,6 +14,12 @@ export async function handleChatSignedUrl(
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
   }
+  if (req.method !== 'POST') {
+    return new Response(JSON.stringify({ error: 'METHOD_NOT_ALLOWED' }), {
+      status: 405,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+  }
 
   try {
     const authHeader = req.headers.get('Authorization');
@@ -120,7 +126,8 @@ export async function handleChatSignedUrl(
     );
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
-    return new Response(JSON.stringify({ error: message }), {
+    console.error('chat-signed-url error:', message);
+    return new Response(JSON.stringify({ error: 'MEDIA_UNAVAILABLE' }), {
       status: 500,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });

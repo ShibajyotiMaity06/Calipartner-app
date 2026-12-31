@@ -77,19 +77,30 @@ export async function handleCompanionAssets(
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }
-      await admin
+      // Enforce one-time preview atomically so non-owners cannot repeatedly pull paid clips.
+      const { data: previewRow, error: previewErr } = await admin
         .from('companion_previews')
         .upsert(
           { user_id: user.id, companion_id: companionId, previewed_at: new Date().toISOString() },
-          { onConflict: 'user_id,companion_id' },
-        );
+          { onConflict: 'user_id,companion_id', ignoreDuplicates: true },
+        )
+        .select('user_id')
+        .maybeSingle();
+      if (previewErr || !previewRow) {
+        return new Response(JSON.stringify({ error: 'COMPANION_LOCKED' }), {
+          status: 403,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
     }
 
+    const expiresInSeconds = isOwned ? 600 : 120;
+    const statesToSign = isOwned ? COMPANION_STATES : (['idle'] as const);
     const sign = deps.signer ?? signR2Url;
     const files: Record<string, string> = {};
-    for (const state of COMPANION_STATES) {
+    for (const state of statesToSign) {
       const key = `companions/v${ASSET_VERSION}/${companionId}_${state}.mp4`;
-      files[state] = await sign({ method: 'GET', key, expiresInSeconds: 600 });
+      files[state] = await sign({ method: 'GET', key, expiresInSeconds });
     }
 
     return new Response(
@@ -97,6 +108,7 @@ export async function handleCompanionAssets(
         version: ASSET_VERSION,
         companionId,
         owned: isOwned,
+        expiresInSeconds,
         files,
       }),
       {
@@ -104,9 +116,8 @@ export async function handleCompanionAssets(
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       },
     );
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'COMPANION_ASSETS_UNAVAILABLE';
-    return new Response(JSON.stringify({ error: message }), {
+  } catch {
+    return new Response(JSON.stringify({ error: 'COMPANION_ASSETS_UNAVAILABLE' }), {
       status: 500,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });

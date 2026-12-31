@@ -128,24 +128,33 @@ export function evaluateTrialDayProgress(
   now: Date = new Date(),
   totalDays = 7,
 ): TrialProgressSummary | null {
-  if (!endsAtIso) return null;
+  if (
+    !endsAtIso ||
+    !Number.isFinite(now.getTime()) ||
+    !Number.isFinite(totalDays) ||
+    totalDays <= 0
+  ) {
+    return null;
+  }
+  const safeTotalDays = Math.max(1, Math.floor(totalDays));
   const endMs = new Date(endsAtIso).getTime();
   if (!Number.isFinite(endMs) || endMs <= now.getTime()) return null;
 
-  const startMs = startedAtIso ? new Date(startedAtIso).getTime() : endMs - totalDays * DAY_MS;
+  const parsedStart = startedAtIso ? new Date(startedAtIso).getTime() : NaN;
+  const startMs = Number.isFinite(parsedStart) ? parsedStart : endMs - safeTotalDays * DAY_MS;
   const remainingMs = Math.max(0, endMs - now.getTime());
-  const daysRemaining = Math.max(1, Math.min(totalDays, Math.ceil(remainingMs / DAY_MS)));
+  const daysRemaining = Math.max(1, Math.min(safeTotalDays, Math.ceil(remainingMs / DAY_MS)));
   const elapsedMs = Math.max(0, now.getTime() - startMs);
   const rawDay = Math.floor(elapsedMs / DAY_MS) + 1;
-  const dayNumber = Math.max(1, Math.min(totalDays, rawDay));
-  const progressRatio = Math.max(0, Math.min(1, dayNumber / totalDays));
+  const dayNumber = Math.max(1, Math.min(safeTotalDays, rawDay));
+  const progressRatio = Math.max(0, Math.min(1, dayNumber / safeTotalDays));
 
   return {
     dayNumber,
-    totalDays,
+    totalDays: safeTotalDays,
     daysRemaining,
     progressRatio,
-    shouldPromptEndingSoon: dayNumber >= totalDays - 1 || daysRemaining <= 2,
+    shouldPromptEndingSoon: dayNumber >= safeTotalDays - 1 || daysRemaining <= 2,
     endsAtIso,
   };
 }

@@ -13,6 +13,7 @@ import {
 import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  addDaysToDateString,
   type AppCommandAction,
   type InsightFocus,
   evaluateTrialDayProgress,
@@ -206,9 +207,7 @@ export default function TodayScreen() {
   }>({ visible: false, mode: 'day' });
 
   const handleShiftDate = (days: number) => {
-    const d = new Date(selectedDate);
-    d.setDate(d.getDate() + days);
-    setSelectedDate(d.toISOString().slice(0, 10));
+    setSelectedDate((prev) => addDaysToDateString(prev, days));
   };
 
   const isToday = selectedDate === todayDate;

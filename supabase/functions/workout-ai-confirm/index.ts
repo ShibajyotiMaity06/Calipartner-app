@@ -32,7 +32,6 @@ export async function handleConfirm(req: Request, dependencies: { admin?: Supaba
 
     const user = authData.user;
     const userId = user.id;
-    const isOwnerTestBypass = user.email?.toLowerCase() === 'shibajyoti.maity06@gmail.com';
 
     const body = await req.json();
     const draft_id = body?.draft_id;
@@ -58,7 +57,7 @@ export async function handleConfirm(req: Request, dependencies: { admin?: Supaba
     if (existingPlan.data) {
       return reply(200, {
         plan: existingPlan.data,
-        next_available_at: isOwnerTestBypass ? null : aiState?.next_available_at,
+        next_available_at: aiState?.next_available_at,
       });
     }
 
@@ -72,15 +71,32 @@ export async function handleConfirm(req: Request, dependencies: { admin?: Supaba
 
     const plan: GeneratedWorkoutPlan = aiState.current_draft;
 
-    // Re-check eligibility
-    const [profileRes, screeningRes] = await Promise.all([
+    // Re-check Pro entitlement & eligibility (prevents confirming a draft after Pro expires/refunds).
+    const [profileRes, screeningRes, entitlementRes] = await Promise.all([
       admin.from('profiles').select('date_of_birth').eq('id', userId).maybeSingle(),
       admin
         .from('health_screening')
         .select('pregnant_or_breastfeeding,has_diabetes_or_medication,has_eating_disorder_history')
         .eq('user_id', userId)
         .maybeSingle(),
+      admin
+        .from('entitlements')
+        .select('tier,status,period_end')
+        .eq('user_id', userId)
+        .maybeSingle(),
     ]);
+    const entitlement = entitlementRes.data;
+    const isPro = Boolean(
+      entitlement &&
+      entitlement.tier === 'pro' &&
+      (['active', 'paid', 'grace'].includes(entitlement.status) ||
+        (entitlement.status === 'trial' &&
+          (!entitlement.period_end || new Date(entitlement.period_end).getTime() > Date.now())) ||
+        (entitlement.period_end &&
+          new Date(entitlement.period_end).getTime() > Date.now() &&
+          !['expired', 'revoked', 'refunded'].includes(entitlement.status))),
+    );
+    if (!isPro) return reply(403, { error: 'not_eligible', reason: 'pro_required' });
 
     const dob = profileRes.data?.date_of_birth;
     if (!dob) return reply(403, { error: 'not_eligible', reason: 'profile_incomplete' });
@@ -101,15 +117,11 @@ export async function handleConfirm(req: Request, dependencies: { admin?: Supaba
       return reply(403, { error: 'not_eligible', reason: 'health' });
     }
 
-    if (!isOwnerTestBypass && aiState.next_available_at) {
-      if (new Date(aiState.next_available_at).getTime() > Date.now()) {
-        return reply(403, { error: 'not_eligible', reason: 'cooldown' });
-      }
+    if (aiState.next_available_at && new Date(aiState.next_available_at).getTime() > Date.now()) {
+      return reply(403, { error: 'not_eligible', reason: 'cooldown' });
     }
 
-    const next_available_at = isOwnerTestBypass
-      ? null
-      : addCooldownMonths(new Date()).toISOString();
+    const next_available_at = addCooldownMonths(new Date()).toISOString();
 
     // 1. Archive current active plans
     await admin
@@ -197,7 +209,8 @@ export async function handleConfirm(req: Request, dependencies: { admin?: Supaba
       next_available_at,
     });
   } catch (err) {
-    return reply(500, { error: 'confirmation_failed', details: String(err) });
+    console.error('workout-ai-confirm error:', err);
+    return reply(500, { error: 'confirmation_failed' });
   }
 }
 

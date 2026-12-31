@@ -87,12 +87,14 @@ export function UnlockProgramSheetV1({
             clearInterval(timer);
             setPendingOrderId(null);
             setBusy(false);
+            setErrorMsg(t('fixes.paymentPending'));
           }
         })
         .catch(() => {
           if (attempts >= 12) {
             clearInterval(timer);
             setBusy(false);
+            setErrorMsg(t('fixes.paymentPending'));
           }
         });
     }, 2500);
@@ -101,7 +103,9 @@ export function UnlockProgramSheetV1({
 
   if (!program) return null;
 
-  const currency = catalog?.currency ?? 'INR';
+  const loc =
+    typeof Intl !== 'undefined' ? (Intl.DateTimeFormat().resolvedOptions().locale ?? '') : '';
+  const currency = catalog?.currency ?? (/^(en-in|hi)/i.test(loc) ? 'INR' : 'USD');
   const catalogProgram = catalog?.programs.find((p) => p.id === program.id);
   const baseMinor =
     catalogProgram?.base_amount ?? (currency === 'INR' ? program.price_inr : program.price_usd);

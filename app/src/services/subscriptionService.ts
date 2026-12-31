@@ -25,55 +25,80 @@ const logger = createLogger('subscriptionService');
 
 let isPurchasesConfigured = false;
 let configuredApiKey = '';
+let configuredUserId: string | null = null;
+let purchasesQueue: Promise<unknown> = Promise.resolve();
+
+function runPurchasesSerial<T>(fn: () => Promise<T>): Promise<T> {
+  const next = purchasesQueue.then(fn, fn);
+  purchasesQueue = next.catch(() => undefined);
+  return next;
+}
 
 /**
  * Initialize RevenueCat SDK with platform-specific non-secret public API key.
+ * Serialized so rapid account switches cannot purchase under a previous user's appUserID.
  */
 export async function initPurchases(userId?: string): Promise<boolean> {
-  const apiKey =
-    Platform.OS === 'ios'
-      ? env.revenueCatAppleKey
-      : Platform.OS === 'android'
-        ? env.revenueCatGoogleKey
-        : '';
+  return runPurchasesSerial(async () => {
+    const apiKey =
+      Platform.OS === 'ios'
+        ? env.revenueCatAppleKey
+        : Platform.OS === 'android'
+          ? env.revenueCatGoogleKey
+          : '';
 
-  if (isDirectApk() || !userId || !apiKey || apiKey.startsWith('test_') || Platform.OS === 'web') {
-    isPurchasesConfigured = false;
-    logger.warn('RevenueCat API key not configured for current platform');
-    return false;
-  }
-
-  try {
-    if (!isPurchasesConfigured || configuredApiKey !== apiKey) {
-      Purchases.configure({
-        apiKey,
-        appUserID: userId ?? null,
-      });
-      isPurchasesConfigured = true;
-      configuredApiKey = apiKey;
-      logger.info('RevenueCat Purchases configured successfully', { userId });
-    } else if (userId) {
-      await Purchases.logIn(userId);
+    if (
+      isDirectApk() ||
+      !userId ||
+      !apiKey ||
+      apiKey.startsWith('test_') ||
+      Platform.OS === 'web'
+    ) {
+      isPurchasesConfigured = false;
+      configuredUserId = null;
+      logger.warn('RevenueCat API key not configured for current platform');
+      return false;
     }
-    return true;
-  } catch (err) {
-    isPurchasesConfigured = false;
-    logger.error('Failed to configure RevenueCat Purchases', { err });
-    return false;
-  }
+
+    try {
+      if (!isPurchasesConfigured || configuredApiKey !== apiKey) {
+        Purchases.configure({
+          apiKey,
+          appUserID: userId,
+        });
+        isPurchasesConfigured = true;
+        configuredApiKey = apiKey;
+        configuredUserId = userId;
+        logger.info('RevenueCat Purchases configured successfully', { userId });
+      } else if (configuredUserId !== userId) {
+        await Purchases.logIn(userId);
+        configuredUserId = userId;
+      }
+      return true;
+    } catch (err) {
+      isPurchasesConfigured = false;
+      configuredUserId = null;
+      logger.error('Failed to configure RevenueCat Purchases', { err });
+      return false;
+    }
+  });
 }
 
 /**
  * Log out user from RevenueCat (e.g. on sign out)
  */
 export async function logOutPurchases(): Promise<void> {
-  try {
-    if (isPurchasesConfigured) {
-      await Purchases.logOut();
+  return runPurchasesSerial(async () => {
+    try {
+      if (isPurchasesConfigured) {
+        await Purchases.logOut();
+      }
+    } catch (err) {
+      logger.error('Error logging out from RevenueCat', { err });
+    } finally {
+      configuredUserId = null;
     }
-  } catch (err) {
-    logger.error('Error logging out from RevenueCat', { err });
-  }
+  });
 }
 
 /**
@@ -189,28 +214,23 @@ export async function getCustomerInfo(): Promise<CustomerInfo | null> {
 export async function fetchUserEntitlement(
   client: SupabaseClient = getSupabase(),
 ): Promise<Entitlement | null> {
-  try {
-    const userId = await getLocalSessionUserId(client);
-    if (!userId) {
-      return null;
-    }
-
-    const { data, error } = await client
-      .from('entitlements')
-      .select('*')
-      .eq('user_id', userId)
-      .maybeSingle();
-
-    if (error) {
-      logger.error('Failed to fetch user entitlement from Supabase', { error });
-      return null;
-    }
-
-    return (data as Entitlement) ?? null;
-  } catch (err) {
-    logger.error('Error in fetchUserEntitlement', { err });
+  const userId = await getLocalSessionUserId(client);
+  if (!userId) {
     return null;
   }
+
+  const { data, error } = await client
+    .from('entitlements')
+    .select('*')
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (error) {
+    logger.error('Failed to fetch user entitlement from Supabase', { error });
+    throw error;
+  }
+
+  return (data as Entitlement) ?? null;
 }
 
 /**

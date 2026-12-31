@@ -23,7 +23,7 @@ export function getDb(): Promise<SQLite.SQLiteDatabase> {
       }
 
       const db = await SQLite.openDatabaseAsync(DB_NAME);
-      await db.execAsync('PRAGMA journal_mode = WAL;');
+      await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;');
       const version = await runMigrations(db, migrations);
       log.info(`local database ready (schema v${version})`);
       return db;
@@ -146,13 +146,14 @@ export function createWebDb(storage?: {
           if (!valuesMatch) throw new Error('Unsupported INSERT values');
           const values = valuesMatch[1]!.split(',').map((value) => value.trim());
           const parameterCount = values.filter((value) => value === '?').length;
-          const rowCount = Math.max(1, Math.floor(params.length / parameterCount));
+          const rowCount = parameterCount === 0 ? 1 : Math.floor(params.length / parameterCount);
+          const doNothing = /do\s+nothing/i.test(sql);
           const conflict = sql
             .match(/on conflict\s*\(([^)]+)\)/i)?.[1]
             ?.split(',')
             .map((key) => key.trim());
-          // Index single-column ON CONFLICT keys once per INSERT so multi-row seeding is O(N) instead of O(N^2).
-          const singleConflictKey = conflict?.length === 1 ? conflict[0]! : null;
+          // Index single-column ON CONFLICT keys only on multi-row INSERTs (avoids O(N^2) Map rebuilds on single-row inserts).
+          const singleConflictKey = conflict?.length === 1 && rowCount > 1 ? conflict[0]! : null;
           const conflictIndex = singleConflictKey
             ? new Map<unknown, Record<string, unknown>>(
                 list.map((item) => [item[singleConflictKey], item]),
@@ -210,8 +211,14 @@ export function createWebDb(storage?: {
             const existing = conflictIndex
               ? conflictIndex.get(row[singleConflictKey!])
               : conflict && list.find((item) => conflict.every((key) => item[key] === row[key]));
-            if (existing) Object.assign(existing, row);
-            else {
+            if (existing) {
+              if (!doNothing) {
+                Object.assign(existing, row);
+                if (table === 'local_user_food_stats' && /use_count\s*\+\s*1/i.test(sql)) {
+                  existing.use_count = Number(existing.use_count ?? 0) + 1;
+                }
+              }
+            } else {
               list.push(row);
               if (conflictIndex) conflictIndex.set(row[singleConflictKey!], row);
             }
@@ -437,6 +444,13 @@ export function createWebDb(storage?: {
       }
 
       if (lower.includes('from local_foods')) {
+        if (lower.includes('count(*)')) {
+          const list = memory.local_foods || [];
+          const cnt = lower.includes('owner_id is null')
+            ? list.filter((r) => r.owner_id == null).length
+            : list.length;
+          return [{ cnt, count: cnt }] as unknown as T[];
+        }
         let list = memory.local_foods || [];
         if (list.length === 0) {
           try {
@@ -714,16 +728,29 @@ export async function clearTrackingDataForReset(customDb?: SQLite.SQLiteDatabase
  */
 export async function clearAllLocalData(): Promise<void> {
   const db = await getDb();
-  const { removePhoto } = await import('@/services/progressPhotoFiles');
-  const photos = await db.getAllAsync<{ user_id: string; photo_uri: string }>(
-    'SELECT * FROM local_progress_photos',
-  );
-  for (const photo of photos) await removePhoto(photo.user_id, photo.photo_uri);
-  const tables = [
+  try {
+    const { removePhoto } = await import('@/services/progressPhotoFiles');
+    const photos = await db.getAllAsync<{ user_id: string; photo_uri: string }>(
+      'SELECT * FROM local_progress_photos',
+    );
+    for (const photo of photos) {
+      try {
+        await removePhoto(photo.user_id, photo.photo_uri);
+      } catch {
+        // Continue wiping all tables even if a single photo file is missing/malformed.
+      }
+    }
+  } catch {
+    // Table may not exist yet; proceed with wiping all remaining local tables.
+  }
+
+  let tableNames = [
     'retired_local_writes',
     'retired_social_writes',
     'retired_challenge_writes',
     'guest_entries',
+    'goal_profiles',
+    'health_screenings',
     'local_goal_profiles',
     'local_onboarding_drafts',
     'local_social_cache',
@@ -732,23 +759,47 @@ export async function clearAllLocalData(): Promise<void> {
     'local_challenge_cache',
     'local_health_screening',
     'local_foods',
+    'local_user_food_stats',
     'local_food_entries',
     'local_water_logs',
     'local_weight_logs',
     'local_activity_days',
+    'local_exercises',
+    'local_workouts',
+    'local_workout_exercises',
+    'local_workout_sets',
+    'local_workout_timers',
     'local_chat_messages',
     'local_chat_attachments',
     'local_chat_read_state',
     'local_chat_room_settings',
+    'local_consent_records',
     'local_focus_sessions',
+    'local_focus_settings',
     'local_recipes',
     'local_recipe_ingredients',
     'local_recipe_favorites',
     'local_recipe_recently_viewed',
+    'local_recipe_reports',
     'local_fasting_sessions',
+    'local_fasting_settings',
+    'local_squad_check_ins',
   ];
 
-  for (const table of tables) {
+  try {
+    const discovered = await db.getAllAsync<{ name: string }>(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'local_%'",
+    );
+    const merged = new Set(tableNames);
+    for (const row of discovered) {
+      if (/^local_[a-z_]+$/.test(row.name)) merged.add(row.name);
+    }
+    tableNames = [...merged];
+  } catch {
+    // Web DB does not expose sqlite_master; static list covers all mirrored tables.
+  }
+
+  for (const table of tableNames) {
     try {
       await db.runAsync(`DELETE FROM ${table};`);
     } catch {

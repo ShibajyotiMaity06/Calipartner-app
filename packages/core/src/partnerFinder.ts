@@ -70,7 +70,7 @@ export function filterAndRankPartners(
     if (
       filters.distanceKm !== null &&
       c.distance_km !== null &&
-      c.distance_km > filters.distanceKm
+      (!Number.isFinite(c.distance_km) || c.distance_km > filters.distanceKm)
     ) {
       return false;
     }
@@ -81,7 +81,8 @@ export function filterAndRankPartners(
     let pts = 0;
     if (viewerGoal && c.goal === viewerGoal) pts += 30;
     if (filters.preferredTime !== 'either' && c.preferred_time === filters.preferredTime) pts += 15;
-    if (c.distance_km !== null) pts += Math.max(0, 20 - Math.min(20, c.distance_km));
+    if (c.distance_km !== null && Number.isFinite(c.distance_km))
+      pts += Math.max(0, 20 - Math.min(20, c.distance_km));
     if (c.bio.trim().length > 0) pts += 5;
     return pts;
   };

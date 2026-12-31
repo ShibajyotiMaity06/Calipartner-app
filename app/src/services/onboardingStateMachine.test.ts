@@ -27,6 +27,7 @@ describe('Onboarding redesign state machine', () => {
       'reminders',
       'auth',
       'pro_coach',
+      'pro_voice',
       'pro_partners',
       'pro_adaptive',
       'paywall',
@@ -55,6 +56,7 @@ describe('Onboarding redesign state machine', () => {
       'reminders',
       'auth',
       'pro_coach',
+      'pro_voice',
       'pro_partners',
       'pro_adaptive',
       'paywall',
@@ -139,6 +141,8 @@ describe('Onboarding redesign state machine', () => {
     expect(machine.getState().currentStep).toBe('pro_adaptive');
     expect(machine.back()).toBe(true);
     expect(machine.getState().currentStep).toBe('pro_partners');
+    expect(machine.back()).toBe(true);
+    expect(machine.getState().currentStep).toBe('pro_voice');
     expect(machine.back()).toBe(true);
     expect(machine.getState().currentStep).toBe('pro_coach');
     expect(machine.back()).toBe(true);

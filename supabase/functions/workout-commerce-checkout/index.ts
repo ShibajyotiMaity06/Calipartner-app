@@ -10,6 +10,15 @@ import {
 } from '../_shared/workoutCommerce.ts';
 import { detectBillingCountry } from '../web-billing/country.ts';
 
+function isAllowedLocalOrigin(origin: string): boolean {
+  try {
+    const host = new URL(origin).hostname;
+    return host === 'localhost' || host === '127.0.0.1';
+  } catch {
+    return false;
+  }
+}
+
 export async function handleWorkoutCommerceCheckout(
   req: Request,
   dependencies: {
@@ -28,10 +37,7 @@ export async function handleWorkoutCommerceCheckout(
     const config = (dependencies.config ?? dodoConfig)();
     const reqOrigin = req.headers.get('origin');
     const isAllowedOrigin =
-      !reqOrigin ||
-      reqOrigin === config.origin ||
-      reqOrigin.includes('localhost') ||
-      reqOrigin.includes('127.0.0.1');
+      !reqOrigin || reqOrigin === config.origin || isAllowedLocalOrigin(reqOrigin);
     if (!isAllowedOrigin) return billingResponse({ error: 'WEB_CHECKOUT_ONLY' }, 403);
 
     const token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
@@ -153,6 +159,27 @@ export async function handleWorkoutCommerceCheckout(
       return billingResponse({ error: 'PRICE_CHANGED' }, 409);
     }
 
+    // Prevent double-charging users who already own this program or companion.
+    if (body.kind === 'companion_unlock') {
+      const { data: ownedCompanion } = await config.admin
+        .from('user_companion_unlocks')
+        .select('id')
+        .eq('user_id', user.id)
+        .eq('companion_id', body.target_id)
+        .is('revoked_at', null)
+        .maybeSingle();
+      if (ownedCompanion) return billingResponse({ error: 'ALREADY_OWNED' }, 409);
+    } else if (body.kind === 'program_unlock') {
+      const { data: ownedProgram } = await config.admin
+        .from('user_program_unlocks')
+        .select('id')
+        .eq('user_id', user.id)
+        .eq('program_id', body.target_id)
+        .is('revoked_at', null)
+        .maybeSingle();
+      if (ownedProgram) return billingResponse({ error: 'ALREADY_OWNED' }, 409);
+    }
+
     const { data: reservation, error: resError } = await config.admin.rpc(
       'reserve_workout_commerce_checkout',
       {
@@ -174,29 +201,25 @@ export async function handleWorkoutCommerceCheckout(
     if (!reservation.fresh) return workoutOrderResponse(order, user.email, rpKeyId);
 
     if (provider === 'razorpay') {
-      try {
-        const rpOrder = await (dependencies.razorpay ?? razorpayWorkoutApi)('/orders', {
-          amount: authoritativeAmount,
-          currency,
-          receipt: order.id,
-          notes: { workout_order_id: order.id, kind: order.kind, target_id: order.target_id },
-        });
-        if (
-          typeof rpOrder.id !== 'string' ||
-          rpOrder.amount !== authoritativeAmount ||
-          rpOrder.currency !== currency
-        ) {
-          throw new Error('INVALID_RAZORPAY_ORDER');
-        }
-        const saved = await config.admin
-          .from('workout_commerce_orders')
-          .update({ provider_ref: rpOrder.id, state: 'ready' })
-          .eq('id', order.id);
-        if (saved.error) throw saved.error;
-        return workoutOrderResponse({ ...order, provider_ref: rpOrder.id }, user.email, rpKeyId);
-      } catch {
-        return await (dependencies.createDodo ?? createDodoWorkoutOrder)(order, user.email, config);
+      const rpOrder = await (dependencies.razorpay ?? razorpayWorkoutApi)('/orders', {
+        amount: authoritativeAmount,
+        currency,
+        receipt: order.id,
+        notes: { workout_order_id: order.id, kind: order.kind, target_id: order.target_id },
+      });
+      if (
+        typeof rpOrder.id !== 'string' ||
+        rpOrder.amount !== authoritativeAmount ||
+        rpOrder.currency !== currency
+      ) {
+        throw new Error('INVALID_RAZORPAY_ORDER');
       }
+      const saved = await config.admin
+        .from('workout_commerce_orders')
+        .update({ provider_ref: rpOrder.id, state: 'ready' })
+        .eq('id', order.id);
+      if (saved.error) throw saved.error;
+      return workoutOrderResponse({ ...order, provider_ref: rpOrder.id }, user.email, rpKeyId);
     }
 
     return await (dependencies.createDodo ?? createDodoWorkoutOrder)(order, user.email, config);

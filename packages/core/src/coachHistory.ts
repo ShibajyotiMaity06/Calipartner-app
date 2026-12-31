@@ -22,7 +22,7 @@ export function coachHistoryWindow(today: string, question: string) {
     const date = getPreviousDateString(today, 1);
     return { start: date, end: date };
   }
-  const days = /\b(90|three months|3 months)\b/i.test(question)
+  const days = /\b(90\s*days?|three months|3 months)\b/i.test(question)
     ? 90
     : /\b(week|7 days)\b/i.test(question)
       ? 7

@@ -33,9 +33,21 @@ export async function watchCardioLocation(
 
   const permission = await Location.requestForegroundPermissionsAsync();
   if (!permission.granted) throw new Error('LOCATION_PERMISSION');
+  try {
+    if (typeof Location.hasServicesEnabledAsync === 'function') {
+      const enabled = await Location.hasServicesEnabledAsync();
+      if (enabled === false) throw new Error('GPS_UNAVAILABLE');
+    }
+  } catch (err) {
+    if (err instanceof Error && err.message === 'GPS_UNAVAILABLE') throw err;
+  }
   return Location.watchPositionAsync(
     { accuracy: Location.Accuracy.High, distanceInterval: 5, timeInterval: 3000 },
     onPosition,
-    () => onLoss(false),
+    () => {
+      void Location.getForegroundPermissionsAsync()
+        .then((current) => onLoss(!current.granted))
+        .catch(() => onLoss(false));
+    },
   );
 }

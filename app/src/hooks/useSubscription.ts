@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import type { PurchasesOfferings, PurchasesPackage } from 'react-native-purchases';
 import {
@@ -36,7 +36,11 @@ export function useSubscription(ownerId?: string) {
   const [error, setError] = useState<string | null>(null);
   const [accessClock, setAccessClock] = useState(0);
 
+  const loadSeqRef = useRef(0);
+  const activeUserIdRef = useRef<string | null>(null);
+
   const loadData = useCallback(async (silent = false) => {
+    const seq = ++loadSeqRef.current;
     let loadedCached = false;
     try {
       if (!silent) setLoading(true);
@@ -48,13 +52,24 @@ export function useSubscription(ownerId?: string) {
         ? (await readOfflineSession(sessionStorage, AUTH_STORAGE_KEY).catch(() => null))?.user?.id
         : await getLocalSessionUserId(client);
 
+      if (seq !== loadSeqRef.current) return null;
+      if (activeUserIdRef.current !== (userId ?? null)) {
+        activeUserIdRef.current = userId ?? null;
+        setEntitlement(null);
+      }
+
       if (userId) {
         const cachedRaw = await secureStoreAdapter
           .getItem(`calipartner.entitlement.${userId}`)
           .catch(() => null);
         if (cachedRaw) {
-          loadedCached = true;
-          setEntitlement(JSON.parse(cachedRaw) as Entitlement);
+          try {
+            const parsed = JSON.parse(cachedRaw) as Entitlement;
+            loadedCached = true;
+            if (seq === loadSeqRef.current) setEntitlement(parsed);
+          } catch {
+            void secureStoreAdapter.removeItem(`calipartner.entitlement.${userId}`).catch(() => {});
+          }
         }
       }
 
@@ -70,6 +85,7 @@ export function useSubscription(ownerId?: string) {
         fetchOfferings(),
       ]);
 
+      if (seq !== loadSeqRef.current) return ent;
       setEntitlement(ent);
       if (userId && ent) {
         await secureStoreAdapter
@@ -81,48 +97,57 @@ export function useSubscription(ownerId?: string) {
       return ent;
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
-      if (!loadedCached) setError(msg);
+      if (!loadedCached && seq === loadSeqRef.current) setError(msg);
       logger.error('Failed to load subscription data', { err });
       return null;
     } finally {
-      setLoading(false);
+      if (seq === loadSeqRef.current) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    loadData();
+    void loadData();
 
     // Subscribe to realtime changes on user's own entitlements row
     const client = getSupabase();
     let channel: ReturnType<typeof client.channel> | null = null;
     let isMounted = true;
 
-    void getLocalSessionUserId(client).then((userId) => {
-      if (!userId || !isMounted) return;
+    void getLocalSessionUserId(client)
+      .then((userId) => {
+        if (!userId || !isMounted) return;
 
-      const channelName = `entitlements:${userId}:${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-      channel = client
-        .channel(channelName)
-        .on(
-          'postgres_changes',
-          {
-            event: '*',
-            schema: 'public',
-            table: 'entitlements',
-            filter: `user_id=eq.${userId}`,
-          },
-          (payload) => {
-            logger.info('Realtime entitlement update received', { payload });
-            setEntitlement(payload.new as Entitlement);
-          },
-        )
-        .subscribe();
-    });
+        const channelName = `entitlements:${userId}:${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+        channel = client
+          .channel(channelName)
+          .on(
+            'postgres_changes',
+            {
+              event: '*',
+              schema: 'public',
+              table: 'entitlements',
+              filter: `user_id=eq.${userId}`,
+            },
+            (payload) => {
+              logger.info('Realtime entitlement update received', { payload });
+              if (payload.eventType === 'DELETE') {
+                setEntitlement(null);
+              } else {
+                const next = payload.new as Entitlement;
+                if (next && typeof next === 'object' && 'user_id' in next) {
+                  setEntitlement(next);
+                }
+              }
+            },
+          )
+          .subscribe();
+      })
+      .catch(() => undefined);
 
     return () => {
       isMounted = false;
       if (channel) {
-        client.removeChannel(channel);
+        void Promise.resolve(client.removeChannel(channel)).catch(() => {});
         channel = null;
       }
     };
@@ -150,7 +175,7 @@ export function useSubscription(ownerId?: string) {
   }, [loadData]);
   const hasActiveAccess = hasSubscriptionAccess(entitlement);
   const isTrial = entitlement?.status === 'trial' && hasActiveAccess;
-  const isGrace = entitlement?.status === 'grace';
+  const isGrace = entitlement?.status === 'grace' && hasActiveAccess;
   const isLapsed =
     entitlement?.status === 'lapsed' ||
     Boolean(
@@ -160,7 +185,7 @@ export function useSubscription(ownerId?: string) {
     );
   const isUnattached = Boolean(entitlement?.is_unattached);
 
-  const trialBanner = getTrialBannerInfo(entitlement?.trial_started_at);
+  const trialBanner = isTrial ? getTrialBannerInfo(entitlement?.trial_started_at) : null;
 
   const purchase = async (
     pkg: PurchasesPackage,
@@ -178,10 +203,10 @@ export function useSubscription(ownerId?: string) {
         isUpgrade,
         oldProductIdentifier: oldProductId,
       });
-      // A completed checkout is not an entitlement. Wait for the authenticated webhook.
-      for (let attempt = 0; attempt < 4; attempt++) {
-        if (attempt) await new Promise((resolve) => setTimeout(resolve, 1000));
-        const latest = await fetchUserEntitlement(client);
+      // A completed checkout is not an entitlement. Wait up to ~15s for the authenticated webhook.
+      for (let attempt = 0; attempt < 10; attempt++) {
+        if (attempt) await new Promise((resolve) => setTimeout(resolve, 1500));
+        const latest = await fetchUserEntitlement(client).catch(() => null);
         if (
           latest?.user_id === userId &&
           latest.store_product_id === result.productIdentifier &&
@@ -209,7 +234,12 @@ export function useSubscription(ownerId?: string) {
     try {
       setLoading(true);
       setError(null);
-      if (Platform.OS !== 'web') await restorePurchases();
+      if (Platform.OS !== 'web') {
+        const userId = await getLocalSessionUserId(getSupabase());
+        if (!userId) throw new Error(t('fixes.signInPayment'));
+        if (!(await initPurchases(userId))) throw new Error(t('fixes.storeNotReady'));
+        await restorePurchases();
+      }
       const latest = await loadData();
       const active =
         checkHasPlan(latest) ||

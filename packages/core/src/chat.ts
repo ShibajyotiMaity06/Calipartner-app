@@ -361,10 +361,11 @@ export function stripPngExif(buffer: Uint8Array): Uint8Array {
       break;
     }
 
-    const length = (b0 << 24) | (b1 << 16) | (b2 << 8) | b3;
+    const length = ((b0 << 24) | (b1 << 16) | (b2 << 8) | b3) >>> 0;
     const type = String.fromCharCode(b4, b5, b6, b7);
 
     const chunkTotalLength = 12 + length; // 4 len + 4 type + data + 4 crc
+    if (offset + chunkTotalLength > buffer.length) return buffer;
 
     if (type === 'eXIf') {
       stripped = true;
@@ -448,9 +449,10 @@ export function isSignedUrlExpired(url: string, now = Date.now()): boolean {
       return now >= stamp + duration * 1000;
     }
     const expiresTimestamp = parseInt(expiresParam, 10);
+    if (!Number.isFinite(expiresTimestamp)) return true;
     return Math.floor(now / 1000) >= expiresTimestamp;
   } catch {
-    return false;
+    return true;
   }
 }
 

@@ -40,7 +40,8 @@ export function ChallengeShareCard({
       : undefined;
 
   const isClear = cardMode === 'clear';
-  const pct = summary ? Math.max(0, Math.min(100, summary.percent)) : 0;
+  const pct =
+    summary && Number.isFinite(summary.percent) ? Math.max(0, Math.min(100, summary.percent)) : 0;
   const dashOffset = RING_CIRCUMFERENCE * (1 - pct / 100);
   const cx = layout.shareWidth / 2;
   const ringCy = 480;

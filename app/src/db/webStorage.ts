@@ -63,8 +63,20 @@ export async function openWebStorage() {
     });
   let initial = await read();
   if (!initial) {
-    const legacy = localStorage.getItem(LEGACY_WEB_KEY);
-    initial = legacy ? (JSON.parse(legacy) as WebTables) : {};
+    try {
+      const legacy = localStorage.getItem(LEGACY_WEB_KEY);
+      if (legacy) {
+        try {
+          initial = JSON.parse(legacy) as WebTables;
+        } catch {
+          initial = {};
+        }
+      } else {
+        initial = {};
+      }
+    } catch {
+      initial = {};
+    }
     await save(initial);
   }
   // Removal only after successful migration. A failed removal is harmless.

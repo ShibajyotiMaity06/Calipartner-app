@@ -75,11 +75,15 @@ export function ownerRecipeToRecipe(input: OwnerRecipe, id: string): Recipe {
     ingredients: input.ingredients.map((ingredient, index) => {
       // Keep the original text for unmeasured amounts; do not invent gram equivalents.
       const match = ingredient.qty.match(/^(\d+(?:\.\d+)?)(?:\s+(\d+)\/(\d+)|\/(\d+))?\s*(.*)$/);
-      const quantity = match
+      const rawQuantity = match
         ? match[4]
-          ? Number(match[1]) / Number(match[4])
-          : Number(match[1]) + (match[2] ? Number(match[2]) / Number(match[3]) : 0)
+          ? Number(match[4]) > 0
+            ? Number(match[1]) / Number(match[4])
+            : 0
+          : Number(match[1]) +
+            (match[2] && Number(match[3]) > 0 ? Number(match[2]) / Number(match[3]) : 0)
         : 0;
+      const quantity = Number.isFinite(rawQuantity) ? rawQuantity : 0;
       return {
         food_id: '',
         food_name: ingredient.item,

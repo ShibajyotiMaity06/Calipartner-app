@@ -62,6 +62,9 @@ export function useRoomChat(
   const channelRef = useRef<RealtimeChannel | null>(null);
   const messagesRef = useRef(messages);
   messagesRef.current = messages;
+  const chatInstance = useRef(`${Date.now()}_${Math.random().toString(36).slice(2, 7)}`);
+  const loadedMessageIdsRef = useRef<Set<string>>(new Set());
+  loadedMessageIdsRef.current = new Set(messages.map((m) => m.id));
 
   const userId = options.userId;
 
@@ -257,7 +260,7 @@ export function useRoomChat(
     void loadInitialMessages();
     const invalidateChat = () => invalidateReadCache('chat:' + roomId);
     const channel = client
-      .channel(`chat:${roomId}:${userId}`)
+      .channel(`chat:${roomId}:${userId}:${chatInstance.current}`)
       .on(
         'postgres_changes',
         {
@@ -296,10 +299,16 @@ export function useRoomChat(
           void loadInitialMessages();
         },
       )
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_attachments' }, () => {
-        invalidateChat();
-        void loadInitialMessages();
-      })
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'chat_attachments' },
+        (payload: { new?: { message_id?: string }; old?: { message_id?: string } }) => {
+          const msgId = payload?.new?.message_id ?? payload?.old?.message_id;
+          if (msgId && !loadedMessageIdsRef.current.has(msgId)) return;
+          invalidateChat();
+          void loadInitialMessages();
+        },
+      )
       .on(
         'postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'rooms', filter: `id=eq.${roomId}` },
@@ -334,7 +343,15 @@ export function useRoomChat(
       activeScope.current = '';
       void client.removeChannel(channel);
     };
-  }, [roomId, userId, isVisible, scopeKey, loadInitialMessages, gapFillReconnect, loadReadReceipts]);
+  }, [
+    roomId,
+    userId,
+    isVisible,
+    scopeKey,
+    loadInitialMessages,
+    gapFillReconnect,
+    loadReadReceipts,
+  ]);
 
   // Send message action
   const sendMessage = useCallback(

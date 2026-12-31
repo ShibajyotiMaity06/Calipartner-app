@@ -46,7 +46,8 @@ export interface UseTargetsState {
 function useTargetsState() {
   const { user } = useAuth();
   const { isOnline } = useNetworkStatus();
-  const online = Boolean(isOnline);
+  const online = isOnline === true;
+  const networkUnknown = isOnline === null;
   const [state, setState] = useState<UseTargetsState>({
     currentGoalProfile: null,
     healthScreening: null,
@@ -70,7 +71,7 @@ function useTargetsState() {
       setState({
         currentGoalProfile: profile,
         healthScreening: screening,
-        loading: !profile && online && Boolean(user?.id),
+        loading: !profile && Boolean(user?.id) && (online || networkUnknown),
         error: null,
       });
 

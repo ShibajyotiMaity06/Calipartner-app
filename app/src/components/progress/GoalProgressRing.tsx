@@ -28,7 +28,10 @@ export function GoalProgressRing({
   const radiusVal = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radiusVal;
 
-  const validPct = progressPct != null ? Math.min(100, Math.max(0, progressPct)) : 0;
+  const validPct =
+    progressPct != null && Number.isFinite(progressPct)
+      ? Math.min(100, Math.max(0, progressPct))
+      : 0;
   const strokeDashoffset = circumference - (circumference * validPct) / 100;
 
   const accessibilityText =

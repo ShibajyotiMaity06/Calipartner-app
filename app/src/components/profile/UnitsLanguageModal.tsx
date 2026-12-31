@@ -1,10 +1,12 @@
 import { useTheme as useAppearance } from '@calipartner/ui/theme';
 import { NavigationIcon } from '@calipartner/ui';
 import React, { useState } from 'react';
-import { Modal, SafeAreaView, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Card, SegmentedControl, space, Text } from '@calipartner/ui';
 import { getLocale, setLocale, t } from '@/i18n';
 import { playClickSound } from '@/lib/sound';
+import { loadHindiFonts } from '@/theme/fontLoader';
 
 export interface UnitsLanguageModalProps {
   visible: boolean;
@@ -41,6 +43,7 @@ export function UnitsLanguageModal({
 
   const handleLanguageChange = (val: string) => {
     playClickSound();
+    if (val === 'hi') void loadHindiFonts();
     setLang(val);
     setLocale(val);
   };

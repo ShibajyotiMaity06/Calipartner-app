@@ -183,25 +183,14 @@ function NativeMicControls({
   };
 
   useEffect(() => {
-    if (promptedOnOpenRef.current) return;
-    promptedOnOpenRef.current = true;
-    void (async () => {
-      try {
-        const perm = await getRecordingPermissionsAsync();
-        if (!perm.granted && perm.canAskAgain) {
-          await requestRecordingPermissionsAsync();
-        }
-      } catch {
-        // Non-fatal; user can still type or retry on mic tap.
-      }
-    })();
     return () => {
       clearTimer();
       try {
-        if (recorder.isRecording) void recorder.stop();
+        if (recorder.isRecording) void Promise.resolve(recorder.stop()).catch(() => {});
       } catch {
         // Ignore cleanup errors
       }
+      void setAudioModeAsync({ allowsRecording: false }).catch(() => {});
     };
   }, [recorder]);
 
@@ -242,33 +231,16 @@ function NativeMicControls({
   const startRecording = async () => {
     if (disabled || recording) return;
     try {
-      let granted = false;
-      let canAskAgain = true;
       const existing = await getRecordingPermissionsAsync().catch(() => null);
-      if (existing?.granted) {
-        granted = true;
-      } else {
-        if (Platform.OS === 'android') {
-          const androidPerm = await PermissionsAndroid.request(
-            PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
-          ).catch(() => null);
-          if (androidPerm === PermissionsAndroid.RESULTS.GRANTED) {
-            granted = true;
-          } else if (androidPerm === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) {
-            canAskAgain = false;
-          }
-        }
-        if (!granted) {
-          const perm = await requestRecordingPermissionsAsync().catch(() => null);
-          granted = Boolean(perm?.granted);
-          if (perm && perm.canAskAgain === false) canAskAgain = false;
-        }
+      let granted = Boolean(existing?.granted);
+      let canAskAgain = existing?.canAskAgain !== false;
+      if (!granted && canAskAgain) {
+        const perm = await requestRecordingPermissionsAsync().catch(() => null);
+        granted = Boolean(perm?.granted);
+        if (perm && perm.canAskAgain === false) canAskAgain = false;
       }
       if (!granted) {
         onStatusError(t('quickNoteV1.micDenied'));
-        if (!canAskAgain && Platform.OS !== 'web') {
-          void Linking.openSettings();
-        }
         return;
       }
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });

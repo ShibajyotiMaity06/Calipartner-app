@@ -61,6 +61,7 @@ function useSquadRead<T>(
   const invalidate = useCallback(() => {
     version.current++;
   }, []);
+  const instanceId = useRef(`${Date.now()}_${Math.random().toString(36).slice(2, 7)}`);
   useEffect(() => {
     if (!roomId || !user?.id || !visible) return;
     void refresh();
@@ -70,10 +71,15 @@ function useSquadRead<T>(
       try {
         const supabase = getSupabase();
         channel = supabase
-          .channel(`partner-signals:${roomId}:${scope || 'all'}`)
+          .channel(`partner-signals:${roomId}:${scope || 'all'}:${instanceId.current}`)
           .on(
             'postgres_changes',
-            { event: '*', schema: 'public', table: 'partner_sync_signals' },
+            {
+              event: '*',
+              schema: 'public',
+              table: 'partner_sync_signals',
+              filter: `room_id=eq.${roomId}`,
+            },
             () => {
               if (AppState.currentState === 'active') void refresh();
             },
@@ -94,20 +100,17 @@ function useSquadRead<T>(
     return () => {
       invalidate();
       unsubscribe();
-      if (channel) void getSupabase().removeChannel(channel).catch(() => {});
+      if (channel) void Promise.resolve(getSupabase().removeChannel(channel)).catch(() => {});
       if (timer) clearInterval(timer);
     };
-  }, [roomId, user?.id, visible, refresh, invalidate, pollMs]);
+  }, [roomId, user?.id, visible, refresh, invalidate, pollMs, cacheKeyPrefix, scope]);
   const current = state?.key === key ? state : null;
   const resolvedData = visible ? (current?.data ?? warmData ?? null) : null;
   return {
     data: resolvedData,
     error: current?.error ?? false,
     loading:
-      visible &&
-      Boolean(roomId && user?.id) &&
-      resolvedData == null &&
-      (current?.loading ?? true),
+      visible && Boolean(roomId && user?.id) && resolvedData == null && (current?.loading ?? true),
     refresh,
   };
 }
@@ -142,12 +145,13 @@ export function useSquadCompare(
 /** Count only: viewing Home never acknowledges or fetches chat history. */
 export function useSquadUnread(roomId: string, visible: boolean) {
   const { user } = useAuth();
-  const state = useSquadRead(roomId, visible, getSquadUnreadCount, '', 10000);
+  const state = useSquadRead(roomId, visible, getSquadUnreadCount, '', 60000);
+  const unreadInstance = useRef(`${Date.now()}_${Math.random().toString(36).slice(2, 7)}`);
   useEffect(() => {
     if (!visible || !user?.id) return;
     const client = getSupabase();
     const channel = client
-      .channel('home-unread:' + roomId + ':' + user.id)
+      .channel(`home-unread:${roomId}:${user.id}:${unreadInstance.current}`)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'chat_messages', filter: 'room_id=eq.' + roomId },
@@ -160,7 +164,7 @@ export function useSquadUnread(roomId: string, visible: boolean) {
       )
       .subscribe();
     return () => {
-      void client.removeChannel(channel);
+      void Promise.resolve(client.removeChannel(channel)).catch(() => {});
     };
   }, [visible, roomId, user?.id]);
   return state;

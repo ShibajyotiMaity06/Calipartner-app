@@ -138,15 +138,27 @@ export function calculateWeeklyPace(trendPoints: WeightTrendPoint[]): WeeklyPace
   const sorted = [...trendPoints].sort((a, b) => a.date.localeCompare(b.date));
   const latest = sorted[sorted.length - 1]!;
 
-  // 1. Look for entry approximately 14 days ago (12 to 16 days)
-  const fourteenDaysAgoTarget = addDaysToDateString(latest.date, -14);
-  const exactFourteen = sorted.find((e) => e.date === fourteenDaysAgoTarget);
+  // 1. Look for entry approximately 14 days ago (12 to 16 days, closest to 14)
+  let closestFourteen: WeightTrendPoint | null = null;
+  let bestDelta = Infinity;
+  let closestSpan = 14;
+  for (const entry of sorted) {
+    const span = getDaysDifference(latest.date, entry.date);
+    if (span >= 12 && span <= 16) {
+      const delta = Math.abs(span - 14);
+      if (delta < bestDelta) {
+        bestDelta = delta;
+        closestFourteen = entry;
+        closestSpan = span;
+      }
+    }
+  }
 
-  if (exactFourteen) {
-    const pace = (latest.trendWeightKg - exactFourteen.trendWeightKg) / 2;
+  if (closestFourteen) {
+    const pace = (latest.trendWeightKg - closestFourteen.trendWeightKg) / (closestSpan / 7);
     return {
       weeklyPaceKg: Math.round(pace * 1000) / 1000,
-      daysSpan: 14,
+      daysSpan: closestSpan,
     };
   }
 

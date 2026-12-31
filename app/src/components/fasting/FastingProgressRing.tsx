@@ -38,7 +38,10 @@ export function FastingProgressRing({ percent }: { percent: number }) {
             strokeWidth={stroke}
             fill="none"
             strokeDasharray={`${circumference} ${circumference}`}
-            strokeDashoffset={circumference * (1 - percent / 100)}
+            strokeDashoffset={
+              circumference *
+              (1 - (Number.isFinite(percent) ? Math.max(0, Math.min(100, percent)) : 0) / 100)
+            }
             rotation={-90}
             origin={`${size / 2}, ${size / 2}`}
           />

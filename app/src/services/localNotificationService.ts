@@ -64,6 +64,22 @@ export function isLocalNotificationSupported(): boolean {
  * Synchronizes all local reminders (meals, water, weigh-in) according to user settings.
  * Complies with PRD 6.12 (NTF-1) & 6.20 (FST-6).
  */
+export const DEFAULT_ANDROID_CHANNEL_ID = 'calipartner_default';
+
+async function ensureDefaultAndroidChannel(): Promise<void> {
+  try {
+    if (typeof Notifications.setNotificationChannelAsync !== 'function') return;
+    await Notifications.setNotificationChannelAsync(DEFAULT_ANDROID_CHANNEL_ID, {
+      name: 'CaliPartner',
+      importance: Notifications.AndroidImportance?.HIGH ?? 4,
+      sound: 'default',
+      vibrationPattern: [0, 250, 250, 250],
+    });
+  } catch {
+    // Ignored on iOS/web/test environments
+  }
+}
+
 export async function syncAllLocalReminders(
   settings: NotificationSettings,
 ): Promise<{ scheduled: number; cancelled: boolean }> {
@@ -73,8 +89,27 @@ export async function syncAllLocalReminders(
   }
 
   try {
-    // 1. Cancel existing scheduled local notifications
-    await cancelAllLocalReminders();
+    await ensureDefaultAndroidChannel();
+    // 1. Preserve active fasting reminders when re-syncing meal/water/weigh-in reminders.
+    if (
+      !settings.pause_all &&
+      typeof Notifications.getAllScheduledNotificationsAsync === 'function'
+    ) {
+      const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+      const hasFasting =
+        Array.isArray(scheduled) && scheduled.some((req) => req.content?.data?.type === 'fasting');
+      if (hasFasting) {
+        for (const req of scheduled) {
+          if (req.content?.data?.type !== 'fasting') {
+            await Notifications.cancelScheduledNotificationAsync(req.identifier);
+          }
+        }
+      } else {
+        await cancelAllLocalReminders();
+      }
+    } else {
+      await cancelAllLocalReminders();
+    }
 
     // If pause_all is active, stop here
     if (settings.pause_all) {
@@ -200,17 +235,21 @@ export async function scheduleFastingReminder(options: {
     return null;
   }
 
-  // Check quiet hours
+  // Check quiet hours (guard invalid IANA timezones)
   if (quietHoursSettings?.enabled) {
-    const clock = new Intl.DateTimeFormat('en-GB', {
-      timeZone: options.timezone,
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    }).format(targetDate);
-    if (isQuietHours(clock, quietHoursSettings.start, quietHoursSettings.end)) {
-      log.info(`Fasting reminder ${id} suppressed due to quiet hours`);
-      return null;
+    try {
+      const clock = new Intl.DateTimeFormat('en-GB', {
+        timeZone: options.timezone || 'UTC',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+      }).format(targetDate);
+      if (isQuietHours(clock, quietHoursSettings.start, quietHoursSettings.end)) {
+        log.info(`Fasting reminder ${id} suppressed due to quiet hours`);
+        return null;
+      }
+    } catch {
+      log.warn(`Invalid timezone for fasting reminder: ${options.timezone}`);
     }
   }
 

@@ -29,15 +29,19 @@ export function resolveNotificationRoute(data?: NotificationDeepLinkData): strin
   )
     return '/(tabs)/today';
 
-  // Explicit URL provided in payload
+  // Explicit URL provided in payload (strict allowlist prevents arbitrary deep-link navigation).
   if (data.url && typeof data.url === 'string') {
-    if (data.url.startsWith('/(tabs)/')) return data.url;
-    if (data.url === '/room') return '/(tabs)/room';
-    if (data.url === '/today') return '/(tabs)/today';
-    if (data.url === '/progress') return '/(tabs)/progress';
-    if (data.url === '/me') return '/(tabs)/me';
-    if (data.url === '/log') return '/(tabs)/log';
-    return data.url;
+    const clean = data.url.trim();
+    if (clean === '/room' || clean === '/(tabs)/room') return '/(tabs)/room';
+    if (clean === '/today' || clean === '/(tabs)/today') return '/(tabs)/today';
+    if (clean === '/progress' || clean === '/(tabs)/progress') return '/(tabs)/progress';
+    if (clean === '/me' || clean === '/(tabs)/me') return '/(tabs)/me';
+    if (clean === '/log' || clean === '/(tabs)/log') return '/(tabs)/log';
+    if (clean === '/chat' || clean === '/(tabs)/chat') return '/(tabs)/chat';
+    if (/^\/\(tabs\)\/(?:today|room|progress|me|log|chat)(?:\?[a-zA-Z0-9_=&%-]*)?$/.test(clean)) {
+      return clean;
+    }
+    return '/(tabs)/today';
   }
 
   // Type-based fallback mapping
@@ -89,6 +93,8 @@ export function handleNotificationResponse(response: Notifications.NotificationR
  * Initializes notification interaction listeners for deep linking.
  * Returns an unsubscribe cleanup function.
  */
+let lastHandledNotificationId: string | null = null;
+
 export function setupNotificationListeners(): () => void {
   if (
     Platform.OS === 'web' ||
@@ -98,12 +104,18 @@ export function setupNotificationListeners(): () => void {
   }
 
   try {
-    // 1. Check if app was opened via a notification response
-    Notifications.getLastNotificationResponseAsync().then((lastResponse) => {
-      if (lastResponse) {
-        handleNotificationResponse(lastResponse);
-      }
-    });
+    // 1. Check if app was opened via a notification response (deduped across remounts)
+    Notifications.getLastNotificationResponseAsync()
+      .then((lastResponse) => {
+        const id = lastResponse?.notification?.request?.identifier ?? null;
+        if (lastResponse && (!id || id !== lastHandledNotificationId)) {
+          lastHandledNotificationId = id;
+          handleNotificationResponse(lastResponse);
+        }
+      })
+      .catch((err) => {
+        log.warn(`Failed to read last notification response: ${err}`);
+      });
 
     // 2. Listen for interactions while app is active or in background
     const subscription = Notifications.addNotificationResponseReceivedListener(

@@ -1,4 +1,5 @@
 import { getWeeklyRateCap, isBmiTooLowForCut } from './targets';
+import { getLocalDayBounds } from './localDay';
 import type { ChallengeSummary } from './challengeTypes';
 
 export const CHALLENGE_FORMATS = [
@@ -117,31 +118,9 @@ export function challengeDateDiff(first: string, second: string): number {
     (Date.parse(`${second}T00:00:00Z`) - Date.parse(`${first}T00:00:00Z`)) / 86400000,
   );
 }
-/** Resolve local midnight iteratively; elapsed-time arithmetic would break at DST boundaries. */
+/** Resolve local midnight safely across DST spring-forward/fall-back boundaries. */
 export function challengeMidnight(date: string, zone: string): number {
-  const nominal = Date.parse(`${date}T00:00:00Z`);
-  let guess = nominal;
-  for (let iteration = 0; iteration < 4; iteration++) {
-    const parts = Object.fromEntries(
-      new Intl.DateTimeFormat('en-CA', {
-        timeZone: zone,
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-        hourCycle: 'h23',
-      })
-        .formatToParts(new Date(guess))
-        .map((p) => [p.type, p.value]),
-    );
-    const rendered = Date.parse(
-      `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}Z`,
-    );
-    guess += nominal - rendered;
-  }
-  return guess;
+  return getLocalDayBounds(date, zone).start.getTime();
 }
 export function personalChallengeTarget(
   history: number[],
@@ -255,8 +234,8 @@ export function evaluateChallengeDays(input: {
                 : date < today || !percent
                   ? 'pending'
                   : 'partial';
-    if (status === 'miss' && input.covered?.includes(date)) status = 'covered';
-    if (status === 'miss' && shieldBalance > 0) {
+    if (!frozen && status === 'miss' && input.covered?.includes(date)) status = 'covered';
+    if (!frozen && status === 'miss' && shieldBalance > 0) {
       status = 'shield';
       shieldBalance--;
     }

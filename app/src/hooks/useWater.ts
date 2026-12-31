@@ -61,21 +61,10 @@ export function useWater(date?: string): UseWaterResult {
         setLoading(false);
       }
       await loadAccountTable(db, 'water_logs', effectiveUserId, { allowCacheFallback: true });
-      let [fetchedLogs, sum] = await Promise.all([
+      const [fetchedLogs, sum] = await Promise.all([
         getWaterLogsForDate(db, effectiveUserId, localDate),
         getWaterTotalForDate(db, effectiveUserId, localDate),
       ]);
-
-      if (fetchedLogs.length === 0 && effectiveUserId !== 'guest-user') {
-        const [guestLogs, guestSum] = await Promise.all([
-          getWaterLogsForDate(db, 'guest-user', localDate),
-          getWaterTotalForDate(db, 'guest-user', localDate),
-        ]);
-        if (guestLogs.length > 0) {
-          fetchedLogs = guestLogs;
-          sum = guestSum;
-        }
-      }
 
       setLogs(fetchedLogs);
       setTotalMl(sum);

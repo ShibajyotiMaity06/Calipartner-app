@@ -32,16 +32,16 @@ function NativeOpeningVideo({ onFinished }: OpeningVideoSplashProps) {
     p.loop = false;
     p.muted = true;
     p.volume = 0;
-    try {
-      p.play();
-    } catch {
-      finish();
-    }
   });
 
   useEffect(() => {
     player.muted = true;
     player.volume = 0;
+    try {
+      player.play();
+    } catch {
+      finish();
+    }
     const endSub = player.addListener('playToEnd', finish);
     const statusSub = player.addListener('statusChange', ({ status }) => {
       if (status === 'error') finish();

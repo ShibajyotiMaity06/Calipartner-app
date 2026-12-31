@@ -124,7 +124,7 @@ function NativeMicButton({
     return () => {
       clearTimer();
       try {
-        if (recorder.isRecording) void recorder.stop();
+        if (recorder.isRecording) void Promise.resolve(recorder.stop()).catch(() => {});
       } catch {
         // Ignore cleanup errors
       }
@@ -745,11 +745,17 @@ export function HomeCommandBarV1({
             setConsentOpen(false);
           }}
           onAccept={async () => {
-            await acceptAiProcessingConsent(getSupabase() as unknown as SupabaseFunctionsClient);
-            setConsentOpen(false);
-            const action = pendingActionRef.current;
-            pendingActionRef.current = null;
-            if (action) await action();
+            try {
+              await acceptAiProcessingConsent(getSupabase() as unknown as SupabaseFunctionsClient);
+              setConsentOpen(false);
+              const action = pendingActionRef.current;
+              pendingActionRef.current = null;
+              if (action) await action();
+            } catch {
+              setConsentOpen(false);
+              pendingActionRef.current = null;
+              setErrorMessage(t('quickNoteV1.saveError'));
+            }
           }}
         />
       ) : null}

@@ -139,7 +139,7 @@ export default function TabsLayout() {
   return (
     <View style={styles.root}>
       {isOnline === false && (activeTabRoute === 'room' || activeTabRoute === 'chat') && (
-        <View style={styles.offlineBanner}>
+        <View style={[styles.offlineBanner, { paddingTop: insets.top + v1Space.sm }]}>
           <OfflineRefreshPill testID="offline-read-banner" />
         </View>
       )}
@@ -181,7 +181,7 @@ export default function TabsLayout() {
               onLogLongPress={() => closeBrowserModalsThen(() => setQuickAddOpen(true))}
               logAccessibilityLabel={t('feed.openLog')}
               logTestID="tab-log"
-              bottomOffset={Math.max(v1Layout.floatingBottomOffset, insets.bottom)}
+              bottomOffset={insets.bottom + v1Layout.floatingBottomOffset}
               badges={{
                 today: badges.today,
                 room: badges.room,
@@ -217,7 +217,7 @@ export default function TabsLayout() {
 
       <QuickAddOverlayV1
         visible={quickAddOpen}
-        bottomOffset={Math.max(v1Layout.floatingBottomOffset, insets.bottom)}
+        bottomOffset={insets.bottom + v1Layout.floatingBottomOffset}
         onClose={() => setQuickAddOpen(false)}
         onSelectAction={handleQuickAddSelect}
       />
@@ -227,7 +227,7 @@ export default function TabsLayout() {
           tourStep !== null && isTodayRoute && !isFullScreenFlow && !logSheetOpen && !quickAddOpen
         }
         stepIndex={tourStep ?? 0}
-        bottomOffset={Math.max(v1Layout.floatingBottomOffset, insets.bottom)}
+        bottomOffset={insets.bottom + v1Layout.floatingBottomOffset}
         topInset={insets.top}
         userInitial={profile?.nickname || profile?.username || 'Y'}
         onNext={advanceTour}

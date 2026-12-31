@@ -13,7 +13,14 @@ export function createSessionStorage(sessionKey: string, storage: Storage = secu
     async getItem(key: string): Promise<string | null> {
       const value = await storage.getItem(key);
       if (key !== sessionKey || !value) return value;
-      const session = JSON.parse(value) as Session;
+      let session: Session;
+      try {
+        session = JSON.parse(value) as Session;
+      } catch {
+        await storage.removeItem(sessionKey).catch(() => {});
+        await storage.removeItem(lastOnlineKey).catch(() => {});
+        return null;
+      }
       const saved = await storage.getItem(lastOnlineKey);
       const lastOnline = saved
         ? Number(saved)
@@ -47,6 +54,10 @@ export async function readOfflineSession(
 ): Promise<Session | null> {
   const value = await storage.getItem(sessionKey);
   if (!value) return null;
-  const session = JSON.parse(value) as Session;
-  return session.user?.id && session.refresh_token ? session : null;
+  try {
+    const session = JSON.parse(value) as Session;
+    return session?.user?.id && session.refresh_token ? session : null;
+  } catch {
+    return null;
+  }
 }

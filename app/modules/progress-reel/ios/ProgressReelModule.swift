@@ -17,14 +17,17 @@ public final class ProgressReelModule: Module {
       else { throw ReelError.invalidPhoto }
       let root = docs.appendingPathComponent("progress-photos").resolvingSymlinksInPath().path + "/"
       let files = try uris.map { uri -> URL in
-        guard let file = URL(string: uri)?.resolvingSymlinksInPath(), file.isFileURL,
-              file.path.hasPrefix(root) else { throw ReelError.invalidPhoto }
+        let parsed = URL(string: uri) ?? URL(fileURLWithPath: uri.replacingOccurrences(of: "file://", with: ""))
+        let file = parsed.resolvingSymlinksInPath()
+        guard file.isFileURL, file.path.hasPrefix(root) else { throw ReelError.invalidPhoto }
         return file
       }
       guard Set(files.map { $0.deletingLastPathComponent().path }).count == 1 else { throw ReelError.invalidPhoto }
       let output = cache.appendingPathComponent(UUID().uuidString + ".mp4")
+      var activeWriter: AVAssetWriter?
       do {
         let writer = try AVAssetWriter(outputURL: output, fileType: .mp4)
+        activeWriter = writer
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
           AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: width, AVVideoHeightKey: height
         ])
@@ -54,6 +57,9 @@ public final class ProgressReelModule: Module {
         guard writer.status == .completed else { throw ReelError.encoding }
         return output.absoluteString
       } catch {
+        if let activeWriter, activeWriter.status == .writing {
+          activeWriter.cancelWriting()
+        }
         try? FileManager.default.removeItem(at: output)
         throw error
       }

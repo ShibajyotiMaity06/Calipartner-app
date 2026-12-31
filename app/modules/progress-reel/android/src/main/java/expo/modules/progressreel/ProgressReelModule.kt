@@ -52,8 +52,10 @@ class ProgressReelModule : Module() {
       else -> 0f
     }
     val swapped = rotation == 90f || rotation == 270f
-    val scale = min(WIDTH.toFloat() / (if (swapped) photo.height else photo.width),
-      HEIGHT.toFloat() / (if (swapped) photo.width else photo.height))
+    val srcWidth = if (swapped) photo.height else photo.width
+    val srcHeight = if (swapped) photo.width else photo.height
+    require(srcWidth > 0 && srcHeight > 0)
+    val scale = min(WIDTH.toFloat() / srcWidth, HEIGHT.toFloat() / srcHeight)
     val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     canvas.drawColor(Color.BLACK)
@@ -116,9 +118,12 @@ class ProgressReelModule : Module() {
       setInteger(MediaFormat.KEY_FRAME_RATE, RATE)
       setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
     }
-    val muxer = MediaMuxer(output.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
-    val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+    var muxer: MediaMuxer? = null
+    var codec: MediaCodec? = null
+    var muxerStarted = false
     try {
+      muxer = MediaMuxer(output.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+      codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
       codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
       codec.start()
       val info = MediaCodec.BufferInfo()
@@ -133,31 +138,41 @@ class ProgressReelModule : Module() {
         if (input >= 0) {
           stalls = 0
           val eos = n == total
+          var inputSize = 0
           if (!eos) {
             if (n % frames == 0) render(files[n / frames], labels[n / frames], pixels)
-            fill(requireNotNull(codec.getInputImage(input)), pixels)
+            val inputImage = requireNotNull(codec.getInputImage(input))
+            fill(inputImage, pixels)
+            inputSize = minOf(
+              WIDTH * HEIGHT * 3 / 2,
+              codec.getInputBuffer(input)?.capacity() ?: (WIDTH * HEIGHT * 3 / 2)
+            )
           }
-          codec.queueInputBuffer(input, 0, if (eos) 0 else WIDTH * HEIGHT * 3 / 2,
+          codec.queueInputBuffer(input, 0, inputSize,
             n * 1000000L / RATE, if (eos) MediaCodec.BUFFER_FLAG_END_OF_STREAM else 0)
           n++
         }
         val index = codec.dequeueOutputBuffer(info, 10000L)
         if (index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-          track = muxer.addTrack(codec.outputFormat)
-          muxer.start()
+          if (track == -1) {
+            track = muxer.addTrack(codec.outputFormat)
+            muxer.start()
+            muxerStarted = true
+          }
         } else if (index >= 0) {
           stalls = 0
-          if (info.size > 0 && (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
+          if (track >= 0 && info.size > 0 && (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
             muxer.writeSampleData(track, requireNotNull(codec.getOutputBuffer(index)), info)
           }
           codec.releaseOutputBuffer(index, false)
           if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) break
         }
       }
-      muxer.stop()
+      if (muxerStarted) muxer.stop()
     } finally {
-      codec.release()
-      muxer.release()
+      try { codec?.stop() } catch (_: Throwable) {}
+      try { codec?.release() } catch (_: Throwable) {}
+      try { muxer?.release() } catch (_: Throwable) {}
     }
   }
 }

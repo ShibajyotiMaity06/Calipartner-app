@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AppState } from 'react-native';
+import { AppState, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { colors } from '@calipartner/ui/v1/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
 import { getSupabase } from '@/lib/supabase';
@@ -82,7 +84,18 @@ export function AccountDataResetGate({ children }: { children: ReactNode }) {
   // then removing it for reset verification loses browser checkout return routes.
   if (isLoading) return <LaunchBackground />;
   if (!user || isOnline === false) return <>{children}</>;
-  if (error) return <ErrorState onRetry={retry} />;
+  if (error) {
+    return (
+      <SafeAreaView
+        edges={['top', 'bottom', 'left', 'right']}
+        style={{ flex: 1, justifyContent: 'center', backgroundColor: colors.bg0 }}
+      >
+        <View style={{ flex: 1, justifyContent: 'center' }}>
+          <ErrorState onRetry={retry} />
+        </View>
+      </SafeAreaView>
+    );
+  }
   if (readyUserId !== userId || resetting) return <LaunchBackground />;
   return <>{children}</>;
 }

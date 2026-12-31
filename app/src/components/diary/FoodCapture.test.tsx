@@ -36,6 +36,7 @@ vi.mock('@calipartner/ui/v1', async () => {
     PlusIcon: 'PlusIcon',
     PrimaryButton: (props: Record<string, unknown>) => React.createElement('Button', props),
     SearchIcon: 'SearchIcon',
+    UtensilsIcon: 'UtensilsIcon',
     Segmented: (props: Record<string, unknown>) => React.createElement('Segmented', props),
     Text: ({ children, ...rest }: Record<string, unknown>) =>
       React.createElement('Text', rest, children as React.ReactNode),

@@ -25,6 +25,7 @@ import {
   PlusIcon,
   PrimaryButton,
   SearchIcon,
+  UtensilsIcon,
   Text,
   borders,
   colors,
@@ -774,7 +775,7 @@ export function FoodLogModal({
             {activeTab === 'myMeals' ? (
               <MyMealsView
                 selection={selection}
-                section={defaultSection}
+                section={targetSection}
                 localDate={localDate}
                 onLogged={onLogged}
               />
@@ -859,7 +860,7 @@ export function FoodLogModal({
               <View style={styles.bodyFlex}>
                 <RecipeBrowseView
                   hideFavoritesShortcut
-                  initialMealSection={defaultSection}
+                  initialMealSection={targetSection}
                   localDate={localDate}
                   onRecipeLogged={() => {
                     onLogged?.();
@@ -877,6 +878,16 @@ export function FoodLogModal({
                 </View>
               ) : filteredSearchResults.length === 0 ? (
                 <View style={styles.emptySearch}>
+                  {verifiedOnly && searchResults.length > 0 ? (
+                    <View style={styles.resultsHeaderRow}>
+                      <Chip
+                        label={t('homeV1.verifiedOnly')}
+                        selected={verifiedOnly}
+                        onPress={() => setVerifiedOnly(false)}
+                        testID="toggle-verified-only"
+                      />
+                    </View>
+                  ) : null}
                   <Text variant="rowTitle" color="textHi">
                     {t('foodLog.noResultsTitle')}
                   </Text>
@@ -1116,7 +1127,7 @@ export function FoodLogModal({
               onPress={() => setActiveTab('recipes')}
               style={styles.methodChip}
             >
-              <BarcodeIcon size={14} color={colors.textLo} />
+              <UtensilsIcon size={14} color={colors.textLo} />
               <Text variant="micro" color="textLo">
                 {t('foodLog.tabs.recipes')}
               </Text>
@@ -1211,7 +1222,7 @@ export function FoodLogModal({
           {showDescribe ? (
             <DescribeMealModal
               visible
-              section={defaultSection}
+              section={targetSection}
               localDate={localDate}
               onClose={() => setShowDescribe(false)}
               onLogged={onLogged}
@@ -1221,7 +1232,7 @@ export function FoodLogModal({
           {showBarcodeScanner ? (
             <BarcodeScannerModal
               visible={showBarcodeScanner}
-              defaultSection={defaultSection}
+              defaultSection={targetSection}
               onSwitchToPhoto={() => {
                 setShowBarcodeScanner(false);
                 void handleStartPhotoScan();
@@ -1282,7 +1293,7 @@ export function FoodLogModal({
           {showPhotoCamera ? (
             <FoodPhotoCameraModal
               visible={showPhotoCamera}
-              defaultSection={defaultSection}
+              defaultSection={targetSection}
               onSwitchToBarcode={() => {
                 setShowPhotoCamera(false);
                 setShowBarcodeScanner(true);
@@ -1340,7 +1351,7 @@ export function FoodLogModal({
               visible={showResultsEditor}
               imageUri={lastPhotoUri}
               initialCandidates={photoResults}
-              defaultSection={defaultSection}
+              defaultSection={targetSection}
               localDate={localDate}
               onClose={returnToPhotoCamera}
               onRetakePhoto={() => {

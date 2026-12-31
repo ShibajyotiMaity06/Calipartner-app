@@ -44,6 +44,9 @@ function AppInitializationGate({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let active = true;
+    const timeout = setTimeout(() => {
+      if (active) setSplashDone((prev) => (prev === null ? true : prev));
+    }, 2500);
     void secureStoreAdapter
       .getItem(OPENING_SPLASH_SEEN_KEY)
       .then((seen) => {
@@ -55,13 +58,16 @@ function AppInitializationGate({ children }: { children: React.ReactNode }) {
       });
     return () => {
       active = false;
+      clearTimeout(timeout);
     };
   }, []);
 
   const init = useCallback(() => {
     setInitError(false);
-    hideSplashScreen().catch(() => {});
     void initAnalytics();
+    const splashFallback = setTimeout(() => {
+      hideSplashScreen().catch(() => {});
+    }, 4000);
     Promise.all([getDb(), loadAppFonts()])
       .then(([, fontsReady]) => {
         if (!fontsReady) throw new Error('Font loading failed');
@@ -71,6 +77,7 @@ function AppInitializationGate({ children }: { children: React.ReactNode }) {
         setInitError(true);
       })
       .finally(() => {
+        clearTimeout(splashFallback);
         hideSplashScreen().catch(() => {});
       });
   }, []);
@@ -203,15 +210,6 @@ export default function RootLayout() {
         };
         style.id = 'ionicons-web-font';
         style.textContent = `
-          @font-face {
-            font-family: 'ionicons';
-            src: url('https://cdn.jsdelivr.net/npm/@expo/vector-icons@14.0.0/build/vendor/react-native-vector-icons/Fonts/Ionicons.ttf') format('truetype');
-          }
-          @font-face {
-            font-family: 'Ionicons';
-            src: url('https://cdn.jsdelivr.net/npm/@expo/vector-icons@14.0.0/build/vendor/react-native-vector-icons/Fonts/Ionicons.ttf') format('truetype');
-          }
-
           :root, html, body, #root {
             background-color: ${dark.bg0};
             color-scheme: dark;

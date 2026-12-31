@@ -580,10 +580,14 @@ export function scalePlanMeal(meal: PlanMeal, factor: number): Omit<PlanMeal, 'a
   const measured = (value: string) => {
     let changed = false;
     const result = value.replace(
-      /(\d+(?:\.\d+)?)\s*((?:(?:small|medium|large|whole|cooked|raw)\s+)?(?:kg|grams?|g|ml|litres?|liters?|l|tablespoons?|teaspoons?|tbsp|tsp|cups?|bowls?|servings?|pieces?|slices?|eggs?))\b/gi,
-      (_match, amount: string, unit: string) => {
+      /(?:(\d+)\s+)?(\d+(?:\.\d+)?)(?:\/(\d+))?\s*((?:(?:small|medium|large|whole|cooked|raw)\s+)?(?:kg|grams?|g|ml|litres?|liters?|l|tablespoons?|teaspoons?|tbsp|tsp|cups?|bowls?|servings?|pieces?|slices?|eggs?))\b/gi,
+      (match, whole: string | undefined, num: string, den: string | undefined, unit: string) => {
+        const denom = den ? Number(den) : 1;
+        if (den && (!Number.isFinite(denom) || denom <= 0)) return match;
+        const base = (whole ? Number(whole) : 0) + Number(num) / denom;
+        if (!Number.isFinite(base)) return match;
         changed = true;
-        return `${Math.round(Number(amount) * factor * 100) / 100} ${unit}`;
+        return `${Math.round(base * factor * 100) / 100} ${unit}`;
       },
     );
     return changed ? result : `${multiplier} × (${value})`;

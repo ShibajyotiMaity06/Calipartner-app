@@ -48,7 +48,8 @@ export function ftInToCm(feet: number, inches: number = 0): number {
  * Converts centimeters to feet and rounded inches.
  */
 export function cmToFtIn(cm: number): { feet: number; inches: number } {
-  const totalInches = Math.round(cm / CM_PER_INCH);
+  const safeCm = Number.isFinite(cm) && cm > 0 ? cm : 0;
+  const totalInches = Math.round(safeCm / CM_PER_INCH);
   const feet = Math.floor(totalInches / INCHES_PER_FOOT);
   const inches = totalInches % INCHES_PER_FOOT;
   return { feet, inches };
