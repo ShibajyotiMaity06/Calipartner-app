@@ -3,6 +3,19 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 vi.mock('@/components/HeaderActions', () => ({ HeaderActions: 'HeaderActions' }));
 vi.mock('./EditSquadName', () => ({ EditSquadName: 'EditSquadName' }));
+vi.mock('@/components/companions/Companion', () => ({ Companion: 'Companion' }));
+vi.mock('@/components/progress/ChallengesView', () => ({ ChallengesView: 'ChallengesView' }));
+vi.mock('@/components/people/v1/SquadBrowseV1', () => ({
+  SquadBrowseViewV1: 'SquadBrowseViewV1',
+  SquadJoinRequestsSheetV1: () => null,
+}));
+vi.mock('@/components/rooms/SquadCalendarPickerModal', () => ({
+  SquadCalendarPickerModal: () => null,
+}));
+vi.mock('@/services/squadRedesignService', () => ({
+  fetchSquadDailyMatrix: vi.fn().mockRejectedValue(new Error('fallback')),
+  formatShortDateLabel: (d: string) => d,
+}));
 const state = vi.hoisted(() => ({
   paid: false,
   count: 2,
@@ -17,17 +30,20 @@ const state = vi.hoisted(() => ({
   back: undefined as (() => boolean) | undefined,
 }));
 vi.mock('react-native', () => ({
+  View: 'View',
   AppState: {
     get currentState() {
       return state.appState;
     },
+    addEventListener: () => ({ remove: vi.fn() }),
   },
-  View: 'View',
   Pressable: 'Pressable',
   ScrollView: 'ScrollView',
   SafeAreaView: 'SafeAreaView',
   RefreshControl: 'RefreshControl',
   NativeModules: {},
+  Modal: ({ visible, children }: { visible?: boolean; children?: React.ReactNode }) =>
+    visible ? <>{children}</> : null,
   Platform: { OS: 'web', select: (x: any) => x?.default ?? x?.web },
   useWindowDimensions: () => ({ fontScale: 1 }),
   StyleSheet: { create: (s: unknown) => s, hairlineWidth: 1 },
@@ -66,6 +82,7 @@ vi.mock('@calipartner/ui/v1', () => ({
   }) => (visible ? <div data-testid={testID}>{children}</div> : null),
   ArrowRightIcon: 'ArrowRightIcon',
   BellIcon: 'BellIcon',
+  ChartBarIcon: 'ChartBarIcon',
   ChatBubbleIcon: 'ChatBubbleIcon',
   CheckIcon: 'CheckIcon',
   ChevronDownIcon: 'ChevronDownIcon',
@@ -74,6 +91,8 @@ vi.mock('@calipartner/ui/v1', () => ({
   CloseIcon: 'CloseIcon',
   DropletIcon: 'DropletIcon',
   DumbbellIcon: 'DumbbellIcon',
+  FlameIcon: 'FlameIcon',
+  HistoryClockIcon: 'HistoryClockIcon',
   InfoCircleIcon: 'InfoCircleIcon',
   LockIcon: 'LockIcon',
   PauseIcon: 'PauseIcon',
@@ -299,75 +318,68 @@ const rows = () =>
     (node) =>
       typeof node.props.testID === 'string' && node.props.testID.startsWith('squad-member-'),
   );
-it('shows both people for a Free pair and opens Squad chat without a subscription', async () => {
+const matrixMembers = () =>
+  tree.root.findAll(
+    (node) =>
+      typeof node.props.testID === 'string' && node.props.testID.startsWith('squad-matrix-member-'),
+  );
+it('shows both people in Today’s Activity matrix for a Free pair and opens Squad chat without a subscription', async () => {
   await act(async () => {
     tree = create(<RoomScreen />);
   });
-  expect(rows()).toHaveLength(2);
+  expect(matrixMembers()).toHaveLength(2);
   expect(
     tree.root.findAll((node) => /check-in|nudge|select-all/.test(node.props.testID ?? '')),
   ).toHaveLength(0);
-  await act(async () =>
-    tree.root.findByType('RoomHeader' as React.ElementType).props.onSelectSegment('chat'),
-  );
+  await act(async () => tree.root.findByProps({ testID: 'btn-squad-quick-chat' }).props.onPress());
   expect(tree.root.findAllByType('ChatView' as React.ElementType)).toHaveLength(1);
   expect(tree.root.findByType('ChatView' as React.ElementType).props.roomId).toBe('room');
 });
-it('shows only the top three on Overview and all 20 on Leaderboard without a paid gate', async () => {
+it('shows all 20 members in Today’s Activity matrix and on Leaderboard without a paid gate', async () => {
   state.count = 20;
   await act(async () => {
     tree = create(<RoomScreen />);
   });
-  expect(rows()).toHaveLength(3);
-  expect(tree.root.findAllByProps({ testID: 'open-full-leaderboard' })).toHaveLength(0);
+  expect(matrixMembers()).toHaveLength(20);
   await act(async () =>
-    tree.root.findByType('RoomHeader' as React.ElementType).props.onSelectSegment('progress'),
+    tree.root.findByProps({ testID: 'btn-squad-quick-leaderboard' }).props.onPress(),
   );
   expect(rows()).toHaveLength(20);
   await act(async () => rows()[19]!.props.onPress());
   expect(tree.root.findAllByProps({ testID: 'squad-member-sheet' })).toHaveLength(1);
-  expect(state.push).not.toHaveBeenCalledWith(expect.stringContaining('/squad/person'));
 });
-it('allows either of exactly two comparison slots to select another member', async () => {
+it('opens History Hub and switches between My Squad and Discover tabs', async () => {
   state.count = 3;
   await act(async () => {
     tree = create(<RoomScreen />);
   });
-  await act(async () => tree.root.findByProps({ testID: 'compare-choose-left' }).props.onPress());
-  const menu = tree.root.findByProps({ testID: 'compare-members-left' });
-  expect(menu.findAllByProps({ testID: 'compare-member-peer1' })).toHaveLength(0);
-  await act(async () => menu.findByProps({ testID: 'compare-member-peer2' }).props.onPress());
-  expect(tree.root.findAllByProps({ testID: 'compare-members-left' })).toHaveLength(0);
   await act(async () =>
-    tree.root.findByProps({ testID: 'open-two-person-compare' }).props.onPress(),
+    tree.root.findByProps({ testID: 'btn-squad-quick-history' }).props.onPress(),
   );
-  expect(state.push).toHaveBeenLastCalledWith('/squad/compare?room=room&left=peer2&right=peer1');
+  expect(state.push).toHaveBeenLastCalledWith('/squad/history?room=room');
+  await act(async () => tree.root.findByProps({ testID: 'squad-tab-discover' }).props.onPress());
+  expect(tree.root.findAllByType('SquadBrowseViewV1' as React.ElementType)).toHaveLength(1);
 });
-it('opens the Squad Member sheet when tapping a member on Today without leaving the tab', async () => {
+it('opens the Partner Profile screen when tapping a member in Today’s Activity matrix', async () => {
   state.count = 3;
   await act(async () => {
     tree = create(<RoomScreen />);
   });
-  await act(async () => tree.root.findByProps({ testID: 'squad-member-peer2' }).props.onPress());
-  expect(tree.root.findByProps({ testID: 'squad-member-sheet' })).toBeDefined();
-  expect(tree.root.findByType('MemberControls' as React.ElementType).props.id).toBe('peer2');
-  expect(
-    tree.root.findByType('MemberControls' as React.ElementType).props.onRemoveMember,
-  ).toBeTypeOf('function');
-  expect(tree.root.findByType('SquadVisibilityControls' as React.ElementType).props.roomId).toBe(
-    'room',
+  await act(async () =>
+    tree.root.findByProps({ testID: 'squad-matrix-member-peer2' }).props.onPress(),
   );
-  expect(tree.root.findByProps({ testID: 'member-sheet-steps-value' }).props.children).toBe(
-    '4,000 steps',
+  expect(state.push).toHaveBeenCalledWith(
+    expect.stringContaining('/squad/person?room=room&member=peer2'),
   );
-  expect(state.push).not.toHaveBeenCalled();
-  expect(state.navigate).not.toHaveBeenCalled();
 });
-it('opens the invite picker directly instead of sharing a code without a choice', async () => {
+it('opens the invite picker directly from Leaderboard instead of sharing a code without a choice', async () => {
   state.paid = true;
   await act(async () => {
     tree = create(<RoomScreen />);
   });
+  await act(async () =>
+    tree.root.findByProps({ testID: 'btn-squad-quick-leaderboard' }).props.onPress(),
+  );
   await act(async () => tree.root.findByProps({ testID: 'btn-squad-invite' }).props.onPress());
   const picker = tree.root.findByType('InviteUserModal' as React.ElementType);
   expect(picker.props.roomId).toBe('room');

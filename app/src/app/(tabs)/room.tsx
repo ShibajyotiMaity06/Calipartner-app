@@ -4,6 +4,8 @@ import {
   AppState,
   Share,
   BackHandler,
+  Modal,
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -16,11 +18,16 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { Button, Text, getTabBarHeight } from '@calipartner/ui';
 import {
-  Skeleton,
-  SkeletonCircle,
+  ChatBubbleIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  HistoryClockIcon,
   Text as V1Text,
+  TrophyIcon,
+  ChartBarIcon,
   borders as v1Borders,
   colors as v1Colors,
+  fonts as v1Fonts,
   layout as v1Layout,
   radius as v1Radius,
   space as v1Space,
@@ -73,7 +80,17 @@ import {
   SquadCharacterDetailSheetV1,
   SquadLevelUpModalV1,
 } from '@/components/rooms/SquadCompanionAndXpV1';
-import { SquadJoinRequestsSheetV1 } from '@/components/people/v1/SquadBrowseV1';
+import { SquadBrowseViewV1, SquadJoinRequestsSheetV1 } from '@/components/people/v1/SquadBrowseV1';
+import { SquadActivityMatrixCard } from '@/components/rooms/SquadActivityMatrixCard';
+import { SquadCalendarPickerModal } from '@/components/rooms/SquadCalendarPickerModal';
+import { ChallengesView } from '@/components/progress/ChallengesView';
+import { Companion } from '@/components/companions/Companion';
+import { useCurrentLocalDate } from '@/hooks/useCurrentLocalDate';
+import {
+  fetchSquadDailyMatrix,
+  type SquadDailyMatrix,
+  type SquadMatrixMember,
+} from '@/services/squadRedesignService';
 import { secureStoreAdapter } from '@/lib/secureStore';
 import {
   getSelectedSquadIdSync,
@@ -129,7 +146,13 @@ export default function RoomScreen() {
     sponsor,
   } = useSubscription();
   const { waterPulseCount } = useCompanion();
+  const { localDate: todayLocalDate } = useCurrentLocalDate();
   const [startingTrialInvite, setStartingTrialInvite] = useState(false);
+  const [squadTopTab, setSquadTopTab] = useState<'my_squad' | 'discover'>('my_squad');
+  const [matrixDate, setMatrixDate] = useState<string>(todayLocalDate);
+  const [matrixCalendarOpen, setMatrixCalendarOpen] = useState(false);
+  const [matrixData, setMatrixData] = useState<SquadDailyMatrix | null>(null);
+  const [challengesOpen, setChallengesOpen] = useState(false);
 
   const params = useLocalSearchParams<{
     room?: string;
@@ -422,6 +445,21 @@ export default function RoomScreen() {
   }, [activity, refreshSnapshot, requests, roomsHook, squad]);
 
   useEffect(() => {
+    if (!roomId || !visible || squadTopTab !== 'my_squad') return;
+    let active = true;
+    void fetchSquadDailyMatrix(roomId, matrixDate)
+      .then((res) => {
+        if (active) setMatrixData(res);
+      })
+      .catch(() => {
+        if (active) setMatrixData(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [roomId, visible, squadTopTab, matrixDate, squad.data?.members]);
+
+  useEffect(() => {
     if (!waiting) return;
     const timer = setInterval(() => {
       if (AppState.currentState === 'active') void refresh();
@@ -431,6 +469,41 @@ export default function RoomScreen() {
 
   const rawMembers = squad.data?.members;
   const members = useMemo(() => rawMembers ?? [], [rawMembers]);
+  const matrixMembers = useMemo<SquadMatrixMember[]>(() => {
+    if (matrixData?.room_id === roomId && matrixData.local_date === matrixDate) {
+      return matrixData.members;
+    }
+    return [...members]
+      .sort((a, b) => Number(Boolean(b.is_self)) - Number(Boolean(a.is_self)))
+      .map((m) => ({
+        user_id: m.user_id,
+        username: m.username,
+        display_name: m.nickname || m.username,
+        role: m.role,
+        is_self: Boolean(m.is_self),
+        avatar_url: m.avatar_url ?? null,
+        goal: m.goal ?? null,
+        weekly_rate_kg: null,
+        height_cm: m.height_cm ?? null,
+        weight_kg: m.weight_kg ?? null,
+        steps:
+          m.steps != null ? { value: Math.round(m.steps), target: m.targets?.steps ?? 8000 } : null,
+        workout: { completed: m.workout_today ? 1 : 0, total: 0 },
+        nutrition: {
+          calories: Math.round(m.calories ?? 0),
+          calorie_target: m.targets?.calories ?? 0,
+          protein: Math.round(m.protein ?? 0),
+          protein_target: m.targets?.protein ?? 0,
+          carbs: Math.round(m.carbs ?? 0),
+          carbs_target: m.targets?.carbs ?? 0,
+          fat: Math.round(m.fat ?? 0),
+          fat_target: m.targets?.fat ?? 0,
+          fiber: 0,
+        },
+        water:
+          m.water != null ? { ml: Math.round(m.water), target_ml: m.targets?.water ?? 2500 } : null,
+      }));
+  }, [matrixData, roomId, matrixDate, members]);
   const chatViewOptions = useMemo(
     () => ({
       userId: user?.id,
@@ -570,30 +643,9 @@ export default function RoomScreen() {
           }
         >
           {roomsHook.loading && !room ? (
-            <View style={localStyles.skeletonStack} testID="room-list-skeleton">
-              <View style={localStyles.skeletonCard}>
-                <View style={localStyles.skeletonHeroRow}>
-                  <SkeletonCircle size={56} />
-                  <View style={localStyles.skeletonLines}>
-                    <Skeleton width="55%" height={18} borderRadius={v1Radius.checkbox} />
-                    <Skeleton width="35%" height={12} borderRadius={v1Radius.checkbox} />
-                  </View>
-                </View>
-                <Skeleton width="100%" height={10} borderRadius={v1Radius.full} />
-              </View>
-              <View style={localStyles.skeletonCard}>
-                {[0, 1, 2].map((idx) => (
-                  <View key={idx} style={localStyles.skeletonMemberRow}>
-                    <SkeletonCircle size={40} />
-                    <View style={localStyles.skeletonLines}>
-                      <Skeleton width="48%" height={14} borderRadius={v1Radius.checkbox} />
-                      <Skeleton width="28%" height={10} borderRadius={v1Radius.checkbox} />
-                    </View>
-                    <Skeleton width={40} height={16} borderRadius={v1Radius.checkbox} />
-                  </View>
-                ))}
-              </View>
-            </View>
+            <V1Text variant="body" color="textLo">
+              {t('common.loading')}
+            </V1Text>
           ) : roomsHook.error && !room ? (
             <View style={localStyles.emptyStateCard}>
               {isOnline === false ? (
@@ -689,24 +741,9 @@ export default function RoomScreen() {
               )}
             </View>
           ) : squad.loading && !squad.data ? (
-            <View style={localStyles.skeletonStack} testID="squad-data-skeleton">
-              <View style={localStyles.skeletonCard}>
-                {[0, 1, 2].map((idx) => (
-                  <View key={idx} style={localStyles.skeletonMemberRow}>
-                    <SkeletonCircle size={40} />
-                    <View style={localStyles.skeletonLines}>
-                      <Skeleton width="52%" height={14} borderRadius={v1Radius.checkbox} />
-                      <Skeleton width="32%" height={10} borderRadius={v1Radius.checkbox} />
-                    </View>
-                    <Skeleton width={42} height={16} borderRadius={v1Radius.checkbox} />
-                  </View>
-                ))}
-              </View>
-              <View style={localStyles.skeletonCard}>
-                <Skeleton width="40%" height={12} borderRadius={v1Radius.checkbox} />
-                <Skeleton width="100%" height={68} borderRadius={v1Radius.chip} />
-              </View>
-            </View>
+            <V1Text variant="body" color="textLo">
+              {t('common.loading')}
+            </V1Text>
           ) : segment === 'progress' ? (
             <View style={localStyles.stack}>
               <SquadLeaderboardV1
@@ -729,80 +766,163 @@ export default function RoomScreen() {
                   <OfflineRefreshPill testID="room-offline-pill" />
                 </View>
               ) : null}
-              <SquadCharacterCardV1
-                companionId={room.companion_id ?? 'ember'}
-                companionName={room.companion_name}
-                companionState={(() => {
-                  if (waterPulseCount > 0) return 'water';
-                  const kind = activity.data?.[0]?.kind;
-                  if (kind === 'water_goal') return 'water';
-                  if (kind === 'workout') return 'run';
-                  if (kind === 'meal_logged' || kind === 'member_joined') return 'steps';
-                  return 'idle';
-                })()}
-                xpTotal={room.xp_total ?? 0}
-                level={room.level ?? 1}
-                streakDays={room.squad_streak_days ?? 0}
-                onPress={() => setShowCharDetail(true)}
-              />
 
-              <SquadTrialCardV1
-                room={room}
-                isOwner={room.role === 'host'}
-                onGoPro={() => {
-                  setTakeoverTarget({ roomId: room.id, name: room.name });
-                  setModal('paywall');
-                }}
-                onTransfer={() => setModal('transfer')}
-              />
+              {/* Top Segmented Toggle: My Squad | Discover */}
+              <View style={localStyles.topSegment}>
+                <Pressable
+                  onPress={() => setSquadTopTab('my_squad')}
+                  style={[
+                    localStyles.topSegmentBtn,
+                    squadTopTab === 'my_squad' ? localStyles.topSegmentBtnActive : null,
+                  ]}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: squadTopTab === 'my_squad' }}
+                  testID="squad-tab-my-squad"
+                >
+                  <V1Text
+                    variant="label"
+                    color={squadTopTab === 'my_squad' ? 'onBrand' : 'textMid'}
+                    style={localStyles.topSegmentText}
+                  >
+                    My Squad
+                  </V1Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => setSquadTopTab('discover')}
+                  style={[
+                    localStyles.topSegmentBtn,
+                    squadTopTab === 'discover' ? localStyles.topSegmentBtnActive : null,
+                  ]}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: squadTopTab === 'discover' }}
+                  testID="squad-tab-discover"
+                >
+                  <V1Text
+                    variant="label"
+                    color={squadTopTab === 'discover' ? 'onBrand' : 'textMid'}
+                    style={localStyles.topSegmentText}
+                  >
+                    Discover
+                  </V1Text>
+                </Pressable>
+              </View>
 
-              <SquadChatCardV1
-                latestMessage={squad.data?.latest_message}
-                unreadCount={canChat ? preview.unreadCount : 0}
-                onPress={() => selectSegment('chat')}
-              />
+              {squadTopTab === 'discover' ? (
+                <SquadBrowseViewV1 onSquadJoined={() => void refresh()} />
+              ) : (
+                <>
+                  {/* Selected Squad Switcher Card (preserves multi-squad dropdown) */}
+                  <Pressable
+                    onPress={() => setModal('switcher')}
+                    style={localStyles.squadCard}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Switch squad. Currently ${room.name}`}
+                    testID="btn-squad-switcher-card"
+                  >
+                    <View style={localStyles.squadMascotWrap}>
+                      <Companion
+                        character={room.companion_id ?? 'ember'}
+                        state={waterPulseCount > 0 ? 'water' : 'idle'}
+                        size={44}
+                        showPosterOnly
+                      />
+                    </View>
+                    <View style={localStyles.flex}>
+                      <V1Text
+                        variant="titleS"
+                        color="textHi"
+                        numberOfLines={1}
+                        style={localStyles.squadCardName}
+                      >
+                        {room.name}
+                      </V1Text>
+                      <V1Text variant="micro" color="textLo" tabular>
+                        {`${room.member_count} ${room.member_count === 1 ? 'member' : 'members'}`}
+                      </V1Text>
+                    </View>
+                    <ChevronRightIcon size={18} color={v1Colors.textMid} />
+                  </Pressable>
 
-              <SquadLeaderboardV1
-                members={members}
-                limit={members.length <= 5 ? undefined : 3}
-                onPressMember={(member) => setActiveMemberSheet(member)}
-                onInvite={() => setModal('invite')}
-                onShareCode={() => {
-                  void setStringAsync(room.code).catch(() => undefined);
-                  void Share.share({
-                    message: t('squadV1.shareInvite', { name: room.name, code: room.code }),
-                  }).catch(() => undefined);
-                }}
-              />
+                  {/* Today's Activity Comparison Matrix */}
+                  <SquadActivityMatrixCard
+                    localDate={matrixDate}
+                    members={matrixMembers}
+                    onPressDate={() => setMatrixCalendarOpen(true)}
+                    onPressMember={(member) => {
+                      router.push(
+                        `/squad/person?room=${encodeURIComponent(room.id)}&member=${encodeURIComponent(member.user_id)}&date=${encodeURIComponent(matrixDate)}` as Href,
+                      );
+                    }}
+                  />
 
-              {left && right ? (
-                <SquadCompareCardV1
-                  left={left}
-                  right={right}
-                  members={members}
-                  openSide={picker}
-                  onToggleSide={(side) => setPicker((curr) => (curr === side ? null : side))}
-                  onSelectSide={(side, id) => {
-                    setLeftId(side === 'left' ? id : left.user_id);
-                    setRightId(side === 'right' ? id : right.user_id);
-                    setPicker(null);
-                  }}
-                  onSwap={() => {
-                    const prevLeft = left.user_id;
-                    const prevRight = right.user_id;
-                    setLeftId(prevRight);
-                    setRightId(prevLeft);
-                  }}
-                  onCompare={() => openComparePair(left.user_id, right.user_id)}
-                />
-              ) : null}
+                  {/* 4 Bottom Quick-Action Tiles */}
+                  <View style={localStyles.quickRow}>
+                    <Pressable
+                      onPress={() =>
+                        router.push(`/squad/history?room=${encodeURIComponent(room.id)}` as Href)
+                      }
+                      style={localStyles.quickTile}
+                      accessibilityRole="button"
+                      accessibilityLabel="History"
+                      testID="btn-squad-quick-history"
+                    >
+                      <HistoryClockIcon size={20} color={v1Colors.apricot} />
+                      <V1Text variant="micro" color="textHi" style={localStyles.quickLabel}>
+                        History
+                      </V1Text>
+                    </Pressable>
 
-              <SquadActivitySectionV1
-                items={activity.data ?? []}
-                loading={activity.loading}
-                members={members}
-                onPressMember={(member) => setActiveMemberSheet(member)}
-              />
+                    <Pressable
+                      onPress={() => setChallengesOpen(true)}
+                      style={localStyles.quickTile}
+                      accessibilityRole="button"
+                      accessibilityLabel="Challenges"
+                      testID="btn-squad-quick-challenges"
+                    >
+                      <TrophyIcon size={20} color={v1Colors.apricot} />
+                      <V1Text variant="micro" color="textHi" style={localStyles.quickLabel}>
+                        Challenges
+                      </V1Text>
+                    </Pressable>
+
+                    <Pressable
+                      onPress={() => selectSegment('progress')}
+                      style={localStyles.quickTile}
+                      accessibilityRole="button"
+                      accessibilityLabel="Leaderboard"
+                      testID="btn-squad-quick-leaderboard"
+                    >
+                      <ChartBarIcon size={20} color={v1Colors.apricot} />
+                      <V1Text variant="micro" color="textHi" style={localStyles.quickLabel}>
+                        Leaderboard
+                      </V1Text>
+                    </Pressable>
+
+                    <Pressable
+                      onPress={() => selectSegment('chat')}
+                      style={localStyles.quickTile}
+                      accessibilityRole="button"
+                      accessibilityLabel="Chat"
+                      testID="btn-squad-quick-chat"
+                    >
+                      <ChatBubbleIcon size={20} color={v1Colors.apricot} />
+                      <V1Text variant="micro" color="textHi" style={localStyles.quickLabel}>
+                        Chat
+                      </V1Text>
+                    </Pressable>
+                  </View>
+
+                  <SquadTrialCardV1
+                    room={room}
+                    isOwner={room.role === 'host'}
+                    onGoPro={() => {
+                      setTakeoverTarget({ roomId: room.id, name: room.name });
+                      setModal('paywall');
+                    }}
+                    onTransfer={() => setModal('transfer')}
+                  />
+                </>
+              )}
             </View>
           )}
         </ScrollView>
@@ -1162,6 +1282,37 @@ export default function RoomScreen() {
           onSubmitReport={actions.reportTarget}
         />
       )}
+      <SquadCalendarPickerModal
+        visible={matrixCalendarOpen}
+        selectedDate={matrixDate}
+        onSelectDate={setMatrixDate}
+        onClose={() => setMatrixCalendarOpen(false)}
+      />
+
+      <Modal
+        visible={challengesOpen}
+        animationType="slide"
+        onRequestClose={() => setChallengesOpen(false)}
+      >
+        <SafeAreaView style={localStyles.screen}>
+          <View style={localStyles.challengesHeader}>
+            <Pressable
+              onPress={() => setChallengesOpen(false)}
+              style={localStyles.challengesBack}
+              accessibilityRole="button"
+              accessibilityLabel="Back"
+            >
+              <ChevronLeftIcon size={20} color={v1Colors.textHi} />
+            </Pressable>
+            <V1Text variant="titleS" color="textHi" style={localStyles.squadCardName}>
+              Challenges
+            </V1Text>
+            <View style={localStyles.challengesBack} />
+          </View>
+          <ChallengesView />
+        </SafeAreaView>
+      </Modal>
+
       {block && (
         <BlockUserModal
           visible
@@ -1196,29 +1347,85 @@ const localStyles = StyleSheet.create({
     padding: v1Space.lg,
     gap: v1Space.md,
   },
-  skeletonStack: {
-    gap: v1Space.md,
-  },
-  skeletonCard: {
+  topSegment: {
+    flexDirection: 'row',
     backgroundColor: v1Colors.s1,
+    borderRadius: v1Radius.full,
     borderWidth: v1Borders.width,
     borderColor: v1Colors.hairline,
-    borderRadius: v1Radius.card,
-    padding: v1Space.lg,
-    gap: v1Space.md,
+    padding: 4,
+    gap: 4,
   },
-  skeletonHeroRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: v1Space.md,
-  },
-  skeletonMemberRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: v1Space.md,
-  },
-  skeletonLines: {
+  topSegmentBtn: {
     flex: 1,
+    minHeight: 40,
+    borderRadius: v1Radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  topSegmentBtnActive: {
+    backgroundColor: v1Colors.apricot,
+  },
+  topSegmentText: {
+    fontFamily: v1Fonts.semibold,
+  },
+  squadCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: v1Space.md,
+    backgroundColor: v1Colors.s1,
+    borderRadius: v1Radius.card,
+    borderWidth: v1Borders.width,
+    borderColor: v1Colors.hairline,
+    paddingHorizontal: v1Space.md,
+    paddingVertical: v1Space.sm,
+    minHeight: 68,
+  },
+  squadMascotWrap: {
+    width: 48,
+    height: 48,
+    borderRadius: v1Radius.full,
+    backgroundColor: v1Colors.s2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  squadCardName: {
+    fontFamily: v1Fonts.bold,
+  },
+  quickRow: {
+    flexDirection: 'row',
+    gap: v1Space.sm,
+  },
+  quickTile: {
+    flex: 1,
+    minHeight: 74,
+    backgroundColor: v1Colors.s1,
+    borderRadius: v1Radius.card,
+    borderWidth: v1Borders.width,
+    borderColor: v1Colors.hairline,
+    alignItems: 'center',
+    justifyContent: 'center',
     gap: 6,
+    paddingVertical: v1Space.sm,
+    paddingHorizontal: 4,
+  },
+  quickLabel: {
+    fontFamily: v1Fonts.semibold,
+  },
+  challengesHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: v1Layout.screenPaddingX,
+    paddingVertical: v1Space.sm,
+    borderBottomWidth: v1Borders.width,
+    borderBottomColor: v1Colors.hairline,
+  },
+  challengesBack: {
+    width: v1Layout.minTouchTarget,
+    height: v1Layout.minTouchTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
